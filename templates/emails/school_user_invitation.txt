@@ -1,0 +1,12 @@
+{% autoescape off %}Hello {{ full_name }},
+
+{{ inviter }} invited you to sign in to {{ school_name }} as {{ role_name }}.
+
+Set your password here (the link works once and expires in {{ hours }} hours):
+{{ url }}
+
+After that, sign in at {{ school_address }}.
+
+If you weren't expecting this, you can ignore this email.
+— {{ school_name }}
+{% endautoescape %}

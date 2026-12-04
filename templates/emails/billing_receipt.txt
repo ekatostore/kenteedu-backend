@@ -1,0 +1,8 @@
+{% autoescape off %}Hello {{ contact_name }},
+
+Thank you. We received {{ amount }} from {{ school_name }} on {{ received_on }} ({{ method }}{% if reference %}, {{ reference }}{% endif %}) for invoice {{ number }}.
+{% if paid_in_full %}
+The invoice is paid in full.{% else %}
+{{ balance }} is still to pay.{% endif %}
+
+Receipt {{ receipt_number }}. The invoice PDF is attached.{% endautoescape %}

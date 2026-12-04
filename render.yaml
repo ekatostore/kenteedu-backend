@@ -1,0 +1,170 @@
+# Render Blueprint: the API, the background worker, PostgreSQL and Key Value (Redis).
+# Render → New → Blueprint → pick this repository. Render asks for the two API keys (marked
+# `sync: false`) for each service; then fill in the CHANGE_ME values in the api-shared group.
+# Check the file before pushing:  render blueprints validate render.yaml
+#
+# Region: Frankfurt is the closest Render region to Ghana. It can't be changed later.
+# Plans: pick them in the dashboard. The pre-deploy step (database migrations) needs a paid
+# web service plan; on a free plan, run `python manage.py migrate` and
+# `python manage.py migrate_schools` from the service's Shell.
+
+envVarGroups:
+  # Shared by the web service and the worker. Render doesn't allow prompted (sync: false)
+  # values in a group, so replace every CHANGE_ME under Dashboard → Env Groups → api-shared.
+  # Production refuses to start while any CHANGE_ME is left.
+  - name: api-shared
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY # encrypts authenticator secrets; never regenerate it
+        generateValue: true
+      - key: PRODUCT_NAME
+        value: KenteEdu
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: SITE_URL # https://www.yourdomain.com (the Vercel site)
+        value: CHANGE_ME
+      - key: API_PUBLIC_URL # https://api.yourdomain.com
+        value: CHANGE_ME
+      - key: CONSOLE_URL # https://console.yourdomain.com (the platform console)
+        value: CHANGE_ME
+      - key: ALLOWED_HOSTS # api.yourdomain.com (the onrender.com address is added for you)
+        value: CHANGE_ME
+      - key: CORS_ALLOWED_ORIGINS # https://www.yourdomain.com,https://yourdomain.com
+        value: CHANGE_ME
+      - key: TENANT_ROOT_DOMAIN # yourdomain.com
+        value: CHANGE_ME
+      - key: ONBOARDING_ALERT_EMAILS # who hears about new join requests, comma-separated
+        value: CHANGE_ME
+      - key: SUPPORT_EMAIL # monitored inbox; Reply-To on emails to schools
+        value: CHANGE_ME
+      - key: ARKESEL_SENDER_ID # approved sender ID, max 11 characters
+        value: CHANGE_ME
+      - key: DEFAULT_FROM_EMAIL # KenteEdu <onboarding@yourdomain.com>, on a domain verified in Resend
+        value: CHANGE_ME
+      # Backups (docs/phase-11-backups.md): an S3-compatible bucket, Cloudflare R2 recommended.
+      - key: BACKUP_STORAGE
+        value: s3
+      - key: BACKUP_S3_BUCKET # e.g. kenteedu-backups
+        value: CHANGE_ME
+      - key: BACKUP_S3_ENDPOINT_URL # R2: https://<account id>.r2.cloudflarestorage.com
+        value: CHANGE_ME
+      - key: BACKUP_S3_REGION # "auto" for R2; e.g. eu-central-1 for AWS S3
+        value: auto
+      # Documents (M6): their own private bucket. Endpoint and keys default to the backup ones.
+      - key: DOCUMENTS_STORAGE
+        value: s3
+      - key: DOCUMENTS_S3_BUCKET # e.g. kenteedu-documents
+        value: CHANGE_ME
+      # Encrypts every backup. Copy it into your password manager now: if it's lost, so are
+      # the backups. Never regenerate it (to rotate, see the docs).
+      - key: BACKUP_ENCRYPTION_KEY
+        generateValue: true
+
+services:
+  - type: web
+    name: school-platform-api
+    runtime: python
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    preDeployCommand: python manage.py migrate --noinput && python manage.py migrate_schools && python manage.py seed_schools
+    # ASGI (G2): HTTP as before, plus the live WebSocket at /ws/live/.
+    startCommand: gunicorn config.asgi:application -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:$PORT --workers 3 --timeout 60
+    healthCheckPath: /api/health/
+    envVars:
+      - fromGroup: api-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: school-platform-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: school-platform-redis
+          property: connectionString
+      # Secrets: Render asks for these when the Blueprint is created (once per service).
+      - key: ARKESEL_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # Newsletters: the promotional sending address on its own Resend subdomain
+      # (news@news.yourdomain.com). Empty: newsletters can be written but not sent.
+      - key: NEWSLETTER_FROM_EMAIL
+        sync: false
+      # Resend → Webhooks → signing secret (whsec_…) for opens, clicks and bounces.
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      # Sentry (error monitoring). Empty: off.
+      - key: SENTRY_DSN
+        sync: false
+      # Phone notifications: `python manage.py generate_push_keys` once. Empty: off.
+      # Never change it once in use. The same value on the worker.
+      - key: WEB_PUSH_PRIVATE_KEY
+        sync: false
+      # Paystack (platform billing). Leave empty to keep online payment off.
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: BACKUP_S3_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: worker
+    name: school-platform-worker
+    runtime: python
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    # --beat runs the clock for scheduled jobs (announcements, backups, late fees, billing)
+    # inside this worker. Keep exactly one worker instance: two would run them twice.
+    startCommand: celery -A config worker --beat --loglevel info --concurrency 2
+    envVars:
+      - fromGroup: api-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: school-platform-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: school-platform-redis
+          property: connectionString
+      # Secrets: Render asks for these when the Blueprint is created (once per service).
+      - key: ARKESEL_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: NEWSLETTER_FROM_EMAIL # the same as the web service's
+        sync: false
+      - key: SENTRY_DSN # the same as the web service's
+        sync: false
+      - key: SENTRY_SERVICE
+        value: worker
+      - key: WEB_PUSH_PRIVATE_KEY # the same as the web service's
+        sync: false
+      # Paystack (platform billing). Leave empty to keep online payment off.
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: BACKUP_S3_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: keyvalue
+    name: school-platform-redis
+    region: frankfurt
+    # Queued jobs must never be thrown away to free memory.
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # private network only
+
+databases:
+  - name: school-platform-db
+    region: frankfurt
+    postgresMajorVersion: "18"
+    databaseName: school_platform
+    user: school_platform

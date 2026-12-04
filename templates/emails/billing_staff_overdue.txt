@@ -1,0 +1,3 @@
+{% autoescape off %}{{ school_name }}'s invoice {{ number }} ({{ period }}) was due on {{ due_on }}. The grace period is over and {{ balance }} is unpaid.
+
+{{ console_url }}{% endautoescape %}

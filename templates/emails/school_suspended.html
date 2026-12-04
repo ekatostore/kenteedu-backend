@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}Account suspended{% endblock %}
+{% block preheader %}{{ school.name }} can’t be signed in to until it’s reactivated. No data is deleted.{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:24px;line-height:1.2;">{{ school.name }}’s account is suspended</h1>
+<p style="margin:0 0 16px;">The {{ product_name }} account at <strong>{{ school.address }}</strong> has been suspended{% if reason %}: {{ reason|lower }}{% endif %}.{% if school.suspended_until %} It’s suspended until {{ school.suspended_until|date:"j F Y" }}.{% endif %}</p>
+<p style="margin:0 0 16px;">Staff, parents and students can’t sign in until it’s reactivated. <strong>No data has been deleted</strong>: your school’s records and backups are kept.</p>
+{% if school.suspension_message %}<div style="margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#FBF6EA;border:1px solid #ECE2C8;">{{ school.suspension_message|linebreaksbr }}</div>{% endif %}
+<p style="margin:0;">To sort this out, reply to this email{% if support_phone %} or call {{ support_phone }}{% endif %}.</p>
+{% endblock %}

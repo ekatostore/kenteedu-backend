@@ -1,0 +1,12 @@
+{% autoescape off %}Hello,
+
+{{ school.name }}'s {{ product_name }} account ({{ school.address }}) has been suspended{% if reason %}: {{ reason|lower }}{% endif %}.{% if school.suspended_until %} It's suspended until {{ school.suspended_until|date:"j F Y" }}.{% endif %}
+
+Staff, parents and students can't sign in until it's reactivated. No data has been deleted: your school's records and backups are kept.
+{% if school.suspension_message %}
+Message from the {{ product_name }} team:
+{{ school.suspension_message }}
+{% endif %}
+To sort this out, reply to this email{% if support_phone %} or call {{ support_phone }}{% endif %}.
+— The {{ product_name }} team
+{% endautoescape %}

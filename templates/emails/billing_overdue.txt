@@ -1,0 +1,5 @@
+{% autoescape off %}Hello {{ contact_name }},
+
+Invoice {{ number }} for {{ school_name }} ({{ period }}) was due on {{ due_on }} and {{ balance }} is still unpaid. Please pay to keep using {{ product_name }}.
+
+{{ pay_url }}{% endautoescape %}

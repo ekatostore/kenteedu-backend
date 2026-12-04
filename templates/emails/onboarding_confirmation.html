@@ -1,0 +1,27 @@
+{% extends "emails/base.html" %}
+{% block title %}Request received — {{ request.reference }}{% endblock %}
+{% block preheader %}We’ve received the request for {{ request.school_name }}. Reference {{ request.reference }}.{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:26px;line-height:1.2;color:#1E1D19;">Thank you, {{ request.contact_name }}!</h1>
+<p style="margin:0 0 16px;">We’ve received the request for <strong>{{ request.school_name }}</strong>. Our onboarding team has been notified and {{ next_contact_sentence }}.</p>
+<p style="margin:0 0 24px;"><span style="display:inline-block;padding:6px 12px;border-radius:99px;background:#F3ECDA;font-size:14px;font-weight:700;">Reference {{ request.reference }}</span></p>
+
+<h2 style="margin:0 0 10px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:18px;">What happens next</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;font-size:15px;">
+  <tr><td style="padding:6px 0;width:34px;vertical-align:top;"><span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:12px;background:#1E6B43;color:#FFFFFF;font-size:13px;">&#10003;</span></td><td style="padding:6px 0;"><strong>Request received</strong><br><span style="color:#5C5747;">Today</span></td></tr>
+  <tr><td style="padding:6px 0;vertical-align:top;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:12px;border:1px solid #CFC4A6;font-size:13px;">2</span></td><td style="padding:6px 0;"><strong>Call with our team</strong><br><span style="color:#5C5747;">{% if request.preferred_date %}{{ request.preferred_date|date:"l j F" }}, {{ preferred_time }}{% else %}Within 1 working day{% endif %}</span></td></tr>
+  <tr><td style="padding:6px 0;vertical-align:top;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:12px;border:1px solid #CFC4A6;font-size:13px;">3</span></td><td style="padding:6px 0;"><strong>School created</strong><br><span style="color:#5C5747;">After your call</span></td></tr>
+  <tr><td style="padding:6px 0;vertical-align:top;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:12px;border:1px solid #CFC4A6;font-size:13px;">4</span></td><td style="padding:6px 0;"><strong>Admin invited</strong><br><span style="color:#5C5747;">The same day</span></td></tr>
+</table>
+
+<h2 style="margin:0 0 10px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:18px;">What you told us</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;border-collapse:collapse;">
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;width:38%;">School</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ request.school_name }}<br>{{ request.city }}, {{ request.region }}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Type and size</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ school_type }}<br>{{ student_band }} students · {{ campuses }}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Contact</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ request.contact_name }} ({{ role }})<br>{{ request.contact_phone_display }} · {{ request.contact_email }}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Plan</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ plan }}{% if modules %}<br>Optional modules: {{ modules|join:", " }}{% endif %}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;border-bottom:1px solid #ECE2C8;color:#5C5747;">How we’ll talk</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;border-bottom:1px solid #ECE2C8;">{{ contact_method }}</td></tr>
+</table>
+<p style="margin:0 0 8px;">Need to change something? Reply to this email{% if support_phone %} or call {{ support_phone }}{% endif %} and quote <strong>{{ request.reference }}</strong>.</p>
+<p style="margin:0 0 8px;">— The {{ product_name }} onboarding team</p>
+{% endblock %}

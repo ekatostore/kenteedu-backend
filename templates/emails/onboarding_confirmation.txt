@@ -1,0 +1,23 @@
+{% autoescape off %}Thank you, {{ request.contact_name }}!
+
+We’ve received the request for {{ request.school_name }}. Our onboarding team has been notified and {{ next_contact_sentence }}.
+
+Your reference: {{ request.reference }}
+
+WHAT HAPPENS NEXT
+1. Request received — today
+2. Call with our team — {% if request.preferred_date %}{{ request.preferred_date|date:"l j F" }}{% else %}within 1 working day{% endif %}
+3. School created — after your call
+4. Admin invited — the same day
+
+WHAT YOU TOLD US
+School: {{ request.school_name }}, {{ request.city }}, {{ request.region }}
+Type: {{ school_type }} · {{ student_band }} students · {{ campuses }}
+Contact: {{ request.contact_name }} ({{ role }}) · {{ request.contact_phone_display }} · {{ request.contact_email }}
+Plan: {{ plan }}{% if modules %} · Optional modules: {{ modules|join:", " }}{% endif %}
+How we’ll talk: {{ contact_method }}{% if request.preferred_date %} · {{ request.preferred_date|date:"l j F" }}, {{ preferred_time }}{% endif %}
+
+Need to change something? Reply to this email{% if support_phone %} or call {{ support_phone }}{% endif %} and quote {{ request.reference }}.
+
+— The {{ product_name }} onboarding team
+{% endautoescape %}

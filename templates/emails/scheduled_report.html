@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}{{ report_title }}{% endblock %}
+{% block preheader %}{{ report_title }} for {{ term }}, attached{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;">{{ report_title }}</h1>
+<p style="margin:0 0 12px;">Here is the {{ frequency|lower }} {{ report_title }} report for {{ term }} ({{ rows }} row{{ rows|pluralize }}), made on {{ date|date:"j F Y" }}.</p>
+<p style="margin:0 0 12px;">It's attached as a CSV file, which opens in Excel or Google Sheets.</p>
+<p style="margin:0 0 16px;color:#5C5747;font-size:14px;">To change who gets this report, or to stop it, open Reports → Scheduled reports in {{ product_name }}.</p>
+<p style="margin:0;color:#5C5747;font-size:14px;">{{ school_name }}</p>
+{% endblock %}

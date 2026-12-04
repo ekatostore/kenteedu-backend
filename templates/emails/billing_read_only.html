@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}{{ school_name }} is read-only{% endblock %}
+{% block preheader %}Renew to keep running {{ school_name }}{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;">Renew to keep running {{ school_name }}</h1>
+<p style="margin:0 0 12px;">Hello {{ contact_name }},</p>
+<p style="margin:0 0 12px;">Your {{ plan }} ended on {{ due_on }} and the {{ grace_days }}-day grace period is over, so {{ product_name }} is now read-only.</p>
+<p style="margin:0 0 12px;">Your data is safe. Staff and parents can still view records, download report cards and export to Excel. Attendance and grade entry, admissions, payments and SMS/email sending are paused.</p>
+<p style="margin:0 0 16px;"><a href="{{ pay_url }}" style="display:inline-block;background:#E3A72F;color:#1E1D19;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:10px;">Renew now · {{ balance }}</a></p>
+{% endblock %}

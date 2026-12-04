@@ -1,0 +1,1 @@
+{% autoescape off %}{{ school_name }} is now read-only{% endautoescape %}

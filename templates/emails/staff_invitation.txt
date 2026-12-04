@@ -1,0 +1,11 @@
+{% autoescape off %}Hello {{ link.full_name|default:"there" }},
+
+{{ inviter_name }} has invited you to join the {{ product_name }} platform team as {{ link.get_role_display }}.
+
+Set up your account here (the link works once and expires in {{ hours }} hours):
+{{ url }}
+
+You'll choose a password and connect an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar). Every console sign-in needs both.
+
+If you weren't expecting this, you can ignore this email.
+{% endautoescape %}

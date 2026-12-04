@@ -1,0 +1,8 @@
+{% autoescape off %}Hello {{ contact_name }},
+
+A reminder that {{ school_name }}'s {{ product_name }} subscription renews on {{ due_on }}. Invoice {{ number }} for {{ period }} has {{ balance }} to pay. The PDF is attached.
+
+Pay in Settings > Subscription:
+{{ pay_url }}
+
+If you have already paid, thank you, and please ignore this message.{% endautoescape %}

@@ -1,0 +1,25 @@
+{% autoescape off %}New request to join — {{ request.reference }}
+
+{{ request.school_name }} · {{ request.city }}, {{ request.region }}
+{{ school_type }} · {{ student_band }} students · {{ campuses }}{% if request.website %}
+Website: {{ request.website }}{% endif %}
+
+CONTACT
+{{ request.contact_name }} — {{ role }}
+Phone: {{ request.contact_phone_display }}{% if request.whatsapp_ok %} (WhatsApp OK){% endif %}
+Email: {{ request.contact_email }}
+
+WHAT THEY NEED
+Plan: {{ plan }}
+Optional modules: {% if modules %}{{ modules|join:", " }}{% else %}none chosen{% endif %}
+Uses today: {{ current_system|default:"not said" }}
+Wants to start: {{ start_term|default:"not said" }}
+
+CALL OR DEMO
+{{ contact_method }}{% if request.preferred_date %} · {{ request.preferred_date|date:"l j F" }}, {{ preferred_time }}{% else %} · no date chosen (call within 1 working day){% endif %}{% if request.notes %}
+Notes: {{ request.notes }}{% endif %}
+
+Open in the console: {{ console_url }}
+Or in the admin: {{ admin_url }}
+Reply to this email to write to {{ request.contact_name }} directly.
+{% endautoescape %}

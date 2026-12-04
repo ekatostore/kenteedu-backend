@@ -1,0 +1,9 @@
+{% autoescape off %}Hello {{ link.full_name }},
+
+{{ inviter_name }} reset 2-step verification on your {{ product_name }} console account, and you've been signed out everywhere.
+
+Connect your authenticator app again here (the link works once and expires in {{ hours }} hours):
+{{ url }}
+
+You'll need your current password. If you didn't ask for this, tell a Super Admin straight away.
+{% endautoescape %}

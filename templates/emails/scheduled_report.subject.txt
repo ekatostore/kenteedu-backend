@@ -1,0 +1,1 @@
+{% autoescape off %}{{ report_title }} · {{ term }} · {{ school_name }}{% endautoescape %}

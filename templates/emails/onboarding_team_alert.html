@@ -1,0 +1,20 @@
+{% extends "emails/base.html" %}
+{% block title %}New request — {{ request.reference }}{% endblock %}
+{% block preheader %}{{ request.school_name }}, {{ request.city }} · {{ student_band }} students · {{ plan }}{% endblock %}
+{% block content %}
+<p style="margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#1E6B43;">New request to join · {{ request.reference }}</p>
+<h1 style="margin:0 0 6px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:24px;line-height:1.2;">{{ request.school_name }}</h1>
+<p style="margin:0 0 20px;color:#5C5747;">{{ request.city }}, {{ request.region }} · {{ school_type }} · {{ student_band }} students · {{ campuses }}{% if request.website %} · <a href="{{ request.website }}" style="color:#1E6B43;">{{ request.website }}</a>{% endif %}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;border-collapse:collapse;">
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;width:34%;">Contact</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;"><strong>{{ request.contact_name }}</strong> — {{ role }}<br><a href="tel:{{ request.contact_phone }}" style="color:#1E6B43;">{{ request.contact_phone_display }}</a>{% if request.whatsapp_ok %} · WhatsApp OK{% endif %}<br><a href="mailto:{{ request.contact_email }}" style="color:#1E6B43;">{{ request.contact_email }}</a></td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Plan</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ plan }}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Optional modules</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{% if modules %}{{ modules|join:", " }}{% else %}None chosen{% endif %}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Uses today</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ current_system|default:"Not said" }}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Wants to start</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ start_term|default:"Not said" }}</td></tr>
+  <tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Call or demo</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ contact_method }}<br>{% if request.preferred_date %}{{ request.preferred_date|date:"l j F" }}, {{ preferred_time }}{% else %}No date chosen — call within 1 working day{% endif %}</td></tr>
+  {% if request.notes %}<tr><td style="padding:8px 0;border-top:1px solid #ECE2C8;color:#5C5747;">Notes</td><td style="padding:8px 0;border-top:1px solid #ECE2C8;">{{ request.notes|linebreaksbr }}</td></tr>{% endif %}
+</table>
+<p style="margin:0 0 20px;"><a href="{{ console_url }}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#123B2A;color:#FFFFFF;font-weight:700;text-decoration:none;">Open the request</a> <a href="{{ admin_url }}" style="margin-left:12px;color:#1E6B43;font-size:14px;">or open it in the admin</a></p>
+<p style="margin:0;color:#5C5747;font-size:14px;">Reply to this email to write to {{ request.contact_name }} directly.</p>
+{% endblock %}
+{% block footer %}Sent to the {{ product_name }} onboarding team. Change who gets these in the console under Notifications.{% endblock %}

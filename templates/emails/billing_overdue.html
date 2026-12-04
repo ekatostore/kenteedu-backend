@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% block title %}Invoice {{ number }} is overdue{% endblock %}
+{% block preheader %}{{ balance }} unpaid since {{ due_on }}{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;">Invoice {{ number }} is overdue</h1>
+<p style="margin:0 0 12px;">Hello {{ contact_name }},</p>
+<p style="margin:0 0 12px;">Invoice {{ number }} for {{ period }} was due on {{ due_on }} and <strong>{{ balance }}</strong> is still unpaid. Please pay to keep using {{ product_name }}.</p>
+<p style="margin:0 0 16px;"><a href="{{ pay_url }}" style="display:inline-block;background:#E3A72F;color:#1E1D19;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:10px;">Pay now</a></p>
+{% endblock %}

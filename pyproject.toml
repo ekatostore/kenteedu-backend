@@ -1,0 +1,32 @@
+[project]
+name = "school-platform-api"
+version = "0.1.0"
+description = "Django API for the multi-tenant school management platform."
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+addopts = "--strict-markers -ra"
+filterwarnings = ["ignore::DeprecationWarning:celery.*"]
+markers = ["tenant_db: creates and drops real school databases (needs CREATEDB; slower)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "SIM", "RUF"]
+ignore = [
+  "RUF012", # Django class attributes (Meta, admin options) are mutable by convention
+  "RUF001", "RUF002", "RUF003", # curly quotes and dashes are deliberate: they match the website's copy
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = ["S101", "S105", "S106", "S107"] # assert and fake secrets are fine in tests
+"conftest.py" = ["S105", "S106", "S107"]
+"config/settings/*" = ["S105", "F403", "F405", "E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]

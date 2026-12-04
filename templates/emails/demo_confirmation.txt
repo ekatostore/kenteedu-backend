@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ first_name }},
+
+Your {{ method }} for {{ request.school_name }} is booked:
+
+When: {{ when }} ({{ demo.duration_minutes }} minutes)
+With: {{ host_name }}{% if demo.meeting_link %}
+Join: {{ demo.meeting_link }}{% endif %}{% if demo.method == "visit" %}
+Where: your school, {{ request.city }}{% endif %}
+
+Need another time? Reply to this email and {{ host_name }} will rearrange it.
+
+Your reference: {{ request.reference }}
+— The {{ product_name }} onboarding team
+{% endautoescape %}

@@ -1,0 +1,12 @@
+{% extends "emails/base.html" %}
+{% block title %}Contact message — {{ message.reference }}{% endblock %}
+{% block preheader %}{{ topic }} · {{ message.message|truncatechars:90 }}{% endblock %}
+{% block content %}
+<p style="margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#1E6B43;">{{ topic }} · {{ message.reference }}</p>
+<h1 style="margin:0 0 6px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:24px;line-height:1.2;">{{ message.full_name }}</h1>
+<p style="margin:0 0 20px;color:#5C5747;">{% if message.school_name %}{{ message.school_name }} · {% endif %}Reply by {% if reply_by_email %}email: <a href="mailto:{{ message.reply_to }}" style="color:#1E6B43;">{{ reply_to_display }}</a>{% else %}phone: <a href="tel:{{ message.reply_to }}" style="color:#1E6B43;">{{ reply_to_display }}</a>{% endif %}</p>
+<div style="margin:0 0 20px;padding:16px 18px;border-radius:12px;background:#FBF6EA;border:1px solid #ECE2C8;">{{ message.message|linebreaksbr }}</div>
+<p style="margin:0 0 20px;"><a href="{{ admin_url }}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#123B2A;color:#FFFFFF;font-weight:700;text-decoration:none;">Open the message</a></p>
+<p style="margin:0;color:#5C5747;font-size:14px;">{% if reply_by_email %}Reply to this email to answer {{ message.full_name }} directly.{% else %}{{ message.full_name }} asked for a call or SMS.{% endif %} We promise a reply within one working day.</p>
+{% endblock %}
+{% block footer %}Sent to the {{ product_name }} team (CONTACT_ALERT_EMAILS).{% endblock %}

@@ -1,0 +1,30 @@
+# Runtime dependencies. Render installs this file; so does local setup (via requirements-dev.txt).
+# Pinned by major version: patch and minor updates install automatically, breaking ones don't.
+
+Django>=6.1,<6.2               # 6.2 LTS is due April 2027 — upgrade then
+djangorestframework>=3.16,<4
+drf-spectacular>=0.28,<1        # OpenAPI schema and /api/docs/
+django-cors-headers>=4.6,<5
+django-anymail>=13,<16          # Resend backend for single (transactional) emails
+
+psycopg[binary]>=3.2,<4         # PostgreSQL driver (prebuilt wheels for Windows too)
+dj-database-url>=2.3,<4
+python-dotenv>=1.0,<2           # Reads .env in local development
+
+celery[redis]>=5.5,<6           # Background jobs; also installs the redis client
+requests>=2.32,<3               # Arkesel SMS API
+cryptography>=44,<51            # Encrypts authenticator secrets (prebuilt wheels for Windows)
+
+whitenoise>=6.8,<7              # Serves admin CSS/JS on Render
+gunicorn>=23,<24; sys_platform != "win32"   # Production server (doesn't run on Windows)
+reportlab>=4.4,<6              # Report card PDFs (pure Python wheels for Windows too)
+boto3>=1.38,<2                  # Backups to an S3-compatible bucket (Cloudflare R2, AWS S3)
+channels>=4.2,<5                # Live chat and notifications over WebSockets (apps/live)
+channels-redis>=4.2,<5          # ...shared between web workers through Redis (Render Key Value)
+daphne>=4.1,<5                  # `runserver` speaks WebSockets locally (Windows too)
+uvicorn>=0.32,<1                # The ASGI server on Render (pure Python; no uvloop needed)
+websockets>=13,<16              # ...its WebSocket support
+uvicorn-worker>=0.3,<1; sys_platform != "win32"   # gunicorn's uvicorn worker on Render
+sentry-sdk[django,celery]>=2.20,<3   # Error monitoring (off until SENTRY_DSN is set)
+pywebpush>=2.0,<3               # Phone notifications (Web Push; off until WEB_PUSH_PRIVATE_KEY is set)
+tzdata>=2025.2                  # Time zone data: Windows has none built in (Africa/Accra)

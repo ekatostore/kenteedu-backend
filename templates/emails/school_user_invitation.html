@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}You’re invited to {{ school_name }}{% endblock %}
+{% block preheader %}Set your password to sign in to {{ school_name }} as {{ role_name }}.{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:24px;line-height:1.2;">You’re invited to {{ school_name }}</h1>
+<p style="margin:0 0 16px;">Hello {{ full_name }}, {{ inviter }} invited you to sign in as <strong>{{ role_name }}</strong>.</p>
+<p style="margin:0 0 20px;"><a href="{{ url }}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#123B2A;color:#FFFFFF;font-weight:700;text-decoration:none;">Set your password</a></p>
+<p style="margin:0 0 12px;">After that, sign in at <strong>{{ school_address }}</strong>.</p>
+<p style="margin:0;color:#5C5747;font-size:14px;">The link works once and expires in {{ hours }} hours. If you weren’t expecting this, you can ignore this email.</p>
+{% endblock %}

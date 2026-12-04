@@ -1,0 +1,1 @@
+{% autoescape off %}Invoice {{ number }} · {{ period }} · {{ total }}{% endautoescape %}

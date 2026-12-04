@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local settings and data
+.env
+*.sqlite3
+/staticfiles/
+/media/
+/backups/
+celerybeat-schedule*
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

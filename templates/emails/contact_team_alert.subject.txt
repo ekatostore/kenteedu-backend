@@ -1,0 +1,1 @@
+{% autoescape off %}[{{ topic }}] {{ message.full_name }}{% if message.school_name %}, {{ message.school_name }}{% endif %} ({{ message.reference }}){% endautoescape %}

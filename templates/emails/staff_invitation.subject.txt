@@ -1,0 +1,1 @@
+{% autoescape off %}{{ inviter_name }} invited you to the {{ product_name }} platform console{% endautoescape %}

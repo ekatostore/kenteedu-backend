@@ -1,0 +1,7 @@
+{% autoescape off %}Here is the {{ frequency|lower }} {{ report_title }} report for {{ term }} ({{ rows }} row{{ rows|pluralize }}), made on {{ date|date:"j F Y" }}.
+
+It's attached as a CSV file, which opens in Excel or Google Sheets.
+
+To change who gets this report, or to stop it, open Reports → Scheduled reports in {{ product_name }}.
+
+— {{ school_name }}{% endautoescape %}

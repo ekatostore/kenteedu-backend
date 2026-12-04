@@ -1,0 +1,8 @@
+{% extends "emails/base.html" %}
+{% block title %}Full access restored{% endblock %}
+{% block preheader %}{{ school_name }} is fully back on {{ product_name }}{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;">Full access restored</h1>
+<p style="margin:0 0 12px;">Hello {{ contact_name }},</p>
+<p style="margin:0 0 12px;">{{ school_name }} has full access to {{ product_name }} again. Attendance, grades, admissions, payments and messages all work as before.</p>
+{% endblock %}

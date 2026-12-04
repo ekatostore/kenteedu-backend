@@ -1,0 +1,9 @@
+{% autoescape off %}Hello {{ full_name }},
+
+These {{ term }} results haven't been submitted for approval yet:
+{% for sheet in sheets %}- {{ sheet }}
+{% endfor %}
+Open the gradebook to finish them: {{ url }}
+
+— {{ school_name }}
+{% endautoescape %}

@@ -1,0 +1,8 @@
+{% extends "emails/base.html" %}
+{% block title %}Grace period ended{% endblock %}
+{% block preheader %}{{ school_name }} · {{ balance }} unpaid{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;">{{ school_name }}: grace period ended</h1>
+<p style="margin:0 0 12px;">Invoice {{ number }} ({{ period }}) was due on {{ due_on }}. <strong>{{ balance }}</strong> is unpaid.</p>
+<p style="margin:0 0 16px;"><a href="{{ console_url }}" style="display:inline-block;background:#E3A72F;color:#1E1D19;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:10px;">View invoice</a></p>
+{% endblock %}

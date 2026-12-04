@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{% block title %}{{ product_name }}{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background:#FBF6EA;color:#1E1D19;font-family:Lato,Arial,Helvetica,sans-serif;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">{% block preheader %}{% endblock %}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF6EA;">
+  <tr>
+    <td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FFFFFF;border:1px solid #ECE2C8;border-radius:16px;overflow:hidden;">
+        <tr>
+          <td style="height:6px;background:#E3A72F;font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="background:#123B2A;padding:20px 28px;">
+            <span style="display:inline-block;width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;background:#E3A72F;color:#1E1D19;font-weight:700;font-family:Arial,Helvetica,sans-serif;">{{ product_name|slice:":1" }}</span>
+            <span style="margin-left:10px;color:#FFFFFF;font-size:18px;font-weight:700;font-family:Arial,Helvetica,sans-serif;vertical-align:middle;">{{ product_name }}</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 28px 8px;font-size:16px;line-height:1.6;">
+            {% block content %}{% endblock %}
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:8px 28px 28px;font-size:13px;line-height:1.5;color:#5C5747;">
+            {% block footer %}
+            {% if support_phone or support_email %}Questions? {% if support_phone %}Call or WhatsApp {{ support_phone }}{% endif %}{% if support_phone and support_email %} or email {% endif %}{% if support_email %}<a href="mailto:{{ support_email }}" style="color:#1E6B43;">{{ support_email }}</a>{% endif %}.<br>{% endif %}
+            {{ product_name }} · School management for basic, JHS and SHS schools in Ghana.
+            {% endblock %}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

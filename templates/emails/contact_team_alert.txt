@@ -1,0 +1,13 @@
+{% autoescape off %}New message from the Contact page — {{ message.reference }}
+
+From: {{ message.full_name }}{% if message.school_name %} ({{ message.school_name }}){% endif %}
+Topic: {{ topic }}
+Reply by {% if reply_by_email %}email{% else %}phone{% endif %}: {{ reply_to_display }}
+
+{{ message.message }}
+
+{% if reply_by_email %}Reply to this email to answer {{ message.full_name }} directly.{% else %}{{ message.full_name }} asked for a call or SMS on {{ reply_to_display }}.{% endif %}
+We promise a reply within one working day.
+
+Open in the admin: {{ admin_url }}
+{% endautoescape %}

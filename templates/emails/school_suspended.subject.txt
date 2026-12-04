@@ -1,0 +1,1 @@
+{% autoescape off %}{{ school.name }}'s {{ product_name }} account is suspended{% endautoescape %}

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: the workflow only reads the code.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: school_platform
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/school_platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint and format
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Migrations are committed
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: pytest
+      - name: Production settings pass Django's deploy checks
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.production
+          SECRET_KEY: ci-only-${{ github.run_id }}-a-long-random-looking-value-for-checks
+          ALLOWED_HOSTS: api.example.com
+          REDIS_URL: redis://localhost:6379/0
+          ARKESEL_API_KEY: ci
+          ARKESEL_SENDER_ID: CI
+          RESEND_API_KEY: re_ci
+          DEFAULT_FROM_EMAIL: CI <ci@example.com>
+          CONSOLE_URL: https://console.example.com
+          FIELD_ENCRYPTION_KEY: ci-only-field-encryption-key-that-is-long-enough
+        run: python manage.py check --deploy --fail-level WARNING

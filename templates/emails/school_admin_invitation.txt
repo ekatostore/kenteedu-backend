@@ -1,0 +1,13 @@
+{% autoescape off %}Hello {{ invitation.full_name }},
+
+The {{ product_name }} team has created {{ school.name }}'s account. You're its first administrator.
+
+Set your password and finish setting up the school here (the link works once and expires in {{ hours }} hours):
+{{ url }}
+
+Your school's address: {{ school.address }}
+Staff, parents and students will sign in there.
+
+Questions? Reply to this email.
+— The {{ product_name }} onboarding team
+{% endautoescape %}

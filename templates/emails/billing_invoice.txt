@@ -1,0 +1,8 @@
+{% autoescape off %}Hello {{ contact_name }},
+
+Here is {{ school_name }}'s {{ product_name }} invoice {{ number }} for {{ period }} ({{ plan }}, {{ students }} students): {{ total }}, due on {{ due_on }}. The PDF is attached.
+
+Pay by Mobile Money or card in Settings > Subscription:
+{{ pay_url }}
+
+Or pay by bank transfer, quoting {{ number }}.{% endautoescape %}

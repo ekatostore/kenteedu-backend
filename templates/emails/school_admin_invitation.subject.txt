@@ -1,0 +1,1 @@
+{% autoescape off %}{{ school.name }} is ready on {{ product_name }}: set up your account{% endautoescape %}

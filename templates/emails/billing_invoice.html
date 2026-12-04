@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}Invoice {{ number }}{% endblock %}
+{% block preheader %}{{ total }} for {{ period }}, due {{ due_on }}{% endblock %}
+{% block content %}
+<h1 style="margin:0 0 12px;font-family:Raleway,Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;">Invoice {{ number }}</h1>
+<p style="margin:0 0 12px;">Hello {{ contact_name }},</p>
+<p style="margin:0 0 12px;">Here is {{ school_name }}’s {{ product_name }} invoice for <strong>{{ period }}</strong> ({{ plan }}, {{ students }} students): <strong>{{ total }}</strong>, due on {{ due_on }}. The PDF is attached.</p>
+<p style="margin:0 0 16px;"><a href="{{ pay_url }}" style="display:inline-block;background:#E3A72F;color:#1E1D19;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:10px;">Pay by Mobile Money or card</a></p>
+<p style="margin:0 0 16px;color:#5C5747;font-size:14px;">Or pay by bank transfer, quoting {{ number }}.</p>
+{% endblock %}

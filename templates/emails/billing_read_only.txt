@@ -1,0 +1,8 @@
+{% autoescape off %}Hello {{ contact_name }},
+
+{{ school_name }}'s {{ plan }} ended on {{ due_on }} and the {{ grace_days }}-day grace period is over, so {{ product_name }} is now read-only.
+
+Your data is safe. Staff and parents can still view records, download report cards and export to Excel, but attendance and grade entry, admissions, payments and SMS/email sending are paused.
+
+Renew now to switch everything back on at once ({{ balance }}):
+{{ pay_url }}{% endautoescape %}
