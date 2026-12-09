@@ -1,8 +1,3 @@
-"""C1: the chat behaves like the chat apps people know. Ticks and privacy, edits and deletes
-(kept in the audit log), reactions, replies and mentions, pins, forwarding, mute, archive,
-quiet hours, message requests, reports, search, voice notes and pictures, link previews,
-retention, and the live connection's typing indicator."""
-
 import io
 import time as clock
 import uuid
@@ -40,8 +35,6 @@ def _id(account) -> str:
 
 @pytest.fixture
 def staff_chat(messaging_on, admin, people, sign_in):
-    """The admin (Ama Owusu) and Mr Mensah in a direct conversation (staff to staff: no
-    request)."""
     teacher = sign_in(people["teacher"])
     started = admin.post(
         "/api/v1/messages/",
@@ -75,23 +68,18 @@ def _last(client, conversation):
     return client.get(f"/api/v1/messages/{conversation}/").json()["messages"][-1]
 
 
-# --- ticks and privacy --------------------------------------------------------------------------
-
-
 def test_sent_delivered_and_read_ticks(staff_chat, people):
     admin, teacher, cid = staff_chat["admin"], staff_chat["teacher"], staff_chat["id"]
     assert _last(admin, cid)["receipt"]["state"] == "sent"
-    teacher.get("/api/v1/notifications/counts/")  # the app is open: delivered
+    teacher.get("/api/v1/notifications/counts/")
     assert _last(admin, cid)["receipt"]["state"] == "delivered"
-    teacher.get(f"/api/v1/messages/{cid}/")  # opened: read
+    teacher.get(f"/api/v1/messages/{cid}/")
     assert _last(admin, cid)["receipt"] == {"state": "read", "read": 1, "of": 1}
 
-    # Kojo keeps read receipts to himself: Ama's next message stops at delivered.
     teacher.put("/api/v1/messages/preferences/", {"read_receipts": False}, format="json")
     admin.post(f"/api/v1/messages/{cid}/", {"text": "Did you see the memo?"}, format="json")
     teacher.get(f"/api/v1/messages/{cid}/")
     assert _last(admin, cid)["receipt"]["state"] == "delivered"
-    # ...and he no longer sees whether Ama read his.
     teacher.put("/api/v1/messages/preferences/", {"read_receipts": True}, format="json")
     staff_chat["teacher"].post(f"/api/v1/messages/{cid}/", {"text": "Yes"}, format="json")
     admin.get(f"/api/v1/messages/{cid}/")
@@ -111,22 +99,18 @@ def test_read_by_n_of_m_in_groups(group, people):
 
 def test_online_and_last_seen(staff_chat, school, people):
     admin, teacher, cid = staff_chat["admin"], staff_chat["teacher"], staff_chat["id"]
-    teacher.get(f"/api/v1/messages/{cid}/")  # Kojo is here now
+    teacher.get(f"/api/v1/messages/{cid}/")
     presence = admin.get(f"/api/v1/messages/{cid}/presence/").json()["presence"]
     assert presence["online"] is True
     later = timezone.now() - timedelta(minutes=10)
     chat_people.seen(school.pk, people["teacher"].pk, now=later)
     presence = admin.get(f"/api/v1/messages/{cid}/presence/").json()["presence"]
     assert presence["online"] is False and presence["last_seen"]
-    # Kojo hides his last seen: nothing shows. Hiding yours hides theirs too.
     teacher.put("/api/v1/messages/preferences/", {"last_seen": False}, format="json")
     assert admin.get(f"/api/v1/messages/{cid}/presence/").json()["presence"] is None
     teacher.put("/api/v1/messages/preferences/", {"last_seen": True}, format="json")
     admin.put("/api/v1/messages/preferences/", {"last_seen": False}, format="json")
     assert admin.get(f"/api/v1/messages/{cid}/presence/").json()["presence"] is None
-
-
-# --- sending ------------------------------------------------------------------------------------
 
 
 def test_a_retried_send_is_posted_once(staff_chat):
@@ -149,7 +133,6 @@ def test_reply_mentions_and_mute(group, people):
         .post(f"/api/v1/messages/{gid}/", {"text": "Who has the register?"}, format="json")
         .json()
     )
-    # Ama (the mother) mutes the group: no notices, and it leaves her Messages badge...
     muted = (
         group["mother"]
         .patch(f"/api/v1/messages/{gid}/settings/", {"mute": "always"}, format="json")
@@ -162,7 +145,6 @@ def test_reply_mentions_and_mute(group, people):
         recipient=people["mother"].user, read_at__isnull=True
     ).exists()
     assert group["mother"].get("/api/v1/notifications/counts/").json()["messages"] == 0
-    # ...but a mention still reaches her.
     reply = (
         group["admin"]
         .post(
@@ -178,7 +160,6 @@ def test_reply_mentions_and_mute(group, people):
     )
     assert reply["reply_to"]["id"] == first["id"]
     assert reply["reply_to"]["sender"] == "Kojo Mensah"
-    # Only people in the group can be mentioned.
     assert [m["full_name"] for m in reply["mentions"]] == ["Ama Boateng"]
     notice = Notification.objects.get(recipient=people["mother"].user, read_at__isnull=True)
     assert notice.title == "Ama Owusu mentioned you in JHS 1A"
@@ -218,12 +199,14 @@ def test_quiet_hours_keep_the_phone_quiet_unless_the_office_writes(group, people
         {"quiet_start": "00:00", "quiet_end": "23:59"},
         format="json",
     )
+    Notification.objects.update(read_at=timezone.now())
+    calls.clear()
     group["teacher"].post(f"/api/v1/messages/{group['id']}/", {"text": "Hi"}, format="json")
-    assert True in calls  # Kojo isn't the office: the bell only for the mother
+    assert True in calls
     calls.clear()
     Notification.objects.update(read_at=timezone.now())
     group["admin"].post(f"/api/v1/messages/{group['id']}/", {"text": "Notice"}, format="json")
-    assert calls and not any(calls)  # the admin sees the whole school: it comes through
+    assert calls and not any(calls)
 
 
 def test_quiet_hours_rules():
@@ -232,9 +215,6 @@ def test_quiet_hours_rules():
     assert not rules.in_quiet_hours(time(6, 0), time(21, 0), time(6, 0))
     assert rules.in_quiet_hours(time(13, 30), time(13, 0), time(14, 0))
     assert not rules.in_quiet_hours(time(12, 0), time(9, 0), time(9, 0))
-
-
-# --- edit, delete, react, pin, forward ----------------------------------------------------------
 
 
 def test_edit_for_15_minutes_and_the_audit_log_keeps_the_original(staff_chat):
@@ -262,13 +242,12 @@ def test_delete_for_everyone(group, people):
     )
     assert sent["can_delete"] is True
     url = f"/api/v1/messages/{gid}/messages/{sent['id']}/"
-    assert group["mother"].delete(url).status_code == 409  # not hers
+    assert group["mother"].delete(url).status_code == 409
     assert group["teacher"].delete(url).status_code == 204
     gone = _last(group["mother"], gid)
     assert gone["deleted"] is True and gone["body"] == ""
     event = AuditEvent.objects.get(action="communication.message_deleted")
     assert event.metadata["body"] == "Wrong group, sorry"
-    # After 24 hours only a group admin can remove a message.
     old = group["mother"].post(f"/api/v1/messages/{gid}/", {"text": "Hello"}, format="json")
     old = old.json()
     ChatMessage.objects.filter(public_id=old["id"]).update(
@@ -288,8 +267,8 @@ def test_reactions(staff_chat):
     [thumbs] = _last(admin, cid)["reactions"]
     assert thumbs["count"] == 2 and thumbs["mine"] is True
     assert sorted(thumbs["people"]) == ["Ama Owusu", "Kojo Mensah"]
-    assert teacher.post(url, {"emoji": "❤️"}, format="json").json()["emoji"] == "❤️"  # changed
-    assert teacher.post(url, {"emoji": "❤️"}, format="json").json()["emoji"] is None  # off
+    assert teacher.post(url, {"emoji": "❤️"}, format="json").json()["emoji"] == "❤️"
+    assert teacher.post(url, {"emoji": "❤️"}, format="json").json()["emoji"] is None
     assert [r["emoji"] for r in _last(admin, cid)["reactions"]] == ["👍"]
     assert teacher.post(url, {"emoji": "🍕"}, format="json").status_code == 400
 
@@ -318,14 +297,10 @@ def test_forward(staff_chat, group):
     assert admin.post(url, {"to": [group["id"]]}, format="json").json() == {"sent": 1}
     forwarded = _last(admin, group["id"])
     assert forwarded["forwarded"] is True and forwarded["body"] == "Morning, Kojo"
-    # Not into a conversation you aren't in.
     teacher_only = staff_chat["teacher"]
     url = f"/api/v1/messages/{group['id']}/messages/{forwarded['id']}/forward/"
     other = str(uuid.uuid4())
     assert teacher_only.post(url, {"to": [other]}, format="json").status_code == 404
-
-
-# --- message requests ---------------------------------------------------------------------------
 
 
 def test_message_requests_accept_and_decline(messaging_on, admin, people, sign_in):
@@ -345,12 +320,10 @@ def test_message_requests_accept_and_decline(messaging_on, admin, people, sign_i
     assert refused.json()["code"] == "request_declined"
     assert mother.get(f"/api/v1/messages/{started['id']}/").json()["can_post"] is False
     assert teacher.get("/api/v1/messages/", {"tab": "requests"}).json()["results"] == []
-    # The teacher can still start it himself: then it's an ordinary conversation.
     again = teacher.post(
         "/api/v1/messages/", {"kind": "direct", "to": _id(people["mother"])}, format="json"
     ).json()
     assert again["id"] == started["id"] and again["status"] == "accepted"
-    # Staff to a parent never needs a request.
     office = admin.post(
         "/api/v1/messages/",
         {"kind": "direct", "to": _id(people["other_parent"]), "text": "Hello"},
@@ -387,9 +360,6 @@ def test_office_hours_for_families(messaging_on, admin, people, sign_in):
     assert teacher.get(f"/api/v1/messages/{started['id']}/").json()["office_hours"] == ""
 
 
-# --- reports ------------------------------------------------------------------------------------
-
-
 def test_report_a_message_to_the_office(group, people):
     gid = group["id"]
     sent = (
@@ -408,7 +378,6 @@ def test_report_a_message_to_the_office(group, people):
     assert reports[0]["body"] == "Something unkind" and reports[0]["reported_by"] == "Ama Boateng"
     detail = group["admin"].get(f"/api/v1/messages/reports/{reports[0]['id']}/").json()
     assert any(m["reported"] and m["body"] == "Something unkind" for m in detail["context"])
-    # Retention never removes a message with an open report.
     ChatMessage.objects.filter(public_id=sent["id"]).update(
         created_at=timezone.now() - timedelta(days=800)
     )
@@ -424,9 +393,6 @@ def test_report_a_message_to_the_office(group, people):
     assert group["admin"].get("/api/v1/messages/reports/").json()["results"] == []
 
 
-# --- search -------------------------------------------------------------------------------------
-
-
 def test_search(staff_chat, group):
     admin = staff_chat["admin"]
     admin.post(f"/api/v1/messages/{group['id']}/", {"text": "Sports day is Friday"}, format="json")
@@ -436,11 +402,7 @@ def test_search(staff_chat, group):
     assert everywhere[0]["conversation"]["title"] == "Kojo Mensah"
     around = admin.get(f"/api/v1/messages/{group['id']}/", {"around": found["results"][0]["id"]})
     assert any(m["body"] == "Sports day is Friday" for m in around.json()["messages"])
-    # The mother can't search a conversation she's not in.
     assert group["mother"].get(f"/api/v1/messages/{staff_chat['id']}/search/").status_code == 404
-
-
-# --- voice notes and pictures -------------------------------------------------------------------
 
 
 def _png() -> bytes:
@@ -476,7 +438,6 @@ def test_voice_notes_and_pictures(staff_chat):
         format="multipart",
     )
     assert big.json()["code"] == "file_too_big"
-    # Not a voice note: audio isn't an ordinary attachment.
     plain = admin.post(
         "/api/v1/attachments/",
         {"file": SimpleUploadedFile("note.webm", webm, "audio/webm")},
@@ -504,9 +465,6 @@ def test_voice_notes_and_pictures(staff_chat):
     assert thumb["Content-Type"] == "image/jpeg" and len(thumb.content) < 40_000
     stored = Attachment.objects.get(public_id=picture["id"])
     assert stored.thumbnail is not None
-
-
-# --- link previews ------------------------------------------------------------------------------
 
 
 def test_link_previews(staff_chat, monkeypatch):
@@ -539,9 +497,6 @@ def test_link_previews_only_reach_public_addresses(monkeypatch):
     assert rules.first_link("go to https://ges.gov.gh/news.") == "https://ges.gov.gh/news"
 
 
-# --- retention ----------------------------------------------------------------------------------
-
-
 def test_retention(staff_chat):
     cid = staff_chat["id"]
     conversation = Conversation.objects.get(public_id=cid)
@@ -554,15 +509,12 @@ def test_retention(staff_chat):
     settings = ChatSettings.current()
     settings.retention_days = 0
     settings.save()
-    assert retention.purge()["messages"] == 0  # keep everything
+    assert retention.purge()["messages"] == 0
     settings.retention_days = 730
     settings.save()
     removed = retention.purge()
     assert removed["messages"] == 1 and removed["files"] == 1
-    assert ChatMessage.objects.filter(conversation=conversation).count() == 1  # "Morning, Kojo"
-
-
-# --- typing (the live connection) ---------------------------------------------------------------
+    assert ChatMessage.objects.filter(conversation=conversation).count() == 1
 
 
 def test_typing_reaches_the_others_in_the_conversation(staff_chat, school, people, member):
@@ -593,13 +545,12 @@ def test_typing_reaches_the_others_in_the_conversation(staff_chat, school, peopl
     consumer.channel_layer = layer
     consumer.holder = holder
     consumer.me = {"id": _id(people["teacher"]), "name": "Kojo Mensah"}
-    # Membership was checked above (typing_targets); the consumer keeps it for a minute.
     consumer.typing_sent = {}
     consumer.members = {staff_chat["id"]: (clock.monotonic(), [admin_pk])}
 
     async def go():
         await consumer.typing(staff_chat["id"])
-        await consumer.typing(staff_chat["id"])  # too soon: dropped
+        await consumer.typing(staff_chat["id"])
         return await layer.receive(channel)
 
     got = async_to_sync(go)()["data"]

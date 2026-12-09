@@ -3,7 +3,6 @@ from django.urls import path
 from . import views as v
 
 urlpatterns = [
-    # Notifications (07/03)
     path("notifications/", v.NotificationListView.as_view(), name="notifications"),
     path("notifications/counts/", v.NotificationCountView.as_view(), name="notification-counts"),
     path("notifications/read-all/", v.NotificationReadAllView.as_view(), name="read-all"),
@@ -15,9 +14,7 @@ urlpatterns = [
         v.NotificationReadView.as_view(),
         name="notification-read",
     ),
-    # Files for announcements and chat
     path("attachments/", v.AttachmentUploadView.as_view(), name="attachments"),
-    # Announcements (07/01, 07/02)
     path("announcements/", v.AnnouncementListView.as_view(), name="announcements"),
     path("announcements/side/", v.AnnouncementSideView.as_view(), name="announcements-side"),
     path(
@@ -39,7 +36,6 @@ urlpatterns = [
         v.AnnouncementAttachmentView.as_view(),
         name="announcement-attachment",
     ),
-    # Message templates (07/06)
     path("message-templates/", v.TemplateListView.as_view(), name="templates"),
     path("message-templates/preview/", v.TemplatePreviewView.as_view(), name="template-preview"),
     path("message-templates/<uuid:template_id>/", v.TemplateDetailView.as_view(), name="template"),
@@ -48,13 +44,16 @@ urlpatterns = [
         v.TemplateTestView.as_view(),
         name="template-test",
     ),
-    # Messages & chat (07/04, 07/05)
     path("messages/", v.ConversationListView.as_view(), name="conversations"),
     path("messages/contacts/", v.ContactsView.as_view(), name="contacts"),
     path("messages/quick-groups/", v.QuickGroupsView.as_view(), name="quick-groups"),
-    # C1: search, my chat privacy, the school's chat settings, reported messages
     path("messages/search/", v.MessageSearchView.as_view(), name="message-search"),
     path("messages/preferences/", v.ChatPreferenceView.as_view(), name="chat-preferences"),
+    path(
+        "messages/preferences/wallpaper/photo/",
+        v.WallpaperPhotoView.as_view(),
+        name="chat-wallpaper-photo",
+    ),
     path("messages/settings/", v.ChatSettingsView.as_view(), name="chat-settings"),
     path("messages/reports/", v.ReportListView.as_view(), name="message-reports"),
     path(

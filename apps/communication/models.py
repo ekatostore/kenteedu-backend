@@ -1,19 +1,3 @@
-"""Communication, in each school's own database (TENANT_APP_LABELS).
-
-- MessageTemplate: the automatic SMS / email / app texts (screen 07/06), plus the school's own.
-- Attachment: a PDF or image on an announcement or a chat message (kept in the database,
-  like the logo, until a file store is chosen; 10 MB at most).
-- Announcement + AnnouncementRecipient: who it went to, by which channels, who read it.
-- Conversation + Participant + ChatMessage: direct messages and group chats (07/04, 07/05).
-  From C1: replies, edits, deletes, reactions, mentions, pins, voice notes, link previews,
-  message requests, mute and archive (MessageReaction, MessageReport, ChatPreference,
-  ChatSettings).
-- PushSubscription: one browser or installed app that takes phone notifications (P1).
-
-In-app notifications are the shared Notification model (apps.notifications), which also
-lives in each school's database.
-"""
-
 import uuid
 
 from django.conf import settings
@@ -25,16 +9,14 @@ from . import rules
 
 
 class MessageTemplate(BaseModel):
-    """key: a system trigger ("student_absent") or "" for the school's own templates."""
-
     key = models.CharField(max_length=40, blank=True, db_index=True)
     name = models.CharField(max_length=80)
     sms_text = models.TextField(blank=True)
     email_subject = models.CharField(max_length=150, blank=True)
     email_text = models.TextField(blank=True)
     app_text = models.CharField(max_length=300, blank=True)
-    channels = models.JSONField(default=list)  # of "sms", "email", "app"
-    auto = models.BooleanField(default=True)  # "Send automatically" (system templates)
+    channels = models.JSONField(default=list)
+    auto = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["name"]
@@ -53,11 +35,9 @@ class Attachment(TimeStampedModel):
     content_type = models.CharField(max_length=60)
     size = models.PositiveIntegerField()
     content = models.BinaryField()
-    # Pictures (C1): their size, and a small JPEG for the chat (up to 480 px across).
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
     thumbnail = models.BinaryField(null=True, blank=True)
-    # Voice notes (C1): seconds, as the recording browser measured it (120 at most).
     duration = models.PositiveSmallIntegerField(null=True, blank=True)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -79,15 +59,13 @@ class Announcement(BaseModel):
     classes = models.ManyToManyField(
         "academics.SchoolClass", blank=True, related_name="announcements"
     )
-    # audience "guardians" (G4): the guardians of these students.
     students = models.ManyToManyField("people.Student", blank=True, related_name="+")
-    # Multi-Campus: only this campus's people. Empty: the whole school.
     campus = models.ForeignKey(
         "campuses.Campus", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     include_parents = models.BooleanField(default=True)
     include_class_teachers = models.BooleanField(default=True)
-    channels = models.JSONField(default=list)  # of "app", "sms", "email"
+    channels = models.JSONField(default=list)
     attachment = models.ForeignKey(
         Attachment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -98,9 +76,9 @@ class Announcement(BaseModel):
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    author_label = models.CharField(max_length=80, blank=True)  # "Head of School", "Exams Office"
+    author_label = models.CharField(max_length=80, blank=True)
     sms_parts = models.PositiveSmallIntegerField(default=0)
-    totals = models.JSONField(default=dict, blank=True)  # recipients per channel, once sent
+    totals = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["-pinned", "-sent_at", "-created_at"]
@@ -111,8 +89,6 @@ class Announcement(BaseModel):
 
 
 class AnnouncementRecipient(TimeStampedModel):
-    """One person an announcement went to. Account-holders can read it in the app."""
-
     announcement = models.ForeignKey(
         Announcement, on_delete=models.CASCADE, related_name="recipients"
     )
@@ -123,7 +99,7 @@ class AnnouncementRecipient(TimeStampedModel):
         on_delete=models.SET_NULL,
         related_name="announcements",
     )
-    kind = models.CharField(max_length=8)  # staff, parent, student
+    kind = models.CharField(max_length=8)
     name = models.CharField(max_length=150)
     phone = models.CharField(max_length=16, blank=True)
     email = models.EmailField(blank=True)
@@ -140,19 +116,16 @@ class Conversation(BaseModel):
 
     class Status(models.TextChoices):
         ACCEPTED = "accepted", "Accepted"
-        # A parent's or student's first message to a member of staff waits here until the
-        # member of staff accepts it (C1).
         REQUEST = "request", "Message request"
         DECLINED = "declined", "Declined"
 
     kind = models.CharField(max_length=6, choices=Kind.choices)
     name = models.CharField(max_length=80, blank=True)
-    admins_only = models.BooleanField(default=False)  # announcement-style group
+    admins_only = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         "access.SchoolAccount", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
-    # Direct messages: "<lower account id>:<higher account id>", so there's one per pair.
     pair_key = models.CharField(max_length=40, blank=True, db_index=True)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.ACCEPTED)
     requested_by = models.ForeignKey(
@@ -175,11 +148,11 @@ class Participant(TimeStampedModel):
     )
     is_admin = models.BooleanField(default=False)
     last_read_at = models.DateTimeField(null=True, blank=True)
-    # Their app last fetched messages (the second grey tick: delivered).
     delivered_at = models.DateTimeField(null=True, blank=True)
     muted_until = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     left_at = models.DateTimeField(null=True, blank=True)
+    wallpaper = models.CharField(max_length=12, blank=True)
 
     class Meta:
         constraints = [
@@ -201,22 +174,18 @@ class ChatMessage(TimeStampedModel):
     attachment = models.ForeignKey(
         Attachment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    is_system = models.BooleanField(default=False)  # "Adwoa added Kwesi"
+    is_system = models.BooleanField(default=False)
     reply_to = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     forwarded = models.BooleanField(default=False)
-    # Public ids of the people @mentioned (group chats).
     mentions = models.JSONField(default=list, blank=True)
-    # The sending app's own id for the message, so a retried send isn't posted twice.
     client_id = models.UUIDField(null=True, blank=True)
     edited_at = models.DateTimeField(null=True, blank=True)
-    # Deleted for everyone: the text and file go (the audit log keeps the original).
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(
         "access.SchoolAccount", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    # {"url", "title", "description", "site"} for the first link, fetched in the background.
     link_preview = models.JSONField(null=True, blank=True)
 
     class Meta:
@@ -232,8 +201,6 @@ class ChatMessage(TimeStampedModel):
 
 
 class MessageReaction(TimeStampedModel):
-    """One emoji per person per message (C1)."""
-
     message = models.ForeignKey(ChatMessage, on_delete=models.CASCADE, related_name="reactions")
     account = models.ForeignKey("access.SchoolAccount", on_delete=models.CASCADE, related_name="+")
     emoji = models.CharField(max_length=8)
@@ -247,10 +214,6 @@ class MessageReaction(TimeStampedModel):
 
 
 class MessageReport(TimeStampedModel):
-    """A message reported to the office (C1). The text is copied here, so a report survives
-    the sender deleting the message, and messages with an open report are never removed by
-    the retention clean-up."""
-
     class Reason(models.TextChoices):
         BULLYING = "bullying", "Bullying or harassment"
         INAPPROPRIATE = "inappropriate", "Inappropriate content"
@@ -275,7 +238,7 @@ class MessageReport(TimeStampedModel):
     )
     reason = models.CharField(max_length=14, choices=Reason.choices)
     note = models.CharField(max_length=500, blank=True)
-    body = models.TextField(blank=True)  # the message as it was reported
+    body = models.TextField(blank=True)
     sender_name = models.CharField(max_length=150, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     reviewed_by = models.ForeignKey(
@@ -290,9 +253,6 @@ class MessageReport(TimeStampedModel):
 
 
 class ChatPreference(TimeStampedModel):
-    """One person's chat privacy and quiet hours (My profile). Turning read receipts or last
-    seen off also hides other people's from you, as on WhatsApp."""
-
     account = models.OneToOneField(
         "access.SchoolAccount", on_delete=models.CASCADE, related_name="chat_preference"
     )
@@ -302,15 +262,25 @@ class ChatPreference(TimeStampedModel):
     quiet_start = models.TimeField(default=rules.QUIET_START)
     quiet_end = models.TimeField(default=rules.QUIET_END)
     last_seen_at = models.DateTimeField(null=True, blank=True)
+    wallpaper = models.CharField(max_length=12, blank=True)
+    wallpaper_dim = models.PositiveSmallIntegerField(default=0)
+
+
+class ChatWallpaperPhoto(TimeStampedModel):
+    account = models.OneToOneField(
+        "access.SchoolAccount", on_delete=models.CASCADE, related_name="chat_wallpaper_photo"
+    )
+    content = models.BinaryField()
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    size = models.PositiveIntegerField()
 
 
 class ChatSettings(TimeStampedModel):
-    """The school's chat settings (Settings → Chat): how long messages are kept, and the
-    office hours families see."""
-
-    retention_days = models.PositiveIntegerField(default=rules.RETENTION_DAYS)  # 0: keep
+    retention_days = models.PositiveIntegerField(default=rules.RETENTION_DAYS)
     office_hours = models.CharField(max_length=300, blank=True)
     link_previews = models.BooleanField(default=True)
+    default_wallpaper = models.CharField(max_length=12, default=rules.DEFAULT_WALLPAPER)
 
     @classmethod
     def current(cls) -> "ChatSettings":
@@ -318,10 +288,6 @@ class ChatSettings(TimeStampedModel):
 
 
 class PushSubscription(TimeStampedModel):
-    """A browser's Web Push subscription. It belongs to the signed-in device (DeviceSession), so
-    it goes when that device signs out or is signed out: a shared phone stops getting the
-    last person's notifications."""
-
     account = models.ForeignKey(
         "access.SchoolAccount", on_delete=models.CASCADE, related_name="push_subscriptions"
     )
@@ -331,9 +297,9 @@ class PushSubscription(TimeStampedModel):
     endpoint = models.URLField(max_length=1000, unique=True)
     p256dh = models.CharField(max_length=120)
     auth = models.CharField(max_length=40)
-    label = models.CharField(max_length=80, blank=True)  # "Chrome on Android"
+    label = models.CharField(max_length=80, blank=True)
     last_sent_at = models.DateTimeField(null=True, blank=True)
-    failures = models.PositiveSmallIntegerField(default=0)  # in a row; removed after 5
+    failures = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         indexes = [models.Index(fields=["account"])]

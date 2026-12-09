@@ -1,6 +1,3 @@
-"""Communication API (school addresses only): notifications (07/03), announcements (07/01,
-07/02), message templates (07/06), messages & chat (07/04, 07/05)."""
-
 from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -38,6 +35,7 @@ from .services import (
     notify,
     push,
     templates,
+    wallpapers,
 )
 
 TAGS = {
@@ -57,9 +55,6 @@ def _query(serializer_class, data):
 def _file(attachment: Attachment) -> HttpResponse:
     response = HttpResponse(bytes(attachment.content), content_type=attachment.content_type)
     return set_download(response, attachment.filename)
-
-
-# --- notifications ------------------------------------------------------------------------------
 
 
 class NotificationListView(SchoolViewMixin, APIView):
@@ -87,15 +82,12 @@ class NotificationListView(SchoolViewMixin, APIView):
 
 
 class NotificationCountView(SchoolViewMixin, APIView):
-    """The bell's red dot, and the Messages badge."""
-
     permission_required = None
 
     @extend_schema(tags=TAGS["notifications"], summary="Unread counts")
     def get(self, request):
         messages = requests = None
         if "messaging" in self.school.enabled_modules:
-            # The app asking means it's open: messages so far have reached this person.
             chat.mark_delivered(self.account, school=self.school)
             messages = chat.total_unread(self.account)
             requests = chat.request_count(self.account)
@@ -147,8 +139,6 @@ class PreferencesView(SchoolViewMixin, APIView):
 
 
 class PushView(SchoolViewMixin, APIView):
-    """Phone notifications on this device (P1). GET ?endpoint= says whether it's on here."""
-
     permission_required = None
 
     @extend_schema(tags=TAGS["notifications"], summary="Phone notifications: status")
@@ -226,13 +216,7 @@ class PushTestView(SchoolViewMixin, APIView):
         return Response({"queued": True}, status=status.HTTP_202_ACCEPTED)
 
 
-# --- attachments --------------------------------------------------------------------------------
-
-
 class AttachmentUploadView(SchoolViewMixin, APIView):
-    """For announcements (07/02) and chat: a PDF, PNG or JPEG up to 10 MB, or (C1, chat) a
-    voice note: kind=voice with the recording's length in seconds (two minutes at most)."""
-
     permission_required = None
     parser_classes = [MultiPartParser]
 
@@ -259,9 +243,6 @@ class AttachmentUploadView(SchoolViewMixin, APIView):
             upload, by=request.user, voice=voice, duration=request.data.get("duration")
         )
         return Response(s.attachment_data(attachment), status=status.HTTP_201_CREATED)
-
-
-# --- announcements ------------------------------------------------------------------------------
 
 
 def _announcement(view, announcement_id) -> Announcement:
@@ -321,8 +302,6 @@ class AnnouncementListView(SchoolViewMixin, APIView):
 
 
 class AnnouncementSideView(SchoolViewMixin, APIView):
-    """Scheduled & drafts, and Reach."""
-
     permission_required = ("announcements", "view")
 
     @extend_schema(tags=TAGS["announcements"], summary="Scheduled & drafts, reach")
@@ -356,7 +335,7 @@ class AnnouncementOptionsView(SchoolViewMixin, APIView):
                 "audiences": [
                     {"key": k, "label": v}
                     for k, v in rules.AUDIENCES.items()
-                    if (whole or k == "classes") and k != "guardians"  # from Students (G4)
+                    if (whole or k == "classes") and k != "guardians"
                 ],
                 "channels": [
                     {"key": k, "label": v} for k, v in rules.CHANNELS.items() if whole or k == "app"
@@ -367,7 +346,6 @@ class AnnouncementOptionsView(SchoolViewMixin, APIView):
                 ],
                 "templates": [s.template_data(t) for t in MessageTemplate.objects.filter(key="")],
                 "can_pin": whole,
-                # Multi-Campus: post to one campus (limited staff must), or the whole school.
                 "campuses": campus_services.choices(self.account),
                 "campus_required": campus_services.allowed(self.account) is not None,
             }
@@ -488,9 +466,6 @@ class AnnouncementAttachmentView(SchoolViewMixin, APIView):
         return _file(item.attachment)
 
 
-# --- templates ----------------------------------------------------------------------------------
-
-
 def _template(template_id) -> MessageTemplate:
     found = MessageTemplate.objects.filter(public_id=template_id).first()
     if found is None:
@@ -572,11 +547,9 @@ class TemplateTestView(SchoolViewMixin, APIView):
         return Response({"sent_to": to})
 
 
-# --- messages -----------------------------------------------------------------------------------
-
 MESSAGES_VIEW = ("messages", "view")
 MESSAGES_SEND = ("messages", "create")
-MESSAGES_REVIEW = ("messages", "delete")  # Reports (C1): the office's safeguarding review
+MESSAGES_REVIEW = ("messages", "delete")
 
 
 def _conversation_data(view, item: Conversation, *, participant=None) -> dict:
@@ -592,9 +565,11 @@ def _conversation_data(view, item: Conversation, *, participant=None) -> dict:
         last_read = getattr(item, "my_last_read", None)
         muted_until = getattr(item, "my_muted_until", None)
         archived = getattr(item, "my_archived_at", None) is not None
+        wallpaper = getattr(item, "my_wallpaper", None) or ""
     else:
         last_read, muted_until = participant.last_read_at, participant.muted_until
         archived = participant.archived_at is not None
+        wallpaper = participant.wallpaper
     if hasattr(item, "last_body"):
         if getattr(item, "last_deleted", None) is not None:
             last = "This message was deleted"
@@ -615,12 +590,12 @@ def _conversation_data(view, item: Conversation, *, participant=None) -> dict:
         "last_message": last,
         "last_message_at": item.last_message_at,
         "unread": chat.unread_count(view.account, item, last_read),
-        # C1
         "status": item.status,
         "requested_by_me": item.requested_by_id == view.account.pk,
         "muted": muted,
         "muted_until": muted_until if muted else None,
         "archived": archived,
+        "wallpaper": wallpaper,
     }
 
 
@@ -679,8 +654,10 @@ class ConversationListView(SchoolViewMixin, APIView):
                 name=values.get("name", ""),
                 members=values.get("members", []),
                 admins_only=values["admins_only"],
+                text=values.get("text", ""),
+                school=self.school,
             )
-        if values.get("text", "").strip():
+        if values["kind"] == "direct" and values.get("text", "").strip():
             chat.post(self.account, item, values["text"], school=self.school)
         item.refresh_from_db()
         return Response(_conversation_data(self, item), status=status.HTTP_201_CREATED)
@@ -762,7 +739,6 @@ def _messages_data(view, item: Conversation, page, people) -> list[dict]:
 
 
 def _office_hours(view, item: Conversation, people) -> str:
-    """Families see the school's office hours in a conversation with staff (C1)."""
     if view.account.role.kind == "staff" or item.kind != Conversation.Kind.DIRECT:
         return ""
     if not any(p.account.role.kind == "staff" for p in people):
@@ -800,7 +776,6 @@ class ConversationView(SchoolViewMixin, APIView):
         data = _conversation_data(self, item, participant=participant)
         my_last_read = participant.last_read_at
         chat_people.seen(self.school.pk, self.account.pk)
-        # A member of staff opening a family's request doesn't tell them it was read.
         waiting = item.status != Conversation.Status.ACCEPTED and not data["requested_by_me"]
         if not waiting:
             chat.mark_read(participant, school=self.school)
@@ -892,12 +867,12 @@ class ConversationReadView(SchoolViewMixin, APIView):
 
 
 class ConversationSettingsView(SchoolViewMixin, APIView):
-    """Mute (8 hours, a week, always) or archive, for you only (C1)."""
-
     permission_required = MESSAGES_VIEW
 
     @extend_schema(
-        tags=TAGS["messages"], summary="Mute or archive", request=s.ConversationSettingsSerializer
+        tags=TAGS["messages"],
+        summary="Mute, archive or wallpaper",
+        request=s.ConversationSettingsSerializer,
     )
     def patch(self, request, conversation_id):
         item, participant = _membership(self, conversation_id)
@@ -906,12 +881,13 @@ class ConversationSettingsView(SchoolViewMixin, APIView):
             chat_actions.set_mute(participant, None if values["mute"] == "off" else values["mute"])
         if "archived" in values:
             chat_actions.set_archived(participant, values["archived"])
+        if "wallpaper" in values:
+            participant.wallpaper = wallpapers.check_choice(self.account, values["wallpaper"])
+            participant.save(update_fields=["wallpaper", "updated_at"])
         return Response(_conversation_data(self, item, participant=participant))
 
 
 class RequestAnswerView(SchoolViewMixin, APIView):
-    """A family's first message to you: accept it (you can reply) or decline it (C1)."""
-
     permission_required = MESSAGES_SEND
 
     @extend_schema(
@@ -942,8 +918,6 @@ class PinView(SchoolViewMixin, APIView):
 
 
 class PresenceView(SchoolViewMixin, APIView):
-    """Online or last seen, for a direct conversation (C1)."""
-
     permission_required = MESSAGES_VIEW
 
     @extend_schema(tags=TAGS["messages"], summary="Online / last seen")
@@ -985,8 +959,6 @@ def _hit(m, conversation=None) -> dict:
 
 
 class MessageSearchView(SchoolViewMixin, APIView):
-    """Messages in all your conversations (C1)."""
-
     permission_required = MESSAGES_VIEW
 
     @extend_schema(
@@ -1009,8 +981,6 @@ class MessageSearchView(SchoolViewMixin, APIView):
 
 
 class MessageView(SchoolViewMixin, APIView):
-    """Edit (15 minutes) or delete for everyone (24 hours) a message (C1)."""
-
     permission_required = {"PATCH": MESSAGES_SEND, "DELETE": MESSAGES_SEND}
 
     @extend_schema(tags=TAGS["messages"], summary="Edit a message", request=s.EditSerializer)
@@ -1059,8 +1029,6 @@ class ForwardView(SchoolViewMixin, APIView):
 
 
 class ReportMessageView(SchoolViewMixin, APIView):
-    """Report a message to the office (C1)."""
-
     permission_required = MESSAGES_VIEW
 
     @extend_schema(tags=TAGS["messages"], summary="Report a message", request=s.ReportSerializer)
@@ -1167,8 +1135,6 @@ class ReportDetailView(SchoolViewMixin, APIView):
 
 
 class ChatPreferenceView(SchoolViewMixin, APIView):
-    """My chat privacy and quiet hours (My profile, C1)."""
-
     permission_required = MESSAGES_VIEW
 
     @extend_schema(tags=TAGS["messages"], summary="My chat privacy and quiet hours")
@@ -1187,10 +1153,41 @@ class ChatPreferenceView(SchoolViewMixin, APIView):
         )
 
 
-class ChatSettingsView(SchoolViewMixin, APIView):
-    """The school's chat settings (Settings → Chat, C1). Everyone who chats reads the office
-    hours; changing them is for admins."""
+class WallpaperPhotoView(SchoolViewMixin, APIView):
+    permission_required = MESSAGES_VIEW
+    parser_classes = [MultiPartParser]
 
+    @extend_schema(tags=TAGS["messages"], summary="My wallpaper photo")
+    def get(self, request):
+        content = wallpapers.photo_bytes(self.account)
+        if content is None:
+            raise NotFoundError("You haven’t chosen a wallpaper photo.")
+        response = HttpResponse(content, content_type="image/jpeg")
+        response["Cache-Control"] = "private, max-age=2592000, immutable"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @extend_schema(
+        tags=TAGS["messages"],
+        summary="Upload my wallpaper photo",
+        request={"multipart/form-data": {"type": "object", "properties": {"file": {}}}},
+    )
+    def post(self, request):
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise ApiError("Choose a photo.", code="invalid", extra={"file": ["Choose a photo."]})
+        wallpapers.save_photo(self.account, upload)
+        return Response(
+            chat_people.preference_data(chat_people.preference(self.account)), status=201
+        )
+
+    @extend_schema(tags=TAGS["messages"], summary="Remove my wallpaper photo")
+    def delete(self, request):
+        wallpapers.remove_photo(self.account)
+        return Response(chat_people.preference_data(chat_people.preference(self.account)))
+
+
+class ChatSettingsView(SchoolViewMixin, APIView):
     permission_required = {"GET": MESSAGES_VIEW, "PUT": ("settings", "edit")}
 
     @extend_schema(tags=TAGS["messages"], summary="Chat settings")
@@ -1224,7 +1221,9 @@ class PeopleView(SchoolViewMixin, APIView):
     def post(self, request, conversation_id):
         item, _ = _membership(self, conversation_id)
         values = _query(s.PeopleSerializer, request.data)
-        return Response({"added": chat.add_people(self.account, item, values["people"])})
+        return Response(
+            {"added": chat.add_people(self.account, item, values["people"], school=self.school)}
+        )
 
 
 class PersonView(SchoolViewMixin, APIView):
@@ -1265,8 +1264,6 @@ class MessageAttachmentView(SchoolViewMixin, APIView):
             return set_download(response, f"{attachment.filename}.jpg", inline=True)
         response = HttpResponse(bytes(attachment.content), content_type=attachment.content_type)
         if attachment.content_type.startswith(("image/", "audio/")):
-            # Shown or played in the chat: a short private cache, so scrolling doesn't fetch
-            # it again (deleted messages stop being served at once).
             response["Cache-Control"] = "private, max-age=600"
             return set_download(response, attachment.filename, inline=True)
         return set_download(response, attachment.filename)

@@ -1,20 +1,3 @@
-"""Messages & chat (screens 07/04, 07/05): direct messages and group chats between staff,
-parents and students, with unread counts. Who may message whom:
-
-- Staff: anyone at the school.
-- Parents: staff who teach or lead one of their children's classes, and the office (staff
-  with a whole-school scope). Never other parents.
-- Students: their own teachers.
-
-The app checks for new messages by asking for those after the last one it has (polling),
-or as soon as the live connection says so (apps/live).
-
-C1 made it behave like the chat apps people know: message requests (a family's first message
-to a member of staff waits until accepted), delivered and read ticks, replies, mentions,
-mute and archive, quiet hours. Editing, deleting, reactions, pins, forwarding, reports and
-search are in chat_actions.py; privacy, presence and quiet hours in chat_people.py.
-"""
-
 import uuid
 
 from django.db.models import Exists, F, Max, OuterRef, Q, Subquery
@@ -46,7 +29,6 @@ def _children(account) -> list[Student]:
 
 
 def _teacher_accounts_for(students) -> set[int]:
-    """Accounts of staff who lead or teach the students' current classes."""
     from apps.academics.services.years import current_year
 
     year = current_year()
@@ -63,7 +45,6 @@ def _teacher_accounts_for(students) -> set[int]:
 
 
 def contactable(account):
-    """Everyone this person may start a conversation with."""
     accounts = (
         SchoolAccount.objects.select_related("user", "role")
         .filter(status=SchoolAccount.Status.ACTIVE, role__kind__in=("staff", "parent", "student"))
@@ -83,7 +64,6 @@ def contactable(account):
 
 
 def describe(account: SchoolAccount) -> str:
-    """ "Parent of Efua (JHS 2B) and Kofi (P4A)", "Teacher · Mathematics"."""
     if account.role.kind == "parent":
         from apps.academics.services.years import current_year
 
@@ -113,9 +93,6 @@ def describe(account: SchoolAccount) -> str:
     return account.display_title or account.role.name
 
 
-# --- conversations ------------------------------------------------------------------------------
-
-
 def _check_contacts(account, others: list[SchoolAccount]) -> None:
     allowed = set(contactable(account).values_list("pk", flat=True))
     blocked = [o for o in others if o.pk not in allowed]
@@ -128,9 +105,6 @@ def _check_contacts(account, others: list[SchoolAccount]) -> None:
 
 
 def start_direct(account, other: SchoolAccount, *, text: str = "") -> Conversation:
-    """The conversation between the two of you (one per pair). A parent's or student's first
-    message to a member of staff starts as a request; staff starting it, or replying, accepts
-    it."""
     if other.pk == account.pk:
         raise ApiError("Choose someone else to message.", code="invalid")
     _check_contacts(account, [other])
@@ -174,7 +148,6 @@ def _accept(conversation: Conversation) -> None:
 
 
 def answer_request(account, conversation: Conversation, *, accept: bool, school=None) -> None:
-    """The member of staff accepts or declines a family's message request."""
     if (
         conversation.status == Conversation.Status.ACCEPTED
         or conversation.requested_by_id == account.pk
@@ -190,7 +163,13 @@ def answer_request(account, conversation: Conversation, *, accept: bool, school=
 
 
 def start_group(
-    account, *, name: str, members: list[SchoolAccount], text: str = "", admins_only: bool = False
+    account,
+    *,
+    name: str,
+    members: list[SchoolAccount],
+    text: str = "",
+    admins_only: bool = False,
+    school=None,
 ) -> Conversation:
     if kind_of(account) != "staff":
         raise ApiError("Group chats are started by staff.", code="permission_denied", status=403)
@@ -219,15 +198,15 @@ def start_group(
         Participant.objects.bulk_create(
             [Participant(conversation=conversation, account=m) for m in members]
         )
-        system(conversation, f"{account.user.full_name} created the group")
-        if text.strip():
-            post(account, conversation, text)
+        created = system(conversation, f"{account.user.full_name} created the group")
+        first = post(account, conversation, text) if text.strip() else None
+        if school is not None:
+            _tell_added(school, account, conversation, members, event=first or created)
+            _live(school, conversation, {"kind": "changed"})
     return conversation
 
 
 def quick_groups(account) -> list[dict]:
-    """ "Quick add": a level's teachers, a class's parents (with portal accounts), heads of
-    department."""
     if kind_of(account) != "staff":
         return []
     groups = []
@@ -290,9 +269,6 @@ def _levels():
 
 
 def mine(account, *, tab: str = "all", q: str = ""):
-    """The conversation list, newest first, with each one's unread count and last message.
-    Tabs: all, parents, staff, groups, unread, archived and requests (families' first
-    messages waiting for this member of staff)."""
     membership = Participant.objects.filter(conversation=OuterRef("pk"), account=account)
     last = ChatMessage.objects.filter(conversation=OuterRef("pk")).order_by("-created_at", "-id")
     queryset = (
@@ -303,6 +279,7 @@ def mine(account, *, tab: str = "all", q: str = ""):
             my_last_read=Subquery(membership.values("last_read_at")[:1]),
             my_muted_until=Subquery(membership.values("muted_until")[:1]),
             my_archived_at=Subquery(membership.values("archived_at")[:1]),
+            my_wallpaper=Subquery(membership.values("wallpaper")[:1]),
             last_body=Subquery(last.values("body")[:1]),
             last_sender=Subquery(last.values("sender_id")[:1]),
             last_deleted=Subquery(last.values("deleted_at")[:1]),
@@ -371,8 +348,6 @@ def is_muted(muted_until, *, now=None) -> bool:
 
 
 def total_unread(account) -> int:
-    """The Messages badge: unread messages, leaving out muted conversations and requests
-    waiting for this person (counted apart in request_count)."""
     total = 0
     now = timezone.now()
     for item in (
@@ -433,8 +408,6 @@ def _page_queryset(conversation: Conversation):
 def messages(
     conversation: Conversation, *, before=None, after=None, around=None
 ) -> list[ChatMessage]:
-    """A page of messages (oldest first). after: new ones since the last you have (polling).
-    around: a search result with the messages either side of it."""
     queryset = _page_queryset(conversation)
     if after is not None:
         return list(
@@ -458,8 +431,6 @@ def messages(
 
 
 def receipts_for(account, conversation: Conversation, page: list[ChatMessage]) -> dict:
-    """Ticks for my messages on the page: message pk → {"state", "read", "of"}. If I keep my
-    read receipts to myself, I see nobody's (delivered at most)."""
     mine_on_page = [m for m in page if m.sender_id == account.pk and not m.is_system]
     if not mine_on_page:
         return {}
@@ -470,7 +441,7 @@ def receipts_for(account, conversation: Conversation, page: list[ChatMessage]) -
     )
     prefs = chat_people.preferences_for([account.pk, *[o[0] for o in others]])
     i_share = prefs[account.pk].read_receipts
-    hidden = conversation.status != Conversation.Status.ACCEPTED  # a request: no read ticks
+    hidden = conversation.status != Conversation.Status.ACCEPTED
     rows = [
         (delivered, read, i_share and not hidden and prefs[pk].read_receipts)
         for pk, delivered, read in others
@@ -499,7 +470,6 @@ def post(
     forwarded: bool = False,
 ) -> ChatMessage:
     if client_id is not None:
-        # The app sends again when it didn't hear back: the first one counts.
         sent = ChatMessage.objects.filter(sender=account, client_id=client_id).first()
         if sent is not None:
             if sent.conversation_id != conversation.pk:
@@ -531,7 +501,7 @@ def post(
             conversation.status != Conversation.Status.ACCEPTED
             and conversation.requested_by_id != account.pk
         ):
-            _accept(conversation)  # the member of staff replied
+            _accept(conversation)
         message = ChatMessage.objects.create(
             conversation=conversation,
             sender=account,
@@ -546,8 +516,7 @@ def post(
         Participant.objects.filter(conversation=conversation, account=account).update(
             last_read_at=message.created_at, delivered_at=message.created_at, archived_at=None
         )
-        _bell_read(account, conversation, now)  # writing in it means you've seen it
-        # An archived conversation comes back with a new message, unless it's muted.
+        _bell_read(account, conversation, now)
         Participant.objects.filter(
             conversation=conversation, archived_at__isnull=False, left_at__isnull=True
         ).exclude(account=account).filter(
@@ -573,7 +542,6 @@ def _bell_read(account, conversation, now) -> None:
 
 
 def _mentions(conversation, account, people: list[SchoolAccount]) -> list[SchoolAccount]:
-    """Only people in the conversation can be mentioned (not yourself)."""
     if not people:
         return []
     ids = set(
@@ -595,8 +563,6 @@ def _queue_link_preview(school, message: ChatMessage) -> None:
 
 
 def _live(school, conversation, data: dict | None = None, *, accounts=None) -> None:
-    """Open browsers of everyone in the conversation (the sender's other tabs too), or of the
-    accounts given."""
     from apps.live.push import push
 
     if accounts is None:
@@ -611,9 +577,6 @@ def _live(school, conversation, data: dict | None = None, *, accounts=None) -> N
 
 
 def _notify(school, account, conversation, message, *, mentioned=()) -> None:
-    """One bell notice per conversation while it's unread: a new message updates it rather
-    than adding another. Muted conversations stay quiet unless you're @mentioned; quiet hours
-    keep the phone, SMS and email quiet (the bell still updates) unless the office wrote."""
     from apps.notifications.events import NEW_MESSAGE
     from apps.notifications.models import Notification
 
@@ -650,8 +613,6 @@ def _notify(school, account, conversation, message, *, mentioned=()) -> None:
         if unread is not None:
             unread.title, unread.body = heading[:200], body
             unread.save(update_fields=["title", "body", "updated_at"])
-            # The live "message" push already tells their open tabs; the phone gets the newer
-            # message in place of the older one (same tag).
             if person.account.status == SchoolAccount.Status.ACTIVE and not quiet:
                 notifier.push_to(
                     school,
@@ -676,8 +637,41 @@ def _notify(school, account, conversation, message, *, mentioned=()) -> None:
         )
 
 
+def _tell_added(
+    school, account, conversation: Conversation, people: list[SchoolAccount], *, event
+) -> None:
+    from apps.notifications.events import NEW_MESSAGE
+
+    from . import notify as notifier
+
+    if not people:
+        return
+    who = account.user.full_name
+    title = f"{who} added you to {conversation.name}"
+    if event is not None and not event.is_system:
+        body = _preview_text(event, 120)
+    else:
+        body = "Open the group to see who’s in it and start chatting."
+    prefs = chat_people.preferences_for([p.pk for p in people])
+    office = chat_people.breaks_quiet(account)
+    now = timezone.now()
+    for person in people:
+        quiet = chat_people.quiet_now(prefs[person.pk], now=now) and not office
+        notifier.notify(
+            school,
+            NEW_MESSAGE,
+            accounts=[person],
+            title=title,
+            body=body,
+            link=f"/messages/{conversation.public_id}",
+            action_label="Open group",
+            dedupe=f"chat:{conversation.public_id}:{event.public_id}" if event else "",
+            sms_text=f"{title} on {school.name}.",
+            in_app_only=quiet,
+        )
+
+
 def _preview_text(message: ChatMessage, length: int = 60) -> str:
-    """What a notification or the list shows for a message."""
     if message.deleted_at is not None:
         return "This message was deleted"
     kind = message.attachment.content_type if message.attachment_id else ""
@@ -716,7 +710,6 @@ def mark_read(participant: Participant, *, school=None) -> None:
 
 
 def _tell_senders(school, conversation, reader_pk: int, *, since) -> None:
-    """The ticks changed: the people whose messages were just delivered or read."""
     newer = ChatMessage.objects.filter(conversation=conversation, sender__isnull=False).exclude(
         sender_id=reader_pk
     )
@@ -728,8 +721,6 @@ def _tell_senders(school, conversation, reader_pk: int, *, since) -> None:
 
 
 def mark_delivered(account, *, school=None) -> int:
-    """The app fetched the list or the counts: everything up to now has reached this person
-    (the second tick). Tells the senders whose messages were waiting."""
     now = timezone.now()
     waiting = list(
         Participant.objects.select_related("conversation")
@@ -748,8 +739,6 @@ def mark_delivered(account, *, school=None) -> int:
 
 
 def is_member(account_pk: int, conversation_id: str) -> list[int] | None:
-    """For the live connection (typing): the other people in the conversation, or None if
-    this person isn't in it."""
     try:
         conversation_id = uuid.UUID(str(conversation_id))
     except ValueError:
@@ -765,7 +754,7 @@ def is_member(account_pk: int, conversation_id: str) -> list[int] | None:
         return None
     conversation = found.conversation
     if conversation.status != Conversation.Status.ACCEPTED:
-        return None  # no typing in a request
+        return None
     return list(
         Participant.objects.filter(conversation=conversation, left_at__isnull=True)
         .exclude(account_id=account_pk)
@@ -773,23 +762,33 @@ def is_member(account_pk: int, conversation_id: str) -> list[int] | None:
     )
 
 
-def add_people(account, conversation: Conversation, people: list[SchoolAccount]) -> int:
+def add_people(
+    account, conversation: Conversation, people: list[SchoolAccount], *, school=None
+) -> int:
     _group_admin(account, conversation)
     _check_contacts(account, people)
-    added = 0
+    added: list[SchoolAccount] = []
+    last = None
     with atomic():
-        for person in people:
+        for person in {p.pk: p for p in people}.values():
             found, created = Participant.objects.get_or_create(
                 conversation=conversation, account=person
             )
             if not created and found.left_at is not None:
                 found.left_at = None
-                found.save(update_fields=["left_at", "updated_at"])
+                found.muted_until = None
+                found.archived_at = None
+                found.save(update_fields=["left_at", "muted_until", "archived_at", "updated_at"])
                 created = True
             if created:
-                added += 1
-                system(conversation, f"{account.user.full_name} added {person.user.full_name}")
-    return added
+                added.append(person)
+                last = system(
+                    conversation, f"{account.user.full_name} added {person.user.full_name}"
+                )
+        if added and school is not None:
+            _tell_added(school, account, conversation, added, event=last)
+            _live(school, conversation, {"kind": "changed"})
+    return len(added)
 
 
 def remove_person(account, conversation: Conversation, person: SchoolAccount) -> None:
@@ -810,7 +809,6 @@ def remove_person(account, conversation: Conversation, person: SchoolAccount) ->
 def update_group(
     account, conversation: Conversation, *, name: str | None = None, admins_only: bool | None = None
 ) -> Conversation:
-    """A group admin renames the group or changes who may post (everyone / admins only)."""
     _group_admin(account, conversation)
     who = account.user.full_name
     with atomic():

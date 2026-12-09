@@ -38,14 +38,10 @@ def attachment_data(attachment: Attachment | None) -> dict | None:
         "filename": attachment.filename,
         "content_type": attachment.content_type,
         "size": attachment.size,
-        # C1: pictures show in the chat; voice notes play there.
         "width": attachment.width,
         "height": attachment.height,
         "duration": attachment.duration,
     }
-
-
-# --- notifications ------------------------------------------------------------------------------
 
 
 def notification_data(n) -> dict:
@@ -80,17 +76,12 @@ class PushSubscriptionKeysSerializer(serializers.Serializer):
 
 
 class PushSubscribeSerializer(serializers.Serializer):
-    """What the browser's PushSubscription.toJSON() gives."""
-
     endpoint = serializers.CharField(max_length=1000)
     keys = PushSubscriptionKeysSerializer()
 
 
 class PushEndpointSerializer(serializers.Serializer):
     endpoint = serializers.CharField(max_length=1000, required=False, allow_blank=True)
-
-
-# --- templates ----------------------------------------------------------------------------------
 
 
 def template_data(t: MessageTemplate, *, full: bool = True) -> dict:
@@ -147,9 +138,6 @@ class PreviewSerializer(serializers.Serializer):
 
 class TestSendSerializer(serializers.Serializer):
     channel = serializers.ChoiceField(["sms", "email"])
-
-
-# --- announcements ------------------------------------------------------------------------------
 
 
 class AnnouncementInputSerializer(serializers.Serializer):
@@ -231,9 +219,6 @@ def announcement_data(a: Announcement, *, tags, read: bool, stats: bool) -> dict
     return data
 
 
-# --- chat ---------------------------------------------------------------------------------------
-
-
 class NewConversationSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(["direct", "group"])
     to = PublicId(
@@ -259,7 +244,6 @@ class SendSerializer(serializers.Serializer):
     mentions = serializers.ListField(
         child=PublicId(SchoolAccount.objects.all()), required=False, max_length=50
     )
-    # The app's own id for the message: sending again with it doesn't post twice (C1).
     client_id = serializers.UUIDField(required=False, allow_null=True)
 
 
@@ -294,6 +278,7 @@ class ReviewSerializer(serializers.Serializer):
 class ConversationSettingsSerializer(serializers.Serializer):
     mute = serializers.ChoiceField([*rules.MUTE_FOR, "off"], required=False)
     archived = serializers.BooleanField(required=False)
+    wallpaper = serializers.CharField(max_length=12, required=False, allow_blank=True)
 
 
 class RequestAnswerSerializer(serializers.Serializer):
@@ -306,12 +291,17 @@ class ChatPreferenceSerializer(serializers.Serializer):
     quiet_hours = serializers.BooleanField(required=False)
     quiet_start = serializers.TimeField(required=False, input_formats=["%H:%M", "%H:%M:%S"])
     quiet_end = serializers.TimeField(required=False, input_formats=["%H:%M", "%H:%M:%S"])
+    wallpaper = serializers.CharField(max_length=12, required=False, allow_blank=True)
+    wallpaper_dim = serializers.IntegerField(
+        min_value=0, max_value=rules.WALLPAPER_DIM_MAX, required=False
+    )
 
 
 class ChatSettingsSerializer(serializers.Serializer):
     retention_days = serializers.ChoiceField(list(rules.RETENTION_CHOICES), required=False)
     office_hours = serializers.CharField(max_length=300, required=False, allow_blank=True)
     link_previews = serializers.BooleanField(required=False)
+    default_wallpaper = serializers.ChoiceField(list(rules.WALLPAPERS), required=False)
 
 
 class PeopleSerializer(serializers.Serializer):
@@ -335,7 +325,6 @@ def _reply_data(m) -> dict | None:
 
 
 def message_data(m, *, me, receipt=None, names=None, reactions=None, can_delete=False) -> dict:
-    """names: public id → full name, for the people @mentioned."""
     deleted = m.deleted_at is not None
     names = names or {}
     return {

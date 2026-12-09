@@ -1,15 +1,3 @@
-"""Chat privacy, presence and quiet hours (C1).
-
-- Read receipts and last seen are on for everyone until they turn them off in My profile.
-  Turning one off also hides other people's from you (as on WhatsApp).
-- Online / last seen come from the live connection: each ping (every 25 s) marks the person
-  as seen. Someone seen in the last 70 seconds is online. The time is kept in the cache, and
-  written to the database at most every five minutes so it survives a restart.
-- Quiet hours (21:00–06:00 unless changed) hold phone, SMS and email notifications for chat.
-  The bell still updates. Messages from the office (staff who see the whole school) still
-  come through.
-"""
-
 from datetime import UTC, datetime, timedelta
 
 from django.core.cache import cache
@@ -28,15 +16,27 @@ def preference(account) -> ChatPreference:
 
 
 def preferences_for(accounts) -> dict[int, ChatPreference]:
-    """account pk → preference (the defaults for those who never changed anything)."""
     ids = [a.pk if hasattr(a, "pk") else a for a in accounts]
     saved = {p.account_id: p for p in ChatPreference.objects.filter(account_id__in=ids)}
     return {pk: saved.get(pk) or ChatPreference(account_id=pk) for pk in ids}
 
 
 def save_preference(account, values: dict) -> ChatPreference:
+    from . import wallpapers
+
     found, _ = ChatPreference.objects.get_or_create(account=account)
-    for field in ("read_receipts", "last_seen", "quiet_hours", "quiet_start", "quiet_end"):
+    if "wallpaper" in values:
+        values["wallpaper"] = wallpapers.check_choice(account, values["wallpaper"])
+    fields = (
+        "read_receipts",
+        "last_seen",
+        "quiet_hours",
+        "quiet_start",
+        "quiet_end",
+        "wallpaper",
+        "wallpaper_dim",
+    )
+    for field in fields:
         if field in values:
             setattr(found, field, values[field])
     found.save()
@@ -44,16 +44,19 @@ def save_preference(account, values: dict) -> ChatPreference:
 
 
 def preference_data(found: ChatPreference) -> dict:
+    from . import wallpapers
+
     return {
         "read_receipts": found.read_receipts,
         "last_seen": found.last_seen,
         "quiet_hours": found.quiet_hours,
         "quiet_start": found.quiet_start.strftime("%H:%M"),
         "quiet_end": found.quiet_end.strftime("%H:%M"),
+        "wallpaper": found.wallpaper,
+        "wallpaper_dim": found.wallpaper_dim,
+        "wallpaper_photo": wallpapers.photo_info(found.account_id),
+        "school_wallpaper": ChatSettings.current().default_wallpaper,
     }
-
-
-# --- presence -----------------------------------------------------------------------------------
 
 
 def _key(school_pk: int, account_pk: int) -> str:
@@ -61,7 +64,6 @@ def _key(school_pk: int, account_pk: int) -> str:
 
 
 def seen(school_pk: int, account_pk: int, *, now: datetime | None = None) -> None:
-    """The person is here now (a live ping, or opening a conversation)."""
     now = now or timezone.now()
     key = _key(school_pk, account_pk)
     before = cache.get(key)
@@ -85,8 +87,6 @@ def last_seen_at(school_pk: int, account_pk: int) -> datetime | None:
 
 
 def presence(school_pk: int, me, other) -> dict | None:
-    """{"online": bool, "last_seen": time or None} for a direct conversation's other person,
-    or None when either of you keeps last seen private."""
     prefs = preferences_for([me.pk, other.pk])
     if not prefs[me.pk].last_seen or not prefs[other.pk].last_seen:
         return None
@@ -97,9 +97,6 @@ def presence(school_pk: int, me, other) -> dict | None:
     return {"online": online, "last_seen": when}
 
 
-# --- quiet hours --------------------------------------------------------------------------------
-
-
 def quiet_now(found: ChatPreference, *, now: datetime | None = None) -> bool:
     if not found.quiet_hours:
         return False
@@ -108,11 +105,7 @@ def quiet_now(found: ChatPreference, *, now: datetime | None = None) -> bool:
 
 
 def breaks_quiet(sender) -> bool:
-    """Messages from the office (whole-school staff) still come through quiet hours."""
     return sender is not None and sender.role.kind == "staff" and common.whole_school(sender)
-
-
-# --- the school's settings ----------------------------------------------------------------------
 
 
 def settings_data(found: ChatSettings) -> dict:
@@ -121,12 +114,14 @@ def settings_data(found: ChatSettings) -> dict:
         "retention_choices": list(rules.RETENTION_CHOICES),
         "office_hours": found.office_hours,
         "link_previews": found.link_previews,
+        "default_wallpaper": found.default_wallpaper,
+        "wallpapers": list(rules.WALLPAPERS),
     }
 
 
 def save_settings(values: dict) -> ChatSettings:
     found = ChatSettings.current()
-    for field in ("retention_days", "office_hours", "link_previews"):
+    for field in ("retention_days", "office_hours", "link_previews", "default_wallpaper"):
         if field in values:
             setattr(found, field, values[field])
     found.save()

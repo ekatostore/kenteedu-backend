@@ -1,7 +1,3 @@
-"""Communication rules with no database: template placeholders and their defaults,
-announcement audiences, SMS cost, who may message whom, and the chat's rules (C1). Tested in
-tests/test_rules.py."""
-
 import re
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -12,7 +8,6 @@ AUDIENCES = {
     "parents": "All parents",
     "students": "Students",
     "classes": "Specific classes",
-    # G4: "Message guardians" on the Students list. The office only.
     "guardians": "Guardians of chosen students",
 }
 CHANNELS = {"app": "In-app & push notification", "sms": "SMS", "email": "Email"}
@@ -47,7 +42,7 @@ class Trigger:
     email_text: str
     app: str
     channels: tuple[str, ...]
-    module: str | None = None  # shown only while this optional module is on
+    module: str | None = None
 
 
 _SCHOOL = ("school_name", "school_phone")
@@ -76,8 +71,6 @@ TRIGGERS: dict[str, Trigger] = {
         "{student_first_name}'s {term} report card is ready.",
         ("sms", "email", "app"),
     ),
-    # Year-end promotion (05/08). Students repeating a year get no automatic message: the
-    # school speaks to those families itself.
     "student_promoted": Trigger(
         "Student promoted",
         "Year-end promotion moves a student to their next class (if the school chooses)",
@@ -172,12 +165,10 @@ def unknown_placeholders(text: str, allowed) -> list[str]:
 
 
 def render(text: str, values: dict) -> str:
-    """Fill {placeholders}; anything not given stays as typed (never a crash)."""
     return _TOKEN.sub(lambda m: str(values.get(m.group(1), m.group(0))), text or "")
 
 
 def sms_info(text: str) -> dict:
-    """ "148 / 160 characters · 1 SMS" (after the plain-character swap Arkesel gets)."""
     from apps.messaging.gsm import sms_length, to_gsm
 
     length = sms_length(to_gsm(text or ""))
@@ -196,11 +187,7 @@ def preview(text: str) -> str:
     return render(text, PLACEHOLDERS)
 
 
-# --- announcements ------------------------------------------------------------------------------
-
-
 def credits(recipients_with_phone: int, parts: int) -> int:
-    """Arkesel charges per SMS part per number."""
     return recipients_with_phone * max(parts, 1)
 
 
@@ -215,18 +202,12 @@ def channel_problems(channels: list[str], *, whole_school: bool) -> list[str]:
     return problems
 
 
-# --- messages -----------------------------------------------------------------------------------
-
-
 def pair_key(a: int, b: int) -> str:
     low, high = sorted((a, b))
     return f"{low}:{high}"
 
 
 def may_message(sender_kind: str, recipient_kind: str, *, linked: bool) -> bool:
-    """Staff message anyone. Parents message staff (their children's teachers and the office:
-    linked=True when the staff member teaches or leads one of their children's classes, or
-    sees the whole school). Students message their teachers. Parents never message parents."""
     if sender_kind == "staff":
         return True
     if recipient_kind != "staff":
@@ -239,32 +220,58 @@ def snippet(text: str, length: int = 60) -> str:
     return text if len(text) <= length else text[: length - 1].rstrip() + "…"
 
 
-# --- chat (C1) ----------------------------------------------------------------------------------
-
-# The eight reactions, in the order the picker shows them.
 REACTIONS = ("👍", "❤️", "😂", "😮", "😢", "🙏", "👏", "✅")
 EDIT_WINDOW = timedelta(minutes=15)
 DELETE_WINDOW = timedelta(hours=24)
 QUIET_START = time(21, 0)
 QUIET_END = time(6, 0)
-RETENTION_DAYS = 730  # two years
-RETENTION_CHOICES = (0, 180, 365, 730, 1095, 1825)  # 0: keep everything
+RETENTION_DAYS = 730
+RETENTION_CHOICES = (0, 180, 365, 730, 1095, 1825)
+
+WALLPAPERS = (
+    "doodles",
+    "kente",
+    "waves",
+    "dots",
+    "sand",
+    "mint",
+    "sky",
+    "lilac",
+    "blush",
+    "sage",
+    "slate",
+    "night",
+    "plain",
+)
+PHOTO_WALLPAPER = "photo"
+DEFAULT_WALLPAPER = "doodles"
+WALLPAPER_DIM_MAX = 60
+WALLPAPER_MAX_BYTES = 10 * 1024 * 1024
+WALLPAPER_EDGE = 1920
+
+
+def wallpaper_for(conversation: str, mine: str, school: str) -> str:
+    known = (*WALLPAPERS, PHOTO_WALLPAPER)
+    for key in (conversation, mine):
+        if key in known:
+            return key
+    return school if school in WALLPAPERS else DEFAULT_WALLPAPER
+
+
 MUTE_FOR = {"8h": timedelta(hours=8), "week": timedelta(days=7), "always": timedelta(days=36500)}
 VOICE_MAX_SECONDS = 120
 VOICE_MAX_BYTES = 2 * 1024 * 1024
-ONLINE_SECONDS = 70  # a ping every 25 s keeps someone online
-FORWARD_MAX = 5  # conversations at once
+ONLINE_SECONDS = 70
+FORWARD_MAX = 5
 
 _LINK = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 
 
 def needs_request(sender_kind: str, recipient_kind: str) -> bool:
-    """A family's first message to a member of staff waits as a request until accepted."""
     return sender_kind in ("parent", "student") and recipient_kind == "staff"
 
 
 def in_quiet_hours(now: time, start: time, end: time) -> bool:
-    """Quiet hours may run past midnight (21:00–06:00) or not (13:00–14:00)."""
     if start == end:
         return False
     if start < end:
@@ -279,7 +286,6 @@ def may_edit(*, mine: bool, sent_at: datetime, now: datetime, deleted: bool, sys
 def may_delete(
     *, mine: bool, group_admin: bool, sent_at: datetime, now: datetime, deleted: bool, system: bool
 ) -> bool:
-    """Your own messages for 24 hours; a group's admins can remove any message in it."""
     if deleted or system:
         return False
     return group_admin or (mine and now - sent_at <= DELETE_WINDOW)
@@ -293,8 +299,6 @@ def first_link(text: str) -> str | None:
 
 
 def receipt(sent_at: datetime, others: list[tuple[datetime | None, datetime | None, bool]]) -> dict:
-    """The ticks on a message you sent. others: each other person's (delivered_at,
-    last_read_at, shares read receipts). Read only counts people who share it."""
     if not others:
         return {"state": "sent", "read": 0, "of": 0}
     delivered = sum(
