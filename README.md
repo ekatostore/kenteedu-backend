@@ -1478,7 +1478,196 @@ dynamic. It should be tightened with nonces, tested in a real build, before laun
 
 Tests: `pytest apps/core apps/school/tests/test_logos.py apps/people apps/communication`.
 
-## 35. What's next
+**Fix (4 Dec 2026): live updates dropping every few seconds with Redis.** With `REDIS_URL`
+set, the log filled with `redis.exceptions.TimeoutError: Timeout reading from localhost:6379`
+and each WebSocket reconnected about every 5 seconds. redis-py 8 gives every connection a
+5-second read timeout, and channels_redis waits on Redis for exactly 5 seconds at a time, so
+the read gave up just as Redis answered. The channel layer now sets its own read timeout of
+30 seconds (`LIVE_REDIS_SOCKET_TIMEOUT`), with a health check every 25. The same fault would
+have hit Render, where Redis is always on.
+
+## 35. Chat like a chat app (C1)
+
+Messages now behave the way people expect from WhatsApp and the like. Everything stays inside
+the school's own database, and the rules about who may message whom haven't changed.
+
+| Feature | How it works |
+| --- | --- |
+| Typing… | The browser says "typing" over the live connection at most every 3 seconds; the API passes it only to people in that conversation, at most once every 2 seconds (`apps/live/consumers.py`). Nothing is stored. |
+| Ticks | One grey tick: the API has it. Two grey: it reached their app (any fetch of the list or the counts). Two green: they opened the conversation (chosen 4 Dec 2026; WhatsApp uses blue). Groups show "Read by 2 of 5". |
+| Online and last seen | Each live ping (25 s) or opened conversation marks you as seen; online means seen in the last 70 seconds (`services/chat_people.py`). |
+| Privacy | My profile → Chat: read receipts and last seen, on until turned off. Turning one off also hides other people's from you. |
+| Instant sending | The message shows at once with a clock. With no connection it waits in the offline outbox and goes when the connection is back. `client_id` makes a retried send harmless. |
+| Reply, edit, delete | Reply quotes the message. Edit for 15 minutes ("edited" shows). Delete for everyone for 24 hours; a group's admins can remove any message. **The original text is kept in the audit log** (`communication.message_edited` / `message_deleted`). |
+| Reactions | 8 emoji, one per person per message. |
+| @mentions | In groups. A mention reaches you even in a muted group. |
+| Forward, copy, pin | Forward to up to 5 conversations (only ones you can post in). One pinned message per conversation: a group's admins, or either person in a direct chat. |
+| Photos and voice notes | Photos show in the chat (a 480 px JPEG copy is made on upload; tap for full size). Choosing a photo (attach, paste or drop) shows a preview above the box, which becomes "Add a caption…"; the caption is the message's text and can be edited for 15 minutes ("Edit caption"). Voice notes are recorded in the browser (WebM/Opus, or MP4 on iPhone), up to 2 minutes and 2 MB. |
+| Link previews | The title and description of the first link, fetched by a background job (`tasks.fetch_link_preview`). Public web pages only: http/https on ports 80/443, every address the name resolves to must be public, the connection goes to the checked address, at most 3 redirects (each checked), 4-second timeouts, 512 KB, no pictures (`services/links.py`). Schools can turn it off. |
+| Search | In a conversation, and across all of them from the list's search box. A result opens the conversation at that message. |
+| Mute, archive | Mute for 8 hours, a week or always: no notices, and it leaves the Messages badge. Archived conversations come back when someone writes, unless muted. |
+| Quiet hours | 21:00–06:00 unless you change it. Chat doesn't buzz your phone or send SMS/email then (the bell still updates). Messages from the office (staff who see the whole school) still come through. |
+| "New messages" | A line where you'd read up to, and a "jump to latest" button with a count when you've scrolled up. |
+| Message requests | A parent's or student's **first** message to a member of staff waits under **Message requests**. The sender sees one grey-then-two-grey ticks, never green, until it's accepted. Replying accepts it. Declined: the family can't write again in it, but the member of staff can. |
+| Report to the school | Any message from someone else. Staff with **Messages: delete** (School Admins by default) get it in Messages → Reports, see it with five messages either side, and remove it or close it. Opening and reviewing a report is audited. |
+| Office hours | Settings → Chat. Families see them in their conversations with staff. |
+| Retention | Settings → Chat, 2 years unless changed (or keep everything). Nightly at 03:10 (`purge_old_messages`), older messages go, with files no longer attached to anything and reviewed reports. Messages with an open report stay. |
+
+**New API addresses** (all under `/api/v1/messages/`): `search/`, `preferences/`,
+`settings/`, `reports/`, `reports/<id>/`, and per conversation `settings/` (mute, archive),
+`request/` (accept, decline), `pin/`, `presence/`, `search/`, and per message `/` (PATCH
+edit, DELETE delete), `reactions/`, `forward/`, `report/`. Attachments: `kind=voice` with
+`duration`; `?size=thumb` for a photo's small copy.
+
+**New database tables and fields** (run `makemigrations communication notifications`, then
+`migrate` and `migrate_schools`): `MessageReaction`, `MessageReport`, `ChatPreference`,
+`ChatSettings`; reply, mentions, client id, edit and delete times and link preview on
+messages; status, requester and pinned message on conversations; delivered, muted and
+archived on participants; size, thumbnail and duration on attachments.
+
+**Frontend:** `apps/school/src/features/messages/` (`conversation.tsx`, `bubble.tsx`,
+`composer.tsx`, `sending.ts`, `voice.ts`, `message-dialogs.tsx`, `reports-page.tsx`),
+`features/live/` (typing), My profile → Chat, Settings → Chat. The school app's CSP allows
+`media-src 'self' blob:` and its Permissions-Policy allows the microphone on its own address.
+
+**Restart the worker with `--beat`**: two new jobs (link previews, retention).
+
+Tests: `pytest apps/communication apps/live`.
+
+**Also fixed while running the whole test suite for the first time (4 Dec 2026):**
+
+- Fees: confirming an online payment failed on PostgreSQL (`FOR UPDATE cannot be applied
+  to the nullable side of an outer join`). The checkout row alone is locked now.
+- Discipline: adding an incident type before anyone opened the list stopped the default
+  types being created.
+- Support access: approving KenteEdu's request failed looking up the staff member's name in
+  the school's database.
+- Roles: turning off "requires two-step" for School Admins wasn't refused when KenteEdu
+  requires it and the box was already off.
+- Four tests expected the wrong error code or header (`validation_error`, never-cache), and
+  the console newsletter test signed in against the wrong database.
+
+## 36. Group notices and each school's own SMS sender ID (7 Dec 2026)
+
+### Being added to a group chat
+
+People now hear about a group the moment they're put in it, not only when the first message
+arrives: **"Ama Owusu added you to JHS 2 Parents"** on the bell and the phone (and SMS or
+email if they've turned those on for New message). It's sent when a group is started and when
+someone is added later, to the people added only, never to the person who added them.
+
+- It's a **New message** notice for the group, so it follows the same setting, and the
+  group's next message updates it in place rather than adding a second line. Opening the
+  group clears it.
+- A first message typed while starting the group goes in the same notice ("added you" with
+  the message under it).
+- Quiet hours keep it to the bell, unless the office (whole-school staff) added them.
+- Someone added back after leaving gets a fresh notice, and their old mute and archive are
+  cleared, so the group isn't hidden from them.
+- Everyone's open app refreshes the conversation list straight away (the live connection).
+
+Code: `apps/communication/services/chat.py` (`start_group`, `add_people`, `_tell_added`).
+Tests: `apps/communication/tests/test_group_notices.py`.
+
+### Each school's own SMS sender ID
+
+Parents see the school's name on its texts ("AKWAABA SCH") instead of the platform's
+(`ARKESEL_SENDER_ID`, e.g. "KENTEEDU"). Ghana's networks (MTN first) only deliver from
+sender IDs registered on the SMS account, and Arkesel has no API for registering one, so:
+
+1. **The school asks.** Settings → Integrations → SMS sender ID (School Admins). A name is
+   suggested from the school's ("Akwaaba Demo School" → "AKWAABA SCH"). 3–11 letters,
+   numbers and spaces, at least one letter; not a network's, the government's, a bank's,
+   the platform's or another school's (compared without spaces and in capitals).
+2. **The platform team registers it on Arkesel's dashboard**, waits for the networks
+   (usually a few working days), then approves it in the console: **Communication → SMS
+   sender IDs** (`schools.manage`; the sidebar counts what's waiting). Or says why not;
+   the school sees the reason. The team is told about each request (New: "SMS sender ID
+   requests", on the bell); the school's admins are told about each answer (bell and email).
+3. **From then on, every SMS sent for the school uses its name**: notifications, absence and
+   fee texts, announcements, sign-in codes and the test SMS. Platform messages (invoices,
+   onboarding, invitations) keep the platform's.
+
+**A text is never lost to a sender problem.** Until a name is approved, after it's withdrawn,
+and whenever Arkesel refuses it while sending, the platform's name is used. If Arkesel
+refuses an approved name (deregistered, blocked by a network), the same message goes again at
+once under the platform's name, the school's name is **paused**, and the team and the school
+are told. The team resumes it in the console once it's fixed on Arkesel. Each SMS in the
+message log now records the sender it went out under (`MessageLog.sender`).
+
+To change its name, a school asks again: the old one keeps working until the new one is
+approved. It can also go back to the platform's name any time.
+
+The **SMS sender name** box in Settings → General is gone: it was saved but never used for
+sending, and nothing checked it with the networks. A school that had typed one there asks in
+Integrations.
+
+| Where | Address |
+| --- | --- |
+| School | `GET`/`POST /api/v1/settings/integrations/sms-sender/`, `DELETE …/request/` (withdraw), `DELETE …/current/` (back to the platform's) |
+| Console | `GET /api/v1/console/sender-ids/?status=pending\|paused\|approved\|rejected\|all&q=`, `GET …/summary/`, `POST …/<id>/approve/`, `…/reject/` (`note`), `…/resume/` |
+
+Code: `apps/tenancy/sender_ids.py` (rules and workflow), `apps/tenancy/sender_id_views.py`,
+`apps/messaging/services.py` (`send_sms(sender=, on_sender_refused=)`), and the school's
+`send_school_sms` job and announcements, which now send through `send_for_school`.
+Frontend: `apps/school/src/features/settings/sender-id-card.tsx`,
+`apps/console/src/features/sender-ids/`. Tests: `apps/school/tests/test_sender_ids.py`.
+
+**Database changes** (run on your PC, then commit the migration files):
+
+```powershell
+python manage.py makemigrations tenancy messaging school
+python manage.py migrate
+python manage.py migrate_schools
+```
+
+New: `tenancy.SenderId`. Changed: `MessageLog.sender` (both databases); `SchoolProfile`
+loses `sms_sender_name` (school databases).
+
+## 37. Chat wallpapers (7 Dec 2026)
+
+As on WhatsApp, every chat has a picture behind its messages, and people can change it.
+
+- **Defaults.** Everyone sees **School doodles** (books, pencils, stars in faint lines on
+  cream) until they choose. A School Admin can pick another default for the whole school in
+  **Settings → Chat → Default wallpaper**.
+- **Choices.** 4 patterns (School doodles, Kente, Waves, Dots), 9 colours (Sand, Mint, Sky,
+  Lilac, Blush, Sage, Slate, Night, Plain) and **your own photo** (JPEG or PNG up to 10 MB;
+  the API scales it to 1920 px and re-encodes it, which also drops the camera's location
+  data). Only its owner ever sees their photo.
+- **For all my chats** in **My profile → Chat → Chat wallpaper**, or **for one chat** from
+  its ⋮ menu → **Wallpaper**. A chat shows its own, else the person's default, else the
+  school's. **Darken the wallpaper** (0–60 %) applies to all their chats.
+- Names, times and ticks drawn on the wallpaper switch to light text on dark colours, on a
+  photo and when darkened 35 % or more. "New messages", "No messages yet" and "Show earlier
+  messages" sit on white pills so they read on any wallpaper.
+- Removing the photo puts every chat that showed it back to the default.
+
+| Where | Address |
+| --- | --- |
+| Mine | `GET`/`PUT /api/v1/messages/preferences/` (`wallpaper`, `wallpaper_dim`; read-only `wallpaper_photo`, `school_wallpaper`) |
+| My photo | `GET`/`POST`/`DELETE /api/v1/messages/preferences/wallpaper/photo/` |
+| One chat | `PATCH /api/v1/messages/<id>/settings/` (`wallpaper`; `""` = my default) |
+| School | `GET`/`PUT /api/v1/messages/settings/` (`default_wallpaper`) |
+
+The app draws the patterns (`apps/school/src/features/messages/wallpapers.ts`); the API
+keeps only the choices (`apps/communication/services/wallpapers.py`, `rules.WALLPAPERS`). A
+new pattern goes in both lists. Tests: `apps/communication/tests/test_wallpapers.py`.
+
+**Database changes**: `ChatPreference.wallpaper`, `ChatPreference.wallpaper_dim`,
+`Participant.wallpaper`, `ChatSettings.default_wallpaper` and the new `ChatWallpaperPhoto`
+(school databases):
+
+```powershell
+python manage.py makemigrations communication
+python manage.py migrate_schools
+```
+
+Also fixed: the sender ID dialog (Settings → Integrations → **Use your school's name**)
+couldn't scroll on a short desktop window. Every dialog now passes the height through a
+form placed directly inside it, so the same mistake can't recur.
+
+## 38. What's next
 
 - Launch: work through `docs/deploy-checklist.md`, then watch Sentry and System health.
 - Before launch: nonce-based `script-src` in the three apps (section 34).
