@@ -329,7 +329,7 @@ def _messages() -> list[Check]:
             settings.SMS_BACKEND.rsplit(".", 1)[-1],
             ""
             if arkesel
-            else "Set SMS_BACKEND to the Arkesel backend (README §7) and ARKESEL_API_KEY.",
+            else "Set SMS_BACKEND to Arkesel (docs/features.md §7) and ARKESEL_API_KEY.",
         )
     )
     sender_id = settings.ARKESEL_SENDER_ID
