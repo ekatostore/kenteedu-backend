@@ -19,8 +19,6 @@ TIME_ZONES = ("Africa/Accra",)
 
 
 class ProfileSerializer(serializers.ModelSerializer):
-    """Wizard step 1 and Settings → General."""
-
     phone = GhanaPhoneField(required=False, empty_message="Enter the school’s phone number.")
     phone_display = serializers.SerializerMethodField()
     school_type = serializers.ChoiceField(
@@ -53,7 +51,6 @@ class ProfileSerializer(serializers.ModelSerializer):
             "report_footer",
             "time_zone",
             "date_format",
-            "sms_sender_name",
             "has_logo",
         ]
         extra_kwargs = {
@@ -83,12 +80,6 @@ class ProfileSerializer(serializers.ModelSerializer):
         value = value.strip().upper()
         if value and not _DIGITAL_ADDRESS.match(value):
             raise serializers.ValidationError("Use the GhanaPost GPS format, like GA-492-7781.")
-        return value
-
-    def validate_sms_sender_name(self, value):
-        value = value.strip()
-        if value and not re.fullmatch(r"[A-Za-z0-9 ]{3,11}", value):
-            raise serializers.ValidationError("Use 3–11 letters or numbers.")
         return value
 
     def _colour(self, value):

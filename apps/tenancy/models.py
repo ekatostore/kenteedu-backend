@@ -1,7 +1,4 @@
-"""Schools (tenants), where their databases live, and their subscriptions. Platform DB only.
-
-See docs/phase-3-schools.md.
-"""
+import uuid
 
 from django.conf import settings
 from django.core.cache import cache
@@ -13,18 +10,12 @@ from apps.core.models import BaseModel, TimeStampedModel, next_number
 from . import pricing, statuses
 from .naming import connection_alias
 
-# Bump the version when the cached route (middleware.SchoolRoute) gains or loses a field.
 SCHOOL_CACHE_PREFIX = "tenancy:school:v2:"
 
 
 class DatabaseServer(TimeStampedModel):
-    """A PostgreSQL server that holds school databases (a "cluster" on screen 09).
-
-    Credentials stay in an environment variable; the row only names it.
-    """
-
-    name = models.SlugField(max_length=40, unique=True)  # e.g. "primary", "db-accra-02"
-    label = models.CharField(max_length=80)  # "Frankfurt · primary"
+    name = models.SlugField(max_length=40, unique=True)
+    label = models.CharField(max_length=80)
     region = models.CharField(max_length=40, blank=True)
     url_env = models.CharField(
         max_length=60, default="DATABASE_URL", help_text="Environment variable with its URL."
@@ -47,8 +38,6 @@ class DatabaseServer(TimeStampedModel):
 
 
 class Plan(TimeStampedModel):
-    """A way of paying (screen 02/07): per enrolled student, every term or once a year."""
-
     code = models.SlugField(max_length=20, unique=True)
     label = models.CharField(max_length=60)
     price_per_student = models.DecimalField(max_digits=10, decimal_places=2, help_text="GH₵")
@@ -61,9 +50,7 @@ class Plan(TimeStampedModel):
     )
     free_sms_credits = models.PositiveIntegerField(default=0, help_text="Per billing period")
     includes_optional_modules = models.BooleanField(default=True)
-    # Off: no school can start on or switch to it (current subscribers keep renewing on it).
     is_active = models.BooleanField(default=True)
-    # Off: existing schools may switch to it, new schools can't start on it.
     available_for_new = models.BooleanField(default=True)
 
     class Meta:
@@ -105,7 +92,6 @@ class School(BaseModel):
     status = models.CharField(
         max_length=20, choices=statuses.CHOICES, default=statuses.DRAFT, db_index=True
     )
-    # Optional modules the school may switch on (it picks from these during setup).
     allowed_modules = models.JSONField(default=list, blank=True)
     seed_defaults = models.BooleanField(default=True)
     onboarding_request = models.ForeignKey(
@@ -116,23 +102,20 @@ class School(BaseModel):
         related_name="schools",
     )
 
-    # The first administrator (invited when the database is ready).
     admin_name = models.CharField(max_length=150)
     admin_email = models.EmailField()
     admin_phone = models.CharField(max_length=16, blank=True)
     send_invitation = models.BooleanField(default=True)
 
-    # Database
     database_name = models.CharField(max_length=63, unique=True)
     database_server = models.ForeignKey(DatabaseServer, on_delete=models.PROTECT)
     database_status = models.CharField(
         max_length=20, choices=statuses.DB_CHOICES, default=statuses.DB_PENDING
     )
-    schema_version = models.CharField(max_length=40, blank=True)  # display: "v2026.11.2"
-    schema_fingerprint = models.CharField(max_length=64, blank=True)  # exact: see schema.py
+    schema_version = models.CharField(max_length=40, blank=True)
+    schema_fingerprint = models.CharField(max_length=64, blank=True)
     migrated_at = models.DateTimeField(null=True, blank=True)
 
-    # Suspension (screen 15)
     suspended_at = models.DateTimeField(null=True, blank=True)
     suspended_until = models.DateField(null=True, blank=True)
     suspension_reason = models.CharField(max_length=30, blank=True)
@@ -181,9 +164,6 @@ class School(BaseModel):
 
 
 class Subscription(TimeStampedModel):
-    """What a school pays for. The current period runs from period_starts_on to renews_on
-    (its last day: "Renews 18 Dec"). Invoices and payments are in apps.billing."""
-
     class Status(models.TextChoices):
         TRIAL = "trial", "Trial"
         ACTIVE = "active", "Active"
@@ -204,12 +184,10 @@ class Subscription(TimeStampedModel):
     trial_ends_on = models.DateField(null=True, blank=True)
     period_starts_on = models.DateField(null=True, blank=True)
     renews_on = models.DateField(null=True, blank=True)
-    # "Switch at renewal" (09/07): the plan the next period's invoice uses.
     next_plan = models.ForeignKey(
         Plan, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     students_billed = models.PositiveIntegerField(default=0)
-    # Set while billing holds the school read-only or locked, so paying undoes only that.
     held = models.CharField(
         max_length=10, blank=True, choices=[("read_only", "Read-only"), ("lock", "Locked")]
     )
@@ -223,8 +201,6 @@ class Subscription(TimeStampedModel):
 
 
 class ProvisioningRun(TimeStampedModel):
-    """One attempt (or resumed attempt) to set a school up. Screen 05 polls this."""
-
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
         RUNNING = "running", "Running"
@@ -233,8 +209,6 @@ class ProvisioningRun(TimeStampedModel):
 
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="provisioning_runs")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
-    # [{"key", "label", "status": pending|running|done|failed|skipped, "detail",
-    #   "started_at", "finished_at"}]
     steps = models.JSONField(default=list)
     log = models.TextField(blank=True)
     error = models.TextField(blank=True)
@@ -252,8 +226,6 @@ class ProvisioningRun(TimeStampedModel):
 
 
 class MigrationRollout(TimeStampedModel):
-    """Bringing every school database up to the current schema (screen 09)."""
-
     class Status(models.TextChoices):
         RUNNING = "running", "Running"
         FINISHED = "finished", "Finished"
@@ -264,7 +236,7 @@ class MigrationRollout(TimeStampedModel):
     started_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    started_by_label = models.CharField(max_length=60, blank=True)  # "Deploy", "Command line"
+    started_by_label = models.CharField(max_length=60, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -292,3 +264,52 @@ class MigrationResult(TimeStampedModel):
         constraints = [
             models.UniqueConstraint(fields=["rollout", "school"], name="one_result_per_school")
         ]
+
+
+class SenderId(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Not approved"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        REPLACED = "replaced", "Replaced"
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="sender_ids")
+    name = models.CharField(max_length=11)
+    key = models.CharField(max_length=11, db_index=True)
+    purpose = models.CharField(max_length=300, blank=True)
+    status = models.CharField(
+        max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    requested_by_name = models.CharField(max_length=150, blank=True)
+    requested_by_email = models.EmailField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    decision_note = models.CharField(max_length=300, blank=True)
+    paused_at = models.DateTimeField(null=True, blank=True)
+    pause_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school"],
+                condition=models.Q(status="pending"),
+                name="one_pending_sender_id_per_school",
+            ),
+            models.UniqueConstraint(
+                fields=["school"],
+                condition=models.Q(status="approved"),
+                name="one_approved_sender_id_per_school",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_status_display()}) for {self.school}"
+
+    @property
+    def in_use(self) -> bool:
+        return self.status == self.Status.APPROVED and self.paused_at is None

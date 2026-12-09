@@ -1,13 +1,11 @@
-"""Background jobs for a school's messages. Each job switches to that school's database,
-so the message log entry lands there."""
-
 import logging
 
 from celery import shared_task
 
 from apps.messaging.errors import SendError, retry_delay
-from apps.messaging.services import send_email, send_sms
+from apps.messaging.services import send_email
 from apps.tenancy.scope import school_scope
+from apps.tenancy.sender_ids import send_for_school
 
 logger = logging.getLogger(__name__)
 MAX_RETRIES = 6
@@ -23,9 +21,10 @@ def send_school_sms(
     key: str,
     redact_body: bool = True,
 ) -> None:
-    with school_scope(school_pk):
+    with school_scope(school_pk) as school:
         try:
-            send_sms(
+            send_for_school(
+                school,
                 to=to,
                 message=message,
                 purpose=purpose,

@@ -1,6 +1,3 @@
-"""Settings → Recycle bin (09/06) and Integrations (09/12), with where parents' online
-payments settle. School addresses only."""
-
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -13,6 +10,7 @@ from apps.access.permissions import ADMIN_ROLE_KEYS
 from apps.core.errors import ApiError
 from apps.core.pagination import PagePagination
 from apps.fees.services import online
+from apps.tenancy import sender_ids
 
 from .services import integrations
 from .services import recycle_bin as bin_
@@ -132,11 +130,9 @@ class SettlementSerializer(serializers.Serializer):
     password = serializers.CharField(max_length=128, trim_whitespace=False)
 
 
-def _admin(view) -> None:
+def _admin(view, what: str = "change where payments go") -> None:
     if view.account.role.key not in ADMIN_ROLE_KEYS:
-        raise PermissionDenied(
-            "Only a School Admin can change where payments go.", code="permission_denied"
-        )
+        raise PermissionDenied(f"Only a School Admin can {what}.", code="permission_denied")
 
 
 def _settlement(found) -> dict:
@@ -144,8 +140,6 @@ def _settlement(found) -> dict:
 
 
 class OnlinePaymentsView(SchoolViewMixin, APIView):
-    """Where parents' online payments settle (the Mobile Money & cards card)."""
-
     permission_required = SETTINGS_EDIT
 
     @extend_schema(
@@ -187,3 +181,59 @@ class PaymentBanksView(SchoolViewMixin, APIView):
     )
     def get(self, request):
         return Response({"results": online.banks(request.query_params.get("type") or "")})
+
+
+SENDER_ID_ADMIN = "change the school’s SMS sender ID"
+
+
+class SenderIdSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=40)
+    purpose = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
+class SmsSenderView(SchoolViewMixin, APIView):
+    permission_required = {"GET": SETTINGS_VIEW, "POST": SETTINGS_EDIT}
+
+    @extend_schema(tags=TAGS, summary="The school's SMS sender ID")
+    def get(self, request):
+        return Response(sender_ids.overview(self.school))
+
+    @extend_schema(
+        tags=TAGS,
+        summary="Ask for the school's own SMS sender ID",
+        request=SenderIdSerializer,
+        description="School Admins only. The platform team registers it with the SMS provider "
+        "and approves it; until then SMS go out under the platform's name.",
+    )
+    def post(self, request):
+        _admin(self, SENDER_ID_ADMIN)
+        data = SenderIdSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        sender_ids.ask(
+            self.school,
+            self.account,
+            name=data.validated_data["name"],
+            purpose=data.validated_data["purpose"],
+            request=request._request,
+        )
+        return Response(sender_ids.overview(self.school), status=201)
+
+
+class SmsSenderRequestView(SchoolViewMixin, APIView):
+    permission_required = SETTINGS_EDIT
+
+    @extend_schema(tags=TAGS, summary="Withdraw the sender ID request that's waiting")
+    def delete(self, request):
+        _admin(self, SENDER_ID_ADMIN)
+        sender_ids.withdraw(self.school, self.account, request=request._request)
+        return Response(sender_ids.overview(self.school))
+
+
+class SmsSenderCurrentView(SchoolViewMixin, APIView):
+    permission_required = SETTINGS_EDIT
+
+    @extend_schema(tags=TAGS, summary="Stop using the school's own sender ID")
+    def delete(self, request):
+        _admin(self, SENDER_ID_ADMIN)
+        sender_ids.stop_using(self.school, self.account, request=request._request)
+        return Response(sender_ids.overview(self.school))

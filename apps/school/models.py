@@ -1,9 +1,3 @@
-"""Models that live in each school's own database (TENANT_APP_LABELS).
-
-The school's profile and invitations. Accounts, roles and sign-in are in apps.access.
-Later phases add academic years, classes, students, staff...
-"""
-
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,9 +10,6 @@ INVITATION_HOURS = 72
 
 
 class SchoolProfile(TimeStampedModel):
-    """One row (id 1): wizard step 1 and Settings → General. Shown on report cards,
-    receipts and the parent portal."""
-
     class Ownership(models.TextChoices):
         PRIVATE = "private", "Private"
         PUBLIC = "public", "Public"
@@ -27,7 +18,7 @@ class SchoolProfile(TimeStampedModel):
         INTERNATIONAL = "international", "International"
 
     name = models.CharField(max_length=150)
-    short_name = models.CharField(max_length=40, blank=True)  # "NBA": receipts and IDs
+    short_name = models.CharField(max_length=40, blank=True)
     motto = models.CharField(max_length=150, blank=True)
     school_type = models.CharField(max_length=20, blank=True)
     ownership = models.CharField(max_length=15, choices=Ownership.choices, blank=True)
@@ -38,7 +29,7 @@ class SchoolProfile(TimeStampedModel):
     website = models.URLField(blank=True)
     region = models.CharField(max_length=30, blank=True)
     city = models.CharField(max_length=80, blank=True)
-    digital_address = models.CharField(max_length=20, blank=True)  # GhanaPost GPS
+    digital_address = models.CharField(max_length=20, blank=True)
     street_address = models.CharField(max_length=250, blank=True)
 
     primary_colour = models.CharField(max_length=7, default="#123B2A")
@@ -47,10 +38,7 @@ class SchoolProfile(TimeStampedModel):
 
     time_zone = models.CharField(max_length=40, default="Africa/Accra")
     date_format = models.CharField(max_length=20, default="d_mmm_yyyy")
-    # Shown as the SMS sender once Arkesel approves it; until then the platform's is used.
-    sms_sender_name = models.CharField(max_length=11, blank=True)
 
-    # Copied from the platform when the school is created; the platform stays the source.
     platform_school_id = models.UUIDField()
 
     def __str__(self) -> str:
@@ -62,9 +50,6 @@ class SchoolProfile(TimeStampedModel):
 
 
 class SchoolLogo(TimeStampedModel):
-    """The school's crest (one row, id 1). Small, so it's kept in the database rather than
-    a file store; served by GET /api/v1/school/logo/."""
-
     content = models.BinaryField()
     content_type = models.CharField(max_length=30)
     width = models.PositiveIntegerField(null=True, blank=True)
@@ -80,13 +65,10 @@ class SchoolLogo(TimeStampedModel):
 
 
 class SetupProgress(TimeStampedModel):
-    """The setup wizard (screens 03–08), one row (id 1). Steps 1–4 save straight into the
-    real records; the team (step 5) waits here until launch."""
-
     STEPS = ("profile", "academic_year", "modules", "classes", "team", "review")
 
     completed_steps = models.JSONField(default=list, blank=True)
-    team = models.JSONField(default=list, blank=True)  # [{full_name, identifier, role}]
+    team = models.JSONField(default=list, blank=True)
     launched_at = models.DateTimeField(null=True, blank=True)
     launched_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -111,14 +93,10 @@ def default_invitation_expiry():
 
 
 class SchoolInvitation(BaseModel):
-    """A one-time link (email and/or SMS) for someone to join this school and set their
-    password (screen 09). Only the hash of the token is stored. Sending again revokes the
-    previous link and makes a new one."""
-
     email = models.EmailField(blank=True)
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=16, blank=True)
-    role = models.CharField(max_length=40, default="school_admin")  # Role.key
+    role = models.CharField(max_length=40, default="school_admin")
     account = models.ForeignKey(
         "access.SchoolAccount",
         null=True,
@@ -126,7 +104,7 @@ class SchoolInvitation(BaseModel):
         on_delete=models.CASCADE,
         related_name="invitations",
     )
-    channels = models.JSONField(default=list, blank=True)  # ["email", "sms"]
+    channels = models.JSONField(default=list, blank=True)
     invited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

@@ -1,5 +1,3 @@
-"""Shared pytest fixtures."""
-
 import pytest
 
 from apps.core.testing import next_working_day
@@ -7,15 +5,16 @@ from apps.core.testing import next_working_day
 
 @pytest.fixture(autouse=True)
 def _clean_slate(settings):
-    """Every test starts with empty rate-limit counters and an empty SMS outbox."""
     from django.core.cache import cache
 
     from apps.messaging.sms import memory
 
     cache.clear()
     memory.outbox.clear()
+    memory.refused_senders.clear()
     yield
     memory.outbox.clear()
+    memory.refused_senders.clear()
 
 
 @pytest.fixture
@@ -34,7 +33,6 @@ def sms_outbox():
 
 @pytest.fixture
 def join_payload():
-    """A valid body for POST /api/v1/onboarding/requests/, as the website sends it."""
 
     def build(**overrides):
         payload = {
@@ -83,12 +81,8 @@ def join_payload():
     return build
 
 
-# --- platform console -------------------------------------------------------------------
-
-
 @pytest.fixture
 def make_staff(db):
-    """make_staff("developer", email="kwame@kenteedu.test") → a StaffAccount with 2-step on."""
     from django.utils import timezone
 
     from apps.accounts.models import User
@@ -123,7 +117,6 @@ def make_staff(db):
 
 @pytest.fixture
 def console(make_staff):
-    """console("support") → (APIClient signed in, account)."""
     from rest_framework.test import APIClient
 
     from apps.console.testing import console_login

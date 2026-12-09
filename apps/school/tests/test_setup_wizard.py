@@ -6,7 +6,7 @@ from django.core import mail
 
 from apps.academics.models import AcademicYear, Department, GradingScale, SchoolClass
 from apps.access.models import SchoolAccount
-from apps.school.models import SchoolProfile, SetupProgress
+from apps.school.models import SetupProgress
 from apps.tenancy.models import School
 
 from .conftest import ALIAS, SchoolClient
@@ -67,7 +67,6 @@ def test_the_whole_wizard(admin, sms_outbox):
     state = admin.get("/api/v1/setup/").json()
     assert state["current_step"] == "profile" and len(state["steps"]) == 6
 
-    # Step 1: profile (written to the platform's copy too)
     response = admin.put("/api/v1/setup/profile/", PROFILE, format="json")
     assert response.status_code == 200, response.json()
     body = response.json()
@@ -77,7 +76,6 @@ def test_the_whole_wizard(admin, sms_outbox):
     assert platform.official_email == "info@northbridge.edu.gh"
     assert platform.city == "East Legon, Accra"
 
-    # Step 2: year, terms, grading
     response = admin.put("/api/v1/setup/academic-year/", YEAR, format="json")
     assert response.status_code == 200, response.json()
     body = response.json()
@@ -92,7 +90,6 @@ def test_the_whole_wizard(admin, sms_outbox):
         "remark": "Excellent",
     }
 
-    # Step 3: modules
     response = admin.put(
         "/api/v1/setup/modules/",
         {"enabled": ["library", "fees", "discipline", "health", "documents", "messaging"]},
@@ -102,7 +99,6 @@ def test_the_whole_wizard(admin, sms_outbox):
     library = next(m for m in response.json()["optional"] if m["id"] == "library")
     assert library["roles"] == ["Librarian"]
 
-    # Step 4: classes from a template, plus departments
     response = admin.post(
         "/api/v1/academics/levels/template/", {"template": "ghana_basic"}, format="json"
     )
@@ -119,15 +115,13 @@ def test_the_whole_wizard(admin, sms_outbox):
         "Science",
         "ICT",
     ]
-    # Grade levels in Primary and JHS now use the GES scale.
     primary = next(lvl for lvl in response.json()["levels"] if lvl["name"] == "Primary 1")
     assert primary["grading_scale"]["name"] == "GES Basic (1 – 6)"
     assert response.json()["suggested_template"] == "ghana_basic"
 
-    # Step 5: the team, invited at launch
     roles = {r["key"] for r in admin.get("/api/v1/setup/team/").json()["roles"]}
     assert {"teacher", "accountant", "librarian", "school_nurse", "school_admin"} <= roles
-    assert "driver" not in roles  # transport is off
+    assert "driver" not in roles
     assert "parent" not in roles and "super_admin" not in roles
     response = admin.put(
         "/api/v1/setup/team/",
@@ -149,9 +143,8 @@ def test_the_whole_wizard(admin, sms_outbox):
         "k.mensah@northbridge.edu.gh",
         "024 551 2093",
     ]
-    assert mail.outbox == []  # nobody is invited yet
+    assert mail.outbox == []
 
-    # Step 6: review and launch
     review = admin.get("/api/v1/setup/review/").json()
     assert review["profile"]["name"] == "Northbridge Academy"
     assert review["academic_year"]["terms"] == 3
@@ -178,7 +171,6 @@ def test_the_whole_wizard(admin, sms_outbox):
         admin.post("/api/v1/setup/launch/", {"confirm": True}, format="json").json()["code"]
         == "already_launched"
     )
-    # Templates are for setting up only.
     assert (
         admin.post(
             "/api/v1/academics/levels/template/", {"template": "blank"}, format="json"
@@ -190,7 +182,6 @@ def test_the_whole_wizard(admin, sms_outbox):
 def test_launch_needs_the_basics(admin):
     response = admin.post("/api/v1/setup/launch/", {"confirm": True}, format="json").json()
     assert response["code"] == "setup_incomplete"
-    # (The profile already has the name, email and phone the platform was given.)
     assert {p["step"] for p in response["problems"]} == {"academic_year", "classes"}
 
 
@@ -221,7 +212,7 @@ def test_team_rows_are_checked(admin):
     body = response.json()
     assert response.status_code == 400
     assert body["rows"]["0"] == {"identifier": ["Enter an email address or a Ghana phone number."]}
-    assert body["rows"]["1"] == {"role": ["Choose a role."]}  # transport is off
+    assert body["rows"]["1"] == {"role": ["Choose a role."]}
 
 
 def test_bad_dates_are_explained(admin):
@@ -241,16 +232,12 @@ def test_bad_dates_are_explained(admin):
     assert AcademicYear.objects.count() == 0
 
 
-# --- Settings → General, Modules, logo -----------------------------------------------------------
-
-
 def test_general_settings(admin):
     response = admin.patch(
         "/api/v1/settings/general/",
         {
             "name": "Northbridge International Academy",
             "primary_colour": "#0a3d2a",
-            "sms_sender_name": "NBRIDGE",
             "date_format": "dd_mm_yyyy",
         },
         format="json",
@@ -258,13 +245,13 @@ def test_general_settings(admin):
     assert response.status_code == 200, response.json()
     assert response.json()["primary_colour"] == "#0A3D2A"
     assert School.objects.get(slug="northbridge").name == "Northbridge International Academy"
-    assert SchoolProfile.objects.get().sms_sender_name == "NBRIDGE"
+    assert "sms_sender_name" not in response.json()
     bad = admin.patch(
         "/api/v1/settings/general/",
-        {"primary_colour": "green", "sms_sender_name": "A very long name"},
+        {"primary_colour": "green"},
         format="json",
     ).json()
-    assert set(bad) >= {"primary_colour", "sms_sender_name"}
+    assert set(bad) >= {"primary_colour"}
 
 
 def test_modules_follow_permissions_straight_away(admin, member, sign_in):
@@ -305,7 +292,7 @@ def test_logo(admin):
     response = admin.post("/api/v1/settings/logo/", {"logo": good}, format="multipart")
     assert response.status_code == 201, response.json()
 
-    visitor = SchoolClient()  # the sign-in page can show it
+    visitor = SchoolClient()
     image = visitor.get("/api/v1/school/logo/")
     assert image.status_code == 200 and image["Content-Type"] == "image/png"
     assert "sandbox" in image["Content-Security-Policy"]

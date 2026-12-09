@@ -17,6 +17,17 @@ settings_ = [
     path("recycle-bin/purge/", sv.RecycleBinPurgeView.as_view(), name="recycle-bin-purge"),
     path("integrations/", sv.IntegrationsView.as_view(), name="integrations"),
     path("integrations/test-sms/", sv.TestSmsView.as_view(), name="integrations-test-sms"),
+    path("integrations/sms-sender/", sv.SmsSenderView.as_view(), name="sms-sender"),
+    path(
+        "integrations/sms-sender/request/",
+        sv.SmsSenderRequestView.as_view(),
+        name="sms-sender-request",
+    ),
+    path(
+        "integrations/sms-sender/current/",
+        sv.SmsSenderCurrentView.as_view(),
+        name="sms-sender-current",
+    ),
     path("integrations/payments/", sv.OnlinePaymentsView.as_view(), name="online-payments"),
     path(
         "integrations/payments/banks/", sv.PaymentBanksView.as_view(), name="online-payment-banks"

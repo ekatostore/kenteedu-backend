@@ -1,9 +1,3 @@
-"""A record of every SMS and email the platform sends, with its outcome.
-
-The idempotency key stops a retried background job from sending the same message twice:
-one key, one message, however many times the job runs.
-"""
-
 from django.db import models
 
 from apps.core.models import TimeStampedModel
@@ -20,7 +14,6 @@ class MessageLog(TimeStampedModel):
         FAILED = "failed", "Failed"
 
     channel = models.CharField(max_length=10, choices=Channel.choices)
-    # What the message is for, e.g. "onboarding.confirmation".
     purpose = models.CharField(max_length=80, db_index=True)
     idempotency_key = models.CharField(max_length=200, unique=True)
     recipients = models.JSONField(default=list)
@@ -28,6 +21,7 @@ class MessageLog(TimeStampedModel):
     body = models.TextField(blank=True)
     sms_parts = models.PositiveSmallIntegerField(null=True, blank=True)
     provider = models.CharField(max_length=40, blank=True)
+    sender = models.CharField(max_length=11, blank=True)
     provider_message_ids = models.JSONField(default=list, blank=True)
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True

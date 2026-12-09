@@ -1,10 +1,3 @@
-"""Announcements (screens 07/01, 07/02): who an audience reaches, sending by app, SMS and
-email (now or scheduled), the feed, read receipts and the Reach panel.
-
-Sending happens in a background job (send_announcement): it can take a while for the whole
-school, and it's safe to run twice (recipients are kept, SMS and email chunks are logged
-with keys, so nothing goes out twice)."""
-
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -35,14 +28,11 @@ class Person:
     email: str = ""
 
 
-# --- who an audience reaches --------------------------------------------------------------------
-
-
 def _staff(people: dict, campus=None) -> None:
     accounts = SchoolAccount.objects.select_related("user").filter(
         status=SchoolAccount.Status.ACTIVE, role__kind="staff"
     )
-    if campus is not None:  # that campus's staff, and staff who work school-wide
+    if campus is not None:
         accounts = accounts.filter(Q(campuses__isnull=True) | Q(campuses=campus)).distinct()
     for account in accounts:
         people.setdefault(
@@ -56,7 +46,7 @@ def _staff(people: dict, campus=None) -> None:
             ),
         )
     if campus is not None:
-        return  # staff without a sign-in have no campus: a campus message isn't for them
+        return
     for staff in Staff.objects.filter(account__isnull=True).exclude(status="former"):
         people.setdefault(
             f"s{staff.pk}", Person(None, "staff", staff.full_name, staff.phone, staff.email)
@@ -116,8 +106,6 @@ def audience(
     campus=None,
     students=(),
 ) -> list[Person]:
-    """`campus` (Multi-Campus): only that campus's staff, students and families.
-    `students` (audience "guardians", G4): their guardians, once each."""
     people: dict[str, Person] = {}
     if kind == "guardians":
         chosen = Student.objects.filter(
@@ -170,7 +158,6 @@ def estimate(
     campus=None,
     students=(),
 ) -> dict:
-    """The numbers under each channel on the form."""
     people = audience(
         kind,
         classes=classes,
@@ -190,9 +177,6 @@ def estimate(
         "email": sum(1 for p in people if p.email),
         "sms_info": rules.sms_info(body),
     }
-
-
-# --- writing, scheduling, sending ----------------------------------------------------------------
 
 
 def _check(data: dict, account, *, sending: bool) -> None:
@@ -256,7 +240,6 @@ def _check(data: dict, account, *, sending: bool) -> None:
 def save(
     data: dict, *, account, announcement: Announcement | None = None, request=None, school=None
 ) -> Announcement:
-    """Save draft / Schedule / Send now. data["delivery"]: "draft", "now" or "schedule"."""
     delivery = data.get("delivery", "draft")
     merged = {
         "audience": data.get("audience", announcement.audience if announcement else "everyone"),
@@ -337,7 +320,6 @@ def _queue(school, announcement: Announcement) -> None:
 
 
 def send_due(school, *, now=None) -> int:
-    """Scheduled announcements whose time has come (run every minute by Celery beat)."""
     now = now or timezone.now()
     due = list(
         Announcement.objects.filter(
@@ -356,11 +338,10 @@ def send_due(school, *, now=None) -> int:
 
 
 def deliver(school, announcement: Announcement) -> dict:
-    """The job: record who it reaches, then in-app, SMS (Arkesel, 100 numbers a call) and
-    email (Resend batches). Safe to repeat."""
-    from apps.messaging.services import send_bulk_email, send_sms
+    from apps.messaging.services import send_bulk_email
     from apps.notifications.events import NEW_ANNOUNCEMENT
     from apps.notifications.models import Notification, NotificationPreference
+    from apps.tenancy.sender_ids import send_for_school
 
     from . import notify
     from .templates import school_values
@@ -418,7 +399,6 @@ def deliver(school, announcement: Announcement) -> dict:
                     if user.pk not in muted and user.pk not in have
                 ]
             )
-            # Phone notifications for the people told just now (a repeat run tells nobody twice).
             told = {u.pk for u in users if u.pk not in muted and u.pk not in have}
             notify.push_to(
                 school,
@@ -444,7 +424,8 @@ def deliver(school, announcement: Announcement) -> dict:
     if "sms" in announcement.channels and phones:
         text = sms_text(announcement.title, announcement.body, values["school_name"])
         for index in range(0, len(phones), 100):
-            send_sms(
+            send_for_school(
+                school,
                 to=phones[index : index + 100],
                 message=text,
                 purpose="communication.announcement",
@@ -489,16 +470,11 @@ def deliver(school, announcement: Announcement) -> dict:
     return announcement.totals
 
 
-# --- reading ------------------------------------------------------------------------------------
-
-
 def can_manage(account) -> bool:
     return common.whole_school(account)
 
 
 def campus_for(account, campus):
-    """Multi-Campus: who an announcement is for. Staff limited to campuses post to one of
-    theirs; others choose a campus or the whole school (None)."""
     from apps.campuses import services as campuses
 
     if not campuses.on():
@@ -534,7 +510,6 @@ def feed(account, *, audience_filter: str = "", q: str = ""):
 
 
 def pending(account):
-    """Scheduled & drafts: everyone's for the office, your own otherwise."""
     queryset = Announcement.objects.filter(
         status__in=(
             Announcement.Status.DRAFT,
@@ -580,7 +555,6 @@ def mark_read(account, announcement: Announcement) -> None:
 
 
 def reach() -> dict:
-    """The Reach panel: sent this month, average read rate, SMS credits left."""
     start = timezone.localdate().replace(day=1)
     month = Announcement.objects.filter(
         status=Announcement.Status.SENT, sent_at__date__gte=start
@@ -597,7 +571,6 @@ def reach() -> dict:
 
 
 def sms_credits() -> int | None:
-    """Arkesel's balance, checked at most every 10 minutes."""
     from apps.messaging.services import get_sms_backend
 
     cached = cache.get("communication:sms-credits")
@@ -605,7 +578,7 @@ def sms_credits() -> int | None:
         return None if cached == -1 else cached
     try:
         value = get_sms_backend().balance()
-    except Exception:  # never let the balance check break the page
+    except Exception:
         value = None
     cache.set("communication:sms-credits", -1 if value is None else value, 600)
     return value

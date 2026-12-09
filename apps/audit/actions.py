@@ -1,9 +1,3 @@
-"""What each audit action is called on screen, and which filter it belongs to. Pure Python.
-
-Screen 17's "Action" column shows the label; the "Action" filter groups by category.
-Unknown actions still display (their code is shown), so adding one here is optional.
-"""
-
 from dataclasses import dataclass
 
 
@@ -26,7 +20,6 @@ CATEGORIES = {
     "databases": "Databases",
     "notifications": "Notifications",
     "exports": "Exports",
-    # A school's own audit log (Settings → Audit log)
     "users": "Users",
     "roles": "Roles",
     "account": "Account security",
@@ -48,7 +41,6 @@ CATEGORIES = {
     "newsletters": "Newsletters",
 }
 
-# The "Action" filter on a school's own log (Settings → Audit log, 09/05).
 SCHOOL_CATEGORIES = {
     key: CATEGORIES[key]
     for key in (
@@ -79,13 +71,11 @@ SCHOOL_CATEGORIES = {
 }
 
 ACTIONS: dict[str, ActionInfo] = {
-    # Sign-in
     "staff.signed_in": ActionInfo("Signed in", "sign_in"),
     "staff.sign_in_failed": ActionInfo("Sign-in failed", "sign_in"),
     "staff.locked_out": ActionInfo("Locked out", "sign_in"),
     "staff.signed_out": ActionInfo("Signed out", "sign_in"),
     "staff.setup_completed": ActionInfo("Set up 2-step", "sign_in"),
-    # Team
     "staff.invited": ActionInfo("Invited", "team"),
     "staff.invitation_resent": ActionInfo("Resent invitation", "team"),
     "staff.invitation_revoked": ActionInfo("Revoked invitation", "team"),
@@ -95,9 +85,7 @@ ACTIONS: dict[str, ActionInfo] = {
     "staff.reactivated": ActionInfo("Reactivated", "team"),
     "staff.two_step_reset": ActionInfo("Reset 2-step", "team"),
     "staff.unlocked": ActionInfo("Unlocked", "team"),
-    # Settings
     "platform_settings.changed": ActionInfo("Changed settings", "settings"),
-    # Onboarding
     "onboarding_request.created": ActionInfo("Created", "created"),
     "onboarding_request.team_notified": ActionInfo("Notified team", "notifications"),
     "onboarding_request.confirmation_sent": ActionInfo("Sent confirmation", "notifications"),
@@ -107,7 +95,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "onboarding_request.demo_scheduled": ActionInfo("Scheduled demo", "onboarding"),
     "onboarding_request.demo_cancelled": ActionInfo("Cancelled demo", "onboarding"),
     "contact_message.created": ActionInfo("Created", "created"),
-    # Schools
     "school.created": ActionInfo("Created", "created"),
     "school.updated": ActionInfo("Updated school", "schools"),
     "school.provisioning_started": ActionInfo("Started setup", "schools"),
@@ -120,7 +107,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "school.read_only": ActionInfo("Set to read-only", "schools"),
     "school.locked": ActionInfo("Locked (unpaid)", "schools"),
     "school.access_restored": ActionInfo("Restored full access", "schools"),
-    # Backups, restores and archiving (Phase 11)
     "backups.backup_started": ActionInfo("Started a backup", "databases"),
     "backups.backup_all": ActionInfo("Backed up all", "databases"),
     "backups.restore_started": ActionInfo("Started a restore", "databases"),
@@ -131,7 +117,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "backups.unarchive_started": ActionInfo("Started unarchiving", "schools"),
     "backups.unarchived": ActionInfo("Unarchived", "schools"),
     "backups.school_purged": ActionInfo("Deleted for good", "schools"),
-    # Platform billing (Phase 14)
     "billing.pricing_saved": ActionInfo("Saved pricing", "pricing"),
     "billing.plan_created": ActionInfo("Created plan", "pricing"),
     "billing.addon_created": ActionInfo("Added add-on", "pricing"),
@@ -149,7 +134,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "billing.payment_recorded": ActionInfo("Payment received", "payments"),
     "billing.payment_reversed": ActionInfo("Reversed payment", "payments"),
     "billing.invoices_exported": ActionInfo("Exported invoices", "exports"),
-    # In a school's database: sign-in, users, roles, account security
     "access.signed_in": ActionInfo("Signed in", "sign_in"),
     "access.signed_out": ActionInfo("Signed out", "sign_in"),
     "access.sign_in_failed": ActionInfo("Sign-in failed", "sign_in"),
@@ -171,7 +155,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "access.password_reset": ActionInfo("Reset password", "account"),
     "access.two_step_enabled": ActionInfo("Turned on 2-step", "account"),
     "access.two_step_disabled": ActionInfo("Turned off 2-step", "account"),
-    # In a school's database: setup, settings and academic structure
     "school.profile_updated": ActionInfo("Updated school profile", "settings"),
     "school.logo_uploaded": ActionInfo("Uploaded logo", "settings"),
     "school.logo_removed": ActionInfo("Removed logo", "settings"),
@@ -202,7 +185,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "academics.event_saved": ActionInfo("Saved calendar event", "academics"),
     "academics.term_closed": ActionInfo("Closed term", "academics"),
     "academics.term_reopened": ActionInfo("Reopened term", "academics"),
-    # People
     "people.student_enrolled": ActionInfo("Enrolled student", "students"),
     "people.student_updated": ActionInfo("Changed student", "students"),
     "people.student_moved": ActionInfo("Moved class", "students"),
@@ -314,7 +296,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "communication.announcement_deleted": ActionInfo("Deleted announcement", "communication"),
     "communication.template_saved": ActionInfo("Saved message template", "communication"),
     "communication.template_deleted": ActionInfo("Deleted message template", "communication"),
-    # Support sign-in (apps.support): in the platform's log and the school's
     "support.requested": ActionInfo("Asked to sign in as support", "support_sign_in"),
     "support.approved": ActionInfo("Approved support sign-in", "support_sign_in"),
     "support.declined": ActionInfo("Declined support sign-in", "support_sign_in"),
@@ -323,7 +304,6 @@ ACTIONS: dict[str, ActionInfo] = {
     "support.admin_password_reset": ActionInfo("Sent a school admin a reset link", "schools"),
     "billing.trial_extended": ActionInfo("Extended trial", "payments"),
     "billing.grace_extended": ActionInfo("Extended grace period", "payments"),
-    # Newsletters (a school's, and KenteEdu's in the console)
     "newsletters.saved": ActionInfo("Saved newsletter", "newsletters"),
     "newsletters.scheduled": ActionInfo("Scheduled newsletter", "newsletters"),
     "newsletters.sent": ActionInfo("Sent newsletter", "newsletters"),
@@ -351,10 +331,16 @@ ACTIONS: dict[str, ActionInfo] = {
     "recycle_bin.restored": ActionInfo("Restored", "settings"),
     "recycle_bin.purged": ActionInfo("Deleted for good", "settings"),
     "integrations.test_sms_sent": ActionInfo("Sent test SMS", "settings"),
+    "sender_id.requested": ActionInfo("Asked for an SMS sender ID", "settings"),
+    "sender_id.withdrawn": ActionInfo("Withdrew an SMS sender ID request", "settings"),
+    "sender_id.stopped": ActionInfo("Stopped using the SMS sender ID", "settings"),
+    "sender_id.approved": ActionInfo("Approved an SMS sender ID", "schools"),
+    "sender_id.rejected": ActionInfo("Didn't approve an SMS sender ID", "schools"),
+    "sender_id.paused": ActionInfo("SMS sender ID paused", "schools"),
+    "sender_id.resumed": ActionInfo("Resumed an SMS sender ID", "schools"),
     "students.exported": ActionInfo("Exported", "exports"),
     "staff.exported": ActionInfo("Exported", "exports"),
     "guardians.exported": ActionInfo("Exported", "exports"),
-    # Exports
     "onboarding_requests.exported": ActionInfo("Exported", "exports"),
     "audit_log.exported": ActionInfo("Exported", "exports"),
     "audit.retention": ActionInfo("Moved old events to storage", "settings"),

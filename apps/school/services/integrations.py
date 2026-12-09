@@ -1,12 +1,3 @@
-"""Settings → Integrations (09/12): how the school's messages and payments go out.
-
-The connections are KenteEdu's own, set on the server (render.yaml / .env): Arkesel for SMS
-and Resend for email. Schools don't hold their own keys, so this page reports status and
-lets an administrator send themselves a test SMS. Parents' online payments use KenteEdu's
-Paystack account, settled to the school's own account (apps.fees.services.online), which
-a School Admin sets here. Signing in with Google or Microsoft isn't available yet.
-"""
-
 from datetime import date
 from email.utils import parseaddr
 
@@ -19,9 +10,10 @@ from apps.core.errors import ApiError
 from apps.core.ghana import to_e164_ghana_phone
 from apps.fees.services import online
 from apps.messaging.services import email_backend_name
+from apps.tenancy import sender_ids
 from apps.tenancy.context import on_commit
 
-TEST_COOLDOWN = 60  # seconds between test messages, per person
+TEST_COOLDOWN = 60
 
 
 def _sms_live() -> bool:
@@ -33,7 +25,6 @@ def _email_live() -> bool:
 
 
 def _allowance(school) -> dict | None:
-    """This billing period's SMS credits (Settings → Subscription), if the school has one."""
     from apps.billing.services import school as billing
     from apps.tenancy.models import School
 
@@ -58,7 +49,7 @@ def status(school, account) -> dict:
         "sms": {
             "provider": "Arkesel",
             "connected": _sms_live(),
-            "sender_id": settings.ARKESEL_SENDER_ID,
+            "sender_id": sender_ids.sender_for(school.pk) or sender_ids.platform_sender(),
             "credits": _allowance(school),
             "sent_this_month": _sent_this_month(school),
             "test_phone": account.user.phone or "",
@@ -79,7 +70,6 @@ def status(school, account) -> dict:
 
 
 def send_test_sms(school, account, phone: str = "", *, request=None) -> str:
-    """Queue a short test message; returns the number it goes to."""
     from apps.access.tasks import send_school_sms
 
     number = to_e164_ghana_phone(phone) if phone else account.user.phone
