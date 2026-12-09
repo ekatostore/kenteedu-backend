@@ -1,13 +1,9 @@
-"""One-time tokens for emailed links. Only the hash is stored, so a database leak doesn't
-leak working links. Pure Python."""
-
 import hashlib
 import hmac
 import secrets
 
 
 def new_token() -> str:
-    """256 random bits, URL-safe (43 characters)."""
     return secrets.token_urlsafe(32)
 
 

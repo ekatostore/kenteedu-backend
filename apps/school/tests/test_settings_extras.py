@@ -1,5 +1,3 @@
-"""Settings → Audit log (09/05), Recycle bin (09/06) and Integrations (09/12)."""
-
 from datetime import date, timedelta
 
 import pytest
@@ -29,9 +27,6 @@ def admin_account(member):
 @pytest.fixture
 def admin(admin_account, sign_in):
     return sign_in(admin_account)
-
-
-# --- audit log ---------------------------------------------------------------------------------
 
 
 def test_the_audit_log_lists_filters_and_masks_addresses(admin, admin_account, member):
@@ -96,9 +91,6 @@ def test_only_people_with_the_audit_log_permission(member, sign_in):
     assert teacher.get(f"{API}/audit-log/export/").status_code == 403
 
 
-# --- recycle bin -------------------------------------------------------------------------------
-
-
 def _ids(client, **query):
     return {i["id"]: i for i in client.get(f"{API}/recycle-bin/", query).json()["results"]}
 
@@ -117,7 +109,7 @@ def test_a_level_comes_back_with_its_classes(admin, admin_account, classes):  # 
     assert body["keep_days"] == 30
     items = {i["id"]: i for i in body["results"]}
     level_id, class_id = f"grade_level:{jhs.public_id}", f"class:{p5b.public_id}"
-    assert set(items) == {level_id, class_id}  # JHS 1A comes back with its level
+    assert set(items) == {level_id, class_id}
     assert items[level_id]["linked"] == 1
     assert items[level_id]["deleted_by"] == "Ama Owusu"
     assert items[level_id]["days_left"] == 29
@@ -136,7 +128,6 @@ def test_a_level_comes_back_with_its_classes(admin, admin_account, classes):  # 
         "Grade level: JHS 1 (and 1 linked record)"
     )
 
-    # A class whose level is gone waits for the level.
     structure.delete_level(GradeLevel.objects.get(name="Primary 5"), by=by)
     blocked = admin.post(f"{API}/recycle-bin/restore/", {"items": [class_id]}, format="json")
     assert blocked.json()["failed"] == [
@@ -162,7 +153,6 @@ def test_deleting_for_good(admin, admin_account, classes, year):  # noqa: F811
     by = admin_account.user
     arts = Department.objects.create(name="Arts")
     structure.delete_department(arts, by=by)
-    # A class with a student's history can't go for good (deleted here behind the API's back).
     jhs = classes["JHS 1A"]
     student = Student.objects.create(
         admission_number="NB-2024-001",
@@ -205,12 +195,9 @@ def test_the_recycle_bin_is_for_whole_school_administrators(member, sign_in):
     assert accountant.post(f"{API}/recycle-bin/restore/", {"items": ["x:1"]}).status_code == 403
 
 
-# --- integrations ------------------------------------------------------------------------------
-
-
 def test_integrations_report_how_messages_go_out(admin, settings):
     settings.ARKESEL_SENDER_ID = "NORTHBRIDGE"
-    before = admin.get(f"{API}/integrations/").json()["sms"]["sent_this_month"]  # sign-in codes
+    before = admin.get(f"{API}/integrations/").json()["sms"]["sent_this_month"]
     MessageLog.objects.create(
         channel="sms",
         purpose="announcement",
@@ -225,12 +212,12 @@ def test_integrations_report_how_messages_go_out(admin, settings):
     body = response.json()
     assert body["sms"]["provider"] == "Arkesel"
     assert body["sms"]["sender_id"] == "NORTHBRIDGE"
-    assert body["sms"]["connected"] is False  # the tests' memory backend
+    assert body["sms"]["connected"] is False
     assert body["sms"]["sent_this_month"] == before + 4
     assert body["sms"]["test_phone"] == "+233244000111"
     assert body["email"]["provider"] == "Resend"
-    assert body["payments"]["available"] is True  # the tests' pretend Paystack
-    assert body["payments"]["enabled"] is False  # until a School Admin sets the account
+    assert body["payments"]["available"] is True
+    assert body["payments"]["enabled"] is False
     assert body["payments"]["settlement"] is None
     assert [s["key"] for s in body["sign_in"]] == ["google", "microsoft"]
 

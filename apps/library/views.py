@@ -1,5 +1,3 @@
-"""Library API (school addresses; the optional Library module)."""
-
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema

@@ -1,5 +1,3 @@
-"""Creating schools and starting their setup (screen 04)."""
-
 from django.db import transaction
 from django.utils import timezone
 
@@ -14,7 +12,6 @@ from .naming import database_name_for
 
 
 def create_school(data: dict, *, by, request=None) -> tuple[School, ProvisioningRun | None]:
-    """Save the school and its subscription; unless it's a draft, start provisioning."""
     admin = data["admin"]
     plan_data = data["subscription"]
     onboarding_request = None
@@ -26,7 +23,7 @@ def create_school(data: dict, *, by, request=None) -> tuple[School, Provisioning
             raise ApiError("That join request doesn’t exist.", code="invalid_request")
 
     with transaction.atomic():
-        problem = slug_problem(data["slug"])  # re-checked inside the transaction
+        problem = slug_problem(data["slug"])
         if problem:
             raise Conflict(problem, code="slug_taken")
         school = School.objects.create(
@@ -73,7 +70,6 @@ def create_school(data: dict, *, by, request=None) -> tuple[School, Provisioning
 
 
 def start(school: School, *, by) -> ProvisioningRun:
-    """Start (or resume) provisioning. Must run inside a transaction."""
     if school.status not in {statuses.DRAFT, statuses.FAILED}:
         raise ApiError(
             f"This school is {statuses.label(school.status)}; there’s nothing to set up.",
@@ -85,7 +81,7 @@ def start(school: School, *, by) -> ProvisioningRun:
         raise Conflict("Setup is already running for this school.", code="already_running")
     School.objects.filter(pk=school.pk).update(status=statuses.PROVISIONING)
     school.refresh_from_db()
-    school.save(update_fields=["updated_at"])  # clears the lookup cache
+    school.save(update_fields=["updated_at"])
     run = provisioning.new_run(school, by=by.user if by else None)
     from .tasks import provision_school
 

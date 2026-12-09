@@ -1,6 +1,3 @@
-"""What the exams services share: the grading scale for a class, the class list for a term,
-which assessments a gradebook has, and who may enter or approve results."""
-
 from decimal import Decimal
 
 from django.db.models import Q
@@ -14,7 +11,6 @@ from ..models import Assessment
 
 
 def scale_for(school_class: SchoolClass) -> GradingScale:
-    """The level's scale, else the school's default (Academic setup → Grading)."""
     scale = school_class.level.grading_scale
     if scale is None or scale.deleted_at is not None:
         scale = GradingScale.objects.order_by("-is_default", "name").first()
@@ -32,7 +28,6 @@ def bands(scale: GradingScale) -> list[rules.Band]:
 
 
 def students(term: Term, school_class: SchoolClass) -> list[Student]:
-    """The class list for the term: enrolled that year, not left before the term began."""
     return list(
         Student.objects.filter(
             enrollments__year=term.year,
@@ -46,7 +41,6 @@ def students(term: Term, school_class: SchoolClass) -> list[Student]:
 
 
 def assessments(term: Term, school_class: SchoolClass, subject: Subject) -> list[Assessment]:
-    """The gradebook's columns: open assessments for the class, for this subject or all."""
     return list(
         Assessment.objects.filter(term=term, classes=school_class, status=Assessment.Status.OPEN)
         .filter(Q(subject__isnull=True) | Q(subject=subject))
@@ -90,8 +84,6 @@ def leads(account, school_class: SchoolClass) -> bool:
 
 
 def can_view_sheet(account, school_class: SchoolClass, subject: Subject) -> bool:
-    """A gradebook is seen by its subject teacher, the class's class teacher (every subject
-    of their class) and whole-school staff; not by the class's other subject teachers."""
     return (
         whole_school(account)
         or leads(account, school_class)
@@ -100,12 +92,10 @@ def can_view_sheet(account, school_class: SchoolClass, subject: Subject) -> bool
 
 
 def can_enter(account, school_class: SchoolClass, subject: Subject) -> bool:
-    """Scores are entered by the subject's teacher (or anyone who sees the whole school)."""
     return whole_school(account) or teaches(account, school_class, subject)
 
 
 def visible_classes(account):
-    """Classes a person may look at results for."""
     from apps.people.services import scope
 
     queryset = SchoolClass.objects.select_related("level")

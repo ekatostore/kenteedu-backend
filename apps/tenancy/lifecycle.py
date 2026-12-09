@@ -1,5 +1,3 @@
-"""Suspending and reactivating a school (screen 15)."""
-
 from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.utils import timezone
@@ -76,7 +74,6 @@ def reactivate(school: School, *, by, request=None) -> School:
 
 
 def sign_everyone_out(school: School) -> int:
-    """Delete every session in the school's database."""
     if school.database_status == statuses.DB_PENDING:
         return 0
     alias = databases.register(school)

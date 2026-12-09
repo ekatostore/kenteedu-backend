@@ -1,6 +1,3 @@
-"""Fee structures (screen 08/11): per term and grade levels, with items and payment rules.
-A grade level has at most one active structure per term."""
-
 from django.db.models import Q, Sum
 
 from apps.academics.models import Term
@@ -23,7 +20,6 @@ FIELDS = (
 
 
 def required_total(structure: FeeStructure):
-    """ "Required total per student" (items everyone pays)."""
     value = structure.items.filter(required=True, who_pays__in=("all", "family")).aggregate(
         total=Sum("amount")
     )["total"]
@@ -42,8 +38,6 @@ def _check(structure: FeeStructure | None, term: Term, levels, status: str, camp
             term=term, status=FeeStructure.Status.ACTIVE, levels__in=levels
         ).distinct()
         if campus is not None:
-            # Multi-Campus: one active structure per level, term and campus; a structure for
-            # every campus clashes with any campus's own.
             clash = clash.filter(Q(campus__isnull=True) | Q(campus=campus))
         if structure is not None:
             clash = clash.exclude(pk=structure.pk)
@@ -129,7 +123,6 @@ def save(
 
 
 def copy(structure: FeeStructure, term: Term, *, by=None, request=None) -> FeeStructure:
-    """ "Copy from Term 1": the same items and rules, as a draft for another term."""
     with atomic():
         new = FeeStructure.objects.create(
             name=structure.name.replace(structure.term.name, term.name),
@@ -177,7 +170,6 @@ def delete(structure: FeeStructure, *, by=None, request=None) -> None:
 
 
 def grid(term: Term) -> dict:
-    """The overview's table: each item's amount per level group (KG / Primary / JHS)."""
     structures = list(
         FeeStructure.objects.filter(term=term, status=FeeStructure.Status.ACTIVE).prefetch_related(
             "items", "levels"

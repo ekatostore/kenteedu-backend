@@ -1,5 +1,3 @@
-"""Console API for join requests (screens 11, 12, 16)."""
-
 from datetime import datetime, time, timedelta
 
 from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q, QuerySet
@@ -69,7 +67,6 @@ def _parse_day(value: str | None, field: str):
 
 
 def filtered_requests(params, staff) -> QuerySet[OnboardingRequest]:
-    """Screen 11's tabs, search and "Assigned to" filter. Shared by the list and the export."""
     queryset = OnboardingRequest.objects.select_related("owner", "owner__staff_account")
     stage = params.get("stage")
     if stage and stage != "all":
@@ -359,8 +356,6 @@ class RequestActivityView(ConsoleViewMixin, APIView):
 
 
 class HostsView(ConsoleViewMixin, APIView):
-    """People who can host a demo, with what they already have booked that day."""
-
     permission_required = roles.ONBOARDING_MANAGE
 
     @extend_schema(
@@ -433,7 +428,6 @@ class DemoCancelView(ConsoleViewMixin, APIView):
 
 
 def suggested_slug(name: str) -> str:
-    """'St. Monica’s Prep School' → 'stmonicasprep' (free, and not reserved)."""
     import re
 
     from apps.tenancy.console_serializers import slug_problem
@@ -449,8 +443,6 @@ def suggested_slug(name: str) -> str:
 
 
 class RequestSchoolDraftView(ConsoleViewMixin, APIView):
-    """'Approve & create school': the create-school form, filled in from the request."""
-
     permission_required = roles.SCHOOLS_MANAGE
 
     @extend_schema(tags=TAGS, summary="Create-school form values for this request")

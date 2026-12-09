@@ -8,21 +8,15 @@ from .models import PlatformSettings, StaffAccount, StaffSetupLink
 
 
 class StaffRefSerializer(serializers.Serializer):
-    """A person as shown in lists: owner, host, author."""
-
     id = serializers.UUIDField(source="public_id", read_only=True)
     full_name = serializers.CharField(source="user.full_name", read_only=True)
 
 
 def staff_ref(user) -> dict | None:
-    """The same shape from a User (owners, hosts and authors are stored as users)."""
     if user is None:
         return None
     account = getattr(user, "staff_account", None)
     return {"id": str(account.public_id) if account else None, "full_name": user.full_name}
-
-
-# --- auth ----------------------------------------------------------------------------------
 
 
 class SignInSerializer(serializers.Serializer):
@@ -76,9 +70,6 @@ class SetupCompleteSerializer(SetupTokenSerializer):
     full_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     password = serializers.CharField(trim_whitespace=False, max_length=256)
     code = serializers.CharField(max_length=12)
-
-
-# --- team ----------------------------------------------------------------------------------
 
 
 class TeamMemberSerializer(serializers.ModelSerializer):
@@ -158,9 +149,6 @@ class RoleSerializer(serializers.Serializer):
     )
 
 
-# --- settings ------------------------------------------------------------------------------
-
-
 class PlatformSettingsSerializer(serializers.ModelSerializer):
     onboarding_alert_emails = serializers.ListField(
         child=serializers.EmailField(), max_length=20, required=False
@@ -191,7 +179,6 @@ class PlatformSettingsSerializer(serializers.ModelSerializer):
         read_only_fields = ["updated_at"]
 
     def get_messaging(self, _obj) -> dict:
-        """Providers are chosen in environment variables, so they're read-only here."""
         return {
             "sms_provider": "Arkesel",
             "sms_sender_id": settings.ARKESEL_SENDER_ID,

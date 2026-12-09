@@ -1,5 +1,3 @@
-"""Inventory API (school addresses; the optional Inventory module)."""
-
 from django.db.models import F, Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -173,8 +171,6 @@ class MovementListView(SchoolViewMixin, APIView):
         params = request.query_params
         rows = Movement.objects.select_related("item", "student", "staff", "by")
         if not services.manages(self.account):
-            # Others see what was handed to them, and staff who can see a student's profile
-            # see what the student was given (the profile's Items tab).
             from apps.people.services.scope import students_for
 
             mine = Q(staff__account=self.account)
@@ -182,8 +178,6 @@ class MovementListView(SchoolViewMixin, APIView):
                 mine |= Q(student__in=students_for(self.account))
             rows = rows.filter(mine)
         else:
-            # Multi-Campus (G4): what went to their campuses' students and staff (and stock
-            # received or counted, which is about nobody).
             rows = limit_people(self.account, rows)
         for key, field in (
             ("item", "item__public_id"),
@@ -248,8 +242,6 @@ class RequestListView(SchoolViewMixin, APIView):
 
 
 class RequestActionView(SchoolViewMixin, APIView):
-    """issue and decline (the storekeeper), cancel (the person who asked)."""
-
     permission_required = VIEW
 
     @extend_schema(

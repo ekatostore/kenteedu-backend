@@ -1,5 +1,3 @@
-"""Pure tests for dashboard wording and arithmetic."""
-
 from datetime import UTC, date, datetime, time
 
 from apps.dashboards import rules

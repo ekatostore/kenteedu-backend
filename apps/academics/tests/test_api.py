@@ -31,13 +31,10 @@ def _year(name="2026/2027", start="2026-09-08", end="2027-07-23", **extra):
     }
 
 
-# --- years and terms ---------------------------------------------------------------------------
-
-
 def test_years_and_the_current_one(admin):
     first = admin.post(f"{BASE}/years/", _year(), format="json")
     assert first.status_code == 201, first.json()
-    assert first.json()["status"] == "current"  # the first year becomes current
+    assert first.json()["status"] == "current"
     assert first.json()["structure"] == "3 terms"
     assert admin.post(f"{BASE}/years/", _year(), format="json").json()["code"] == "year_exists"
 
@@ -92,9 +89,6 @@ def test_calendar(school):
     assert holiday["label"] == "2026/27 · Term 2" and holiday["in_term"] is False
 
 
-# --- grading scales ----------------------------------------------------------------------------
-
-
 def _scale(**overrides):
     return {
         "name": "GES Basic (1 – 6)",
@@ -120,7 +114,7 @@ def test_scales(admin):
 
     created = admin.post(f"{BASE}/grading/scales/", _scale(), format="json")
     assert created.status_code == 201, created.json()
-    assert created.json()["is_default"] is True  # the first scale
+    assert created.json()["is_default"] is True
 
     gap = _scale(
         name="Gappy",
@@ -136,9 +130,6 @@ def test_scales(admin):
     assert admin.delete(f"{BASE}/grading/scales/{created.json()['id']}/").json()["code"] == (
         "default_scale"
     )
-
-
-# --- grade levels, classes, departments --------------------------------------------------------
 
 
 def test_levels_classes_and_order(admin):
@@ -216,7 +207,7 @@ def test_departments(admin, member):
 
 def test_teachers_can_look_but_not_change(member, sign_in):
     teacher = sign_in(member("teacher"))
-    assert teacher.get(f"{BASE}/levels/").status_code == 200  # classes: view
+    assert teacher.get(f"{BASE}/levels/").status_code == 200
     assert teacher.post(f"{BASE}/levels/", {"name": "X"}, format="json").status_code == 403
-    assert teacher.get(f"{BASE}/years/").status_code == 403  # no academic setup
+    assert teacher.get(f"{BASE}/years/").status_code == 403
     assert teacher.get(f"{BASE}/calendar/").status_code == 200

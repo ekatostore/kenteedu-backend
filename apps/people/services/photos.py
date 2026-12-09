@@ -1,11 +1,3 @@
-"""Student and staff photos: the profile picture and the ID card's photo.
-
-Kept in the documents storage (apps.documents.storage: the private R2 bucket, or a folder
-locally) under schools/<school>/photos/, whether or not the Documents module is on. Each
-upload is checked from its first bytes (JPEG or PNG, up to 5 MB), turned upright, cropped
-to a square and saved as a 480 px JPEG, so a 6 MB phone photo becomes about 40 KB.
-"""
-
 import contextlib
 import io
 import uuid
@@ -47,7 +39,6 @@ def _check(upload) -> bytes:
 
 
 def save(person, upload, *, school, by=None, request=None):
-    """person: a Student or Staff. Replaces any photo they had."""
     if not storage.configured():
         raise Conflict("Photo uploads aren’t set up for this school yet.", code="storage_off")
     content = _square_jpeg(_check(upload))
@@ -86,12 +77,11 @@ def remove(person, *, by=None, request=None):
 
 
 def _drop(key: str) -> None:
-    with contextlib.suppress(storage.StorageError):  # an orphaned photo costs a few KB
+    with contextlib.suppress(storage.StorageError):
         storage.get_storage().delete(key)
 
 
 def read(person) -> tuple[str | None, bytes | None]:
-    """(a signed link, None) from the bucket, or (None, the JPEG) from a folder."""
     store = storage.get_storage()
     try:
         link = store.link(
@@ -103,7 +93,6 @@ def read(person) -> tuple[str | None, bytes | None]:
 
 
 def content(person) -> bytes | None:
-    """The JPEG itself (for the ID card PDF), or None."""
     if not person.photo_key or not storage.configured():
         return None
     try:
@@ -113,7 +102,6 @@ def content(person) -> bytes | None:
 
 
 def url(kind: str, person) -> str:
-    """Where the app loads the photo from ("" without one); the time busts the cache."""
     if not person.photo_key:
         return ""
     stamp = int(person.photo_at.timestamp()) if person.photo_at else 0

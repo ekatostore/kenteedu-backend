@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 import io
 import zipfile
 from datetime import date
@@ -10,7 +8,6 @@ from apps.people import importing, spreadsheets
 
 
 def _xlsx(rows: list[list[str]]) -> bytes:
-    """A minimal .xlsx, built the way Excel stores text (shared strings)."""
     strings, index = [], {}
     sheet_rows = []
     for r, row in enumerate(rows, start=1):
@@ -91,7 +88,7 @@ def test_guesses_columns():
         ("12/03/2015", date(2015, 3, 12)),
         ("2015-03-12", date(2015, 3, 12)),
         ("12 Mar 2015", date(2015, 3, 12)),
-        ("42075", date(2015, 3, 12)),  # Excel serial
+        ("42075", date(2015, 3, 12)),
         ("31/02/2015", None),
         ("soon", None),
     ],

@@ -1,22 +1,3 @@
-"""notify(): in-app notifications plus email and SMS, following each person's preferences.
-
-    notify(
-        events.NEW_ONBOARDING_REQUEST,
-        recipients=users,
-        title="New onboarding request · Accra Grace Academy",
-        body="Kwabena Asiedu (Head teacher) · 500 – 999 students · Yearly plan",
-        link="/onboarding/requests/<uuid>", action_label="View request",
-        target=request_obj, dedupe_key=request_obj.reference,
-        email=EmailSpec(template="onboarding_team_alert",
-                        context_builder="apps.onboarding.tasks.team_alert_context",
-                        builder_kwargs={"pk": request_obj.pk}),
-        sms_text="New request: Accra Grace Academy (REQ-2026-0148)",
-    )
-
-In-app rows are written straight away; email and SMS are separate background jobs per
-person (retried on their own, sent once thanks to their idempotency keys).
-"""
-
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -47,7 +28,6 @@ class Delivery:
         return self.in_app
 
     def describe(self) -> str:
-        """'In-app to 3 people · email to 2 · SMS to 1'"""
         parts = [f"In-app to {self.in_app} {'person' if self.in_app == 1 else 'people'}"]
         if self.email:
             parts.append(f"email to {self.email}")

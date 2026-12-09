@@ -73,11 +73,11 @@ def test_send_email_renders_text_and_html():
         idempotency_key="email-1",
     )
     [sent] = mail.outbox
-    assert sent.subject == "[Pricing and billing] Kofi & Sons (MSG-2026-0001)"  # not escaped
-    assert "Hello <b>there</b>" in sent.body  # plain text isn't escaped
+    assert sent.subject == "[Pricing and billing] Kofi & Sons (MSG-2026-0001)"
+    assert "Hello <b>there</b>" in sent.body
     html, mimetype = sent.alternatives[0]
     assert mimetype == "text/html"
-    assert "Hello &lt;b&gt;there&lt;/b&gt;" in html  # HTML is
+    assert "Hello &lt;b&gt;there&lt;/b&gt;" in html
     assert MessageLog.objects.get(idempotency_key="email-1").status == MessageLog.Status.SENT
 
 
@@ -127,7 +127,6 @@ def test_email_provider_errors(status, retryable):
 
 
 def test_provider_error_without_a_response_is_still_logged_and_retried():
-    # Anymail errors with no HTTP response (e.g. a dropped connection) fail in str().
     error = AnymailRequestsAPIError("connection dropped")
     error.status_code = 503
     send_error = _send_with_error(error, "e-no-response")

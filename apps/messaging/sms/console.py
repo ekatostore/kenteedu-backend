@@ -1,5 +1,3 @@
-"""Development: print SMS to the terminal instead of sending them."""
-
 import logging
 
 from .base import BaseSmsBackend, SmsResult

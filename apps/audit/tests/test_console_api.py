@@ -59,7 +59,7 @@ def test_export(console):
     assert any(row[4].startswith("'=cmd") for row in rows[1:])
     assert AuditEvent.objects.filter(action="audit_log.exported").exists()
     dev_client, _ = console("developer")
-    assert dev_client.get(f"{BASE}/export/").status_code == 403  # view, but not export
+    assert dev_client.get(f"{BASE}/export/").status_code == 403
 
 
 def test_overview(console, api_client, join_payload):
@@ -67,6 +67,6 @@ def test_overview(console, api_client, join_payload):
     api_client.post("/api/v1/onboarding/requests/", join_payload(), format="json")
     body = client.get("/api/v1/console/overview/").json()
     assert body["onboarding"]["new"] == 1
-    assert body["recent_activity"] == []  # support can't read the audit log
+    assert body["recent_activity"] == []
     admin_client, _ = console("super_admin")
     assert admin_client.get("/api/v1/console/overview/").json()["recent_activity"]

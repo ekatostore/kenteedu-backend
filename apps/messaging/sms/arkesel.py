@@ -1,12 +1,3 @@
-"""Arkesel SMS (https://sms.arkesel.com/api/v2/sms/send). Used for single and bulk SMS.
-
-Request:  POST, header "api-key", JSON {"sender", "message", "recipients": ["233..."]}
-Success:  HTTP 200 with {"status": "success", "data": ...}
-Errors:   401 bad key, 402 not enough credit, 403 not allowed, 422 invalid request, 5xx.
-
-ArkeselClient is plain Python (easy to test). ArkeselSmsBackend reads Django settings.
-"""
-
 from collections.abc import Iterator
 from typing import Any
 
@@ -15,8 +6,7 @@ import requests
 from .base import BaseSmsBackend, SmsError, SmsResult
 
 DEFAULT_URL = "https://sms.arkesel.com/api/v2/sms/send"
-BALANCE_PATH = "/api/v2/clients/balance-details"  # GET, same api-key header
-# Numbers per request. Conservative: larger lists are split into several requests.
+BALANCE_PATH = "/api/v2/clients/balance-details"
 MAX_RECIPIENTS_PER_REQUEST = 100
 
 _NOT_RETRYABLE = {
@@ -29,7 +19,6 @@ _NOT_RETRYABLE = {
 
 
 def to_arkesel_number(e164: str) -> str:
-    """'+233248135520' → '233248135520' (international format without the plus)."""
     return e164.removeprefix("+")
 
 
@@ -39,7 +28,6 @@ def _chunks(items: list[str], size: int) -> Iterator[list[str]]:
 
 
 def _message_ids(data: Any) -> list[str]:
-    """Pull message ids out of Arkesel's 'data' (a list of objects or one object)."""
     entries = data if isinstance(data, list) else [data] if isinstance(data, dict) else []
     ids = []
     for entry in entries:
@@ -128,8 +116,6 @@ class ArkeselClient:
 
 
 def _balance_from(body) -> int | None:
-    """Arkesel's balance details: {"status": "success", "data": {"sms_balance": …}}. The
-    field is read defensively (several names have been seen); anything else is "unknown"."""
     if not isinstance(body, dict):
         return None
     data = body.get("data", body)

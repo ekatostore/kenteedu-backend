@@ -1,16 +1,3 @@
-"""Health: sick-bay visits, sharing them with parents, and the health alerts list.
-
-Who does what:
-- The school nurse and admins (roles that can create health records) record visits and
-  change them; they see every visit.
-- A class teacher sees the visits of their class's students (when and why, and what
-  happened), but not the treatment, medication or notes.
-- Parents see their children's visits once shared. A student sent home or referred to a
-  hospital is always shared, and the family told (an SMS to the primary guardian if nobody
-  can sign in).
-- Health alerts: the students someone may see who have allergies or conditions on file.
-"""
-
 from datetime import timedelta
 
 from django.utils import timezone
@@ -51,7 +38,6 @@ def whole(account) -> bool:
 
 
 def records(account) -> bool:
-    """The nurse and admins: they record visits and see the treatment."""
     return "create" in _actions(account)
 
 
@@ -59,7 +45,7 @@ def visible(account):
     queryset = ClinicVisit.objects.select_related("student", "recorded_by__user")
     scope = account.role.data_scope
     if whole(account):
-        return limit_students(account, queryset, "student")  # Multi-Campus (G4)
+        return limit_students(account, queryset, "student")
     if scope == "own_classes":
         return queryset.filter(student__in=students_led_by(account))
     if scope == "own_children":
@@ -197,8 +183,6 @@ def _tell_family(school, visit: ClinicVisit) -> None:
 
 
 def alerts(account, *, class_id: str | None = None) -> list[tuple]:
-    """(student, health) for active students in sight with allergies or conditions on file.
-    The medical text is encrypted, so it's checked here rather than in the query."""
     students = students_for(account).filter(status=Student.Status.ACTIVE)
     if class_id:
         from apps.academics.services.years import current_year

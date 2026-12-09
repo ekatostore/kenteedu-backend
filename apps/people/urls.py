@@ -4,7 +4,6 @@ from . import views as v
 from . import yearend_views as yearend
 
 urlpatterns = [
-    # Students
     path("students/", v.StudentListView.as_view(), name="students"),
     path("students/stats/", v.StudentStatsView.as_view(), name="student-stats"),
     path("students/export/", v.StudentExportView.as_view(), name="student-export"),
@@ -31,7 +30,6 @@ urlpatterns = [
         v.StudentGuardianDetailView.as_view(),
         name="student-guardian",
     ),
-    # Guardians
     path("students/promotion/", yearend.PromotionView.as_view(), name="promotion"),
     path("students/promotion/marks/", yearend.PromotionMarksView.as_view(), name="promotion-marks"),
     path(
@@ -51,7 +49,6 @@ urlpatterns = [
     path("guardians/invite/", v.GuardianInviteView.as_view(), name="guardian-invite"),
     path("guardians/export/", v.GuardianExportView.as_view(), name="guardian-export"),
     path("guardians/<uuid:guardian_id>/", v.GuardianDetailView.as_view(), name="guardian"),
-    # Staff
     path("staff/", v.StaffListView.as_view(), name="staff"),
     path("staff/counts/", v.StaffCountsView.as_view(), name="staff-counts"),
     path("staff/export/", v.StaffExportView.as_view(), name="staff-export"),
@@ -59,7 +56,6 @@ urlpatterns = [
     path("staff/<uuid:staff_id>/status/", v.StaffStatusView.as_view(), name="staff-status"),
     path("staff/<uuid:staff_id>/photo/", v.StaffPhotoView.as_view(), name="staff-photo"),
     path("staff/<uuid:staff_id>/account/", v.StaffAccountView.as_view(), name="staff-account"),
-    # Subjects & teaching assignments
     path("subjects/", v.SubjectListView.as_view(), name="subjects"),
     path("subjects/template/", v.SubjectTemplateView.as_view(), name="subjects-template"),
     path("subjects/assignments/", v.AssignmentListView.as_view(), name="assignments"),

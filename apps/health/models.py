@@ -1,10 +1,3 @@
-"""Sick-bay (clinic) visits, in each school's own database (the optional Health module).
-
-A student's health details (blood group, allergies, conditions, doctor) stay on
-people.StudentHealth. Medical text is encrypted at rest. Parents see a visit once it's
-shared with them; a student sent home or referred is always shared, and the family told.
-"""
-
 from django.db import models
 
 from apps.core.fields import EncryptedTextField

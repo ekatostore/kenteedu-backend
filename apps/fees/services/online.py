@@ -1,20 +1,3 @@
-"""Parents pay fees online: Mobile Money or card through Paystack's own checkout.
-
-The money goes through KenteEdu's Paystack account, split to the school's own Paystack
-subaccount, so it settles straight to the school's bank or Mobile Money account. The school
-sets that account up in Settings → Integrations (a School Admin, with their password).
-KenteEdu takes FEE_PAYMENTS_PLATFORM_PERCENT (0 by default); FEE_PAYMENTS_BEARER says who
-pays Paystack's own fee ("subaccount": the school).
-
-A payment counts only after Paystack's verify API confirms it, in GHS, as for platform
-billing (apps.billing.services.checkout). The parent's return, the webhook and an hourly job
-all trigger that check, and the payment is recorded once, with a receipt like any other.
-Money that arrives for an invoice that can no longer take it (cancelled, or already paid at
-the office) isn't lost: the checkout is marked "needs the fees office" and staff are told.
-
-References look like KF-<school id>-<random>, so the platform's webhook knows the school.
-"""
-
 import logging
 import secrets
 from datetime import timedelta
@@ -37,10 +20,10 @@ logger = logging.getLogger(__name__)
 
 PREFIX = "KF"
 STALE_AFTER = timedelta(hours=48)
-CHECK_AFTER = timedelta(minutes=10)  # the hourly job leaves fresh ones to the browser
+CHECK_AFTER = timedelta(minutes=10)
 MINIMUM = Decimal("1.00")
 KINDS = {"mobile_money": "Mobile Money", "ghipss": "Bank account"}
-NETWORK_CODES = {  # Paystack's authorization.bank → our network
+NETWORK_CODES = {
     "mtn": "mtn",
     "vod": "telecel",
     "vodafone": "telecel",
@@ -73,11 +56,7 @@ def _masked(number: str) -> str:
     return f"•••• {number[-4:]}" if len(number) > 4 else number
 
 
-# --- Settings → Integrations --------------------------------------------------------------------
-
-
 def status(school) -> dict:
-    """The Mobile Money & cards card."""
     found = setup()
     attention = OnlineCheckout.objects.select_related("invoice", "invoice__student").filter(
         status=OnlineCheckout.Status.ATTENTION
@@ -148,8 +127,6 @@ def banks(kind: str) -> list[dict]:
 
 
 def save_settlement(school, data: dict, *, account, request=None) -> OnlinePaymentSetup:
-    """Create or change the school's subaccount. data: kind, bank_code, account_number,
-    business_name, password (checked by the view)."""
     gateway = _gateway()
     if gateway is None:
         raise ApiError(
@@ -251,7 +228,6 @@ def turn_off(school, *, account, request=None) -> OnlinePaymentSetup:
 
 
 def _tell_admins(school, account, where: str) -> None:
-    """A change of settlement account is worth every admin knowing about."""
     from apps.access.models import SchoolAccount
     from apps.access.permissions import ADMIN_ROLE_KEYS
     from apps.communication.services import notify as notifier
@@ -274,9 +250,6 @@ def _tell_admins(school, account, where: str) -> None:
         )
 
 
-# --- A parent pays ----------------------------------------------------------------------------
-
-
 def _is_payer(account, invoice: Invoice) -> bool:
     if account is None or account.role.kind != "parent":
         return False
@@ -284,7 +257,6 @@ def _is_payer(account, invoice: Invoice) -> bool:
 
 
 def open_to_parents(school) -> bool:
-    """Can parents at this school pay online at all?"""
     if _gateway() is None or not _fees_on(school):
         return False
     found = setup()
@@ -303,8 +275,6 @@ def _why_not(school, invoice: Invoice) -> str | None:
 
 
 def _early(invoice: Invoice) -> tuple[Decimal, object]:
-    """The early-payment saving for clearing the balance today (as payments.record works
-    it out when that amount arrives)."""
     if invoice.lines.filter(kind="discount", discount__rule="early_payment").exists():
         return rules.ZERO, None
     discount = discounts.early_payment(invoice.term)
@@ -320,7 +290,6 @@ def _early(invoice: Invoice) -> tuple[Decimal, object]:
 
 
 def _choices(invoice: Invoice) -> list[dict]:
-    """Amounts to offer: the balance, an early-payment price, the next instalment."""
     balance = invoice.balance
     allow_part = invoice.structure.allow_part_payments if invoice.structure else True
     found = [{"key": "balance", "label": "The full balance", "amount": balance}]
@@ -423,7 +392,6 @@ def start(school, invoice: Invoice, *, account, amount, method: str, request=Non
         if amount < MINIMUM:
             raise _field("amount", f"Pay at least {rules.cedis(MINIMUM)}.")
     if not cache.add(f"fees:pay-online:{account.pk}:{invoice.pk}:{amount}:{method}", 1, 5):
-        # A double tap: the first one is already on its way to Paystack.
         raise Conflict("You’ve just started this payment. Wait a moment.", code="too_soon")
 
     found = setup()
@@ -471,9 +439,6 @@ def start(school, invoice: Invoice, *, account, amount, method: str, request=Non
     }
 
 
-# --- Counting the money ------------------------------------------------------------------------
-
-
 def _network(bank: str) -> str:
     text = bank.strip().lower()
     for key, network in NETWORK_CODES.items():
@@ -483,7 +448,6 @@ def _network(bank: str) -> str:
 
 
 def _attention(school, checkout: OnlineCheckout, problem: str, amount: Decimal) -> None:
-    """Money arrived but can't be put on the invoice: the fees office must sort it out."""
     checkout.status = OnlineCheckout.Status.ATTENTION
     checkout.problem = problem[:300]
     checkout.paid_amount = amount
@@ -523,7 +487,6 @@ def find(reference: str) -> OnlineCheckout:
 
 
 def confirm(school, reference: str) -> OnlineCheckout:
-    """Ask Paystack how a checkout went; record the payment once if it succeeded."""
     from .payments import record
 
     checkout = find(reference)
@@ -552,8 +515,6 @@ def confirm(school, reference: str) -> OnlineCheckout:
     now = timezone.now()
     with atomic():
         locked = (
-            # Lock the checkout row only: Postgres can't lock the empty side of an outer join
-            # (payment is null until it's paid).
             OnlineCheckout.objects.select_for_update(of=("self",))
             .select_related("invoice__student", "invoice__structure", "payment")
             .get(pk=checkout.pk)
@@ -599,7 +560,7 @@ def confirm(school, reference: str) -> OnlineCheckout:
                 return locked
             locked.status = OnlineCheckout.Status.PAID
             locked.payment = payment
-        elif result.status == "success":  # wrong currency or no amount: never counted
+        elif result.status == "success":
             logger.error(
                 "Paystack %s: success with %s %s", locked.reference, result.amount, result.currency
             )
@@ -637,7 +598,6 @@ def checkout_data(checkout: OnlineCheckout) -> dict:
 
 
 def school_pk(reference: str) -> int | None:
-    """KF-<school id>-<random> → the school id; None if it isn't a fee payment."""
     parts = reference.split("-")
     if len(parts) != 3 or parts[0] != PREFIX or not parts[1].isdigit():
         return None
@@ -645,7 +605,6 @@ def school_pk(reference: str) -> int | None:
 
 
 def confirm_from_webhook(reference: str) -> None:
-    """Paystack said charge.success for a fee payment: check it in its school's database."""
     from apps.tenancy.scope import school_scope
 
     pk = school_pk(reference)
@@ -657,7 +616,6 @@ def confirm_from_webhook(reference: str) -> None:
 
 
 def reconcile(school, now=None) -> int:
-    """Checkouts nobody came back from (the hourly job, per school)."""
     now = now or timezone.now()
     paid = 0
     pending = OnlineCheckout.objects.filter(

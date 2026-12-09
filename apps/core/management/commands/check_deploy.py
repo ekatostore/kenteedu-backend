@@ -1,12 +1,3 @@
-"""Before going live (and after changing settings): is this deployment ready?
-
-    python manage.py check_deploy            # settings, database, Redis, beat (quick)
-    python manage.py check_deploy --probe    # also asks Resend, Arkesel, Paystack and the buckets
-
-Exits with 1 when anything must be fixed, so a deploy script can stop on it. The console's
-Settings → System health shows the same checks (apps/core/readiness.py).
-"""
-
 from django.core.management.base import BaseCommand
 
 from apps.core import readiness

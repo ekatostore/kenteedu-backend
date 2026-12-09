@@ -1,9 +1,3 @@
-"""Answer options for the "Request to join" form.
-
-Values are the stable ids the website sends; labels are what people see. Mirrors the
-frontend's src/features/join-request/options.ts and src/config/modules.ts — keep in step.
-"""
-
 SCHOOL_TYPES = [
     ("preschool", "Pre-school / Crèche (up to KG 2)"),
     ("basic-jhs", "Basic & JHS (KG – JHS 3)"),
@@ -66,7 +60,6 @@ CALL_TIMES = [
     ("afternoon", "Afternoon (12pm – 4pm)"),
 ]
 
-# Optional modules a school can switch on (src/config/modules.ts → optionalModules).
 OPTIONAL_MODULES = [
     ("fees", "Fees & payments"),
     ("library", "Library"),

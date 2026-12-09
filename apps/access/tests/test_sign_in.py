@@ -30,7 +30,6 @@ def test_only_on_school_addresses(school):
         "motto": "",
         "colours": None,
     }
-    # The platform admin site isn't served on a school's address.
     assert SchoolClient().get("/admin/").status_code == 404
 
 
@@ -43,8 +42,8 @@ def test_sign_in_with_email_or_phone(member, client_):
     assert response.status_code == 200, body
     assert body["status"] == "signed_in" and body["redirect_to"] == "/dashboard"
     assert body["account"]["role"]["key"] == "teacher"
-    assert "library" in body["account"]["permissions"]  # turned on for this school
-    assert "transport" not in body["account"]["permissions"]  # turned off
+    assert "library" in body["account"]["permissions"]
+    assert "transport" not in body["account"]["permissions"]
     assert client_.get("/api/v1/me/").json()["id"] == str(teacher.public_id)
     assert DeviceSession.objects.filter(user=teacher.user).count() == 1
 
@@ -60,7 +59,7 @@ def test_sign_in_with_email_or_phone(member, client_):
 
 @pytest.mark.parametrize("identifier", ["nobody@northbridge.edu.gh", "person1@northbridge.edu.gh"])
 def test_wrong_details_get_one_answer(member, client_, identifier):
-    member("teacher")  # person1@...
+    member("teacher")
     response = _post(client_, SIGN_IN, {"identifier": identifier, "password": "wrong-password"})
     assert response.status_code == 401
     assert response.json()["code"] == "invalid_credentials"
@@ -101,7 +100,7 @@ def test_two_step_by_sms(member, client_, sms_outbox):
     assert body["status"] == "two_step_required"
     assert body["method"] == "sms" and body["sent_to"] == "024 ••• ••20"
     assert body["expires_in_seconds"] == 300
-    assert client_.get("/api/v1/me/").status_code == 403  # not signed in yet
+    assert client_.get("/api/v1/me/").status_code == 403
 
     assert (
         _post(client_, "/api/v1/auth/two-step/verify/", {"code": "000000"}).json()["code"]
@@ -115,10 +114,9 @@ def test_two_step_by_sms(member, client_, sms_outbox):
     assert response.json()["status"] == "signed_in"
     assert "school_trusted_device" in response.cookies
     admin.refresh_from_db()
-    assert admin.two_step_method == "sms"  # required by the role, now confirmed
+    assert admin.two_step_method == "sms"
     assert client_.get("/api/v1/me/").json()["two_step"]["enabled"] is True
 
-    # The trusted browser skips the code next time.
     again = SchoolClient()
     again.cookies["school_trusted_device"] = response.cookies["school_trusted_device"].value
     assert (
@@ -136,7 +134,6 @@ def test_two_step_codes_work_once(member, client_, sms_outbox):
     assert _post(client_, "/api/v1/auth/two-step/verify/", {"code": code}).status_code == 200
     other = SchoolClient()
     _post(other, SIGN_IN, {"identifier": admin.user.email, "password": PASSWORD})
-    # Within 30 s no new code is sent; the first one was already used.
     assert _post(other, "/api/v1/auth/two-step/verify/", {"code": code}).status_code == 400
 
 
@@ -160,7 +157,7 @@ def test_two_step_with_an_authenticator_app(member, client_):
 
 
 def test_admin_without_phone_signs_in_and_must_set_up(member, client_):
-    admin = member("school_admin")  # email only
+    admin = member("school_admin")
     body = _post(client_, SIGN_IN, {"identifier": admin.user.email, "password": PASSWORD}).json()
     assert body["status"] == "signed_in"
     assert body["account"]["two_step"]["setup_required"] is True
@@ -188,7 +185,6 @@ def test_sms_codes_dont_reveal_who_has_an_account(school, client_, sms_outbox):
     response = _post(client_, "/api/v1/auth/code/request/", {"phone": "024 999 9999"})
     assert response.status_code == 202 and response.json()["sent_to"] == "024 ••• ••99"
     assert sms_outbox == []
-    # …and the same 30-second wait applies.
     again = _post(client_, "/api/v1/auth/code/request/", {"phone": "024 999 9999"})
     assert again.status_code == 429
 
@@ -215,7 +211,6 @@ def test_sign_out_and_ended_sessions(member, sign_in):
 
 
 def test_sessions_belong_to_one_school(member, sign_in):
-    """A session for this school isn't valid on the platform's own address."""
     client = sign_in(member("teacher"))
     from rest_framework.test import APIClient
 
@@ -226,8 +221,6 @@ def test_sessions_belong_to_one_school(member, sign_in):
 
 
 def test_signing_in_again_on_a_signed_in_browser(member, client_):
-    """A second sign-in on the same browser (another tab, or a session brought back by a
-    restored backup) starts a fresh session instead of failing on the old one's key."""
     teacher = member("teacher", email="k.mensah@northbridge.edu.gh")
     body = {"identifier": "k.mensah@northbridge.edu.gh", "password": PASSWORD}
     assert _post(client_, SIGN_IN, body).json()["status"] == "signed_in"

@@ -1,11 +1,3 @@
-"""Read the first sheet of an .xlsx file, or a CSV file, into rows of text. Pure Python
-(standard library only): enough for imports, without an Excel library.
-
-.xlsx files are zip archives of XML. The first worksheet's cells refer to a shared-strings
-table; numbers stay numbers (as text) and dates arrive as Excel serial numbers, which
-apps.people.importing turns back into dates for the date columns.
-"""
-
 import csv
 import io
 import re
@@ -60,8 +52,6 @@ def _read_csv(data: bytes) -> list[list[str]]:
 
 
 def _parse(data: bytes):
-    """Spreadsheet XML never needs a DOCTYPE; refusing one blocks entity-expansion and
-    external-entity tricks (what defusedxml guards against) without the extra package."""
     if b"<!DOCTYPE" in data[:4096].upper() or b"<!ENTITY" in data.upper():
         raise SpreadsheetError("This Excel file contains something we can’t read safely.")
     return ElementTree.fromstring(data)  # noqa: S314 (checked above)
@@ -119,7 +109,6 @@ def _read_xlsx(data: bytes) -> list[list[str]]:
 
 
 def _first_sheet(archive: zipfile.ZipFile, names: set[str]) -> str:
-    """The first sheet in workbook order (not always sheet1.xml)."""
     try:
         workbook = _parse(archive.read("xl/workbook.xml"))
         first = workbook.find("m:sheets/m:sheet", _NS)

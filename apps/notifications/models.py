@@ -1,9 +1,3 @@
-"""In-app notifications and each person's choice of channels (screen 13).
-
-A shared app: the platform database holds staff notifications; from Phase 4 each school
-database holds its own users' notifications.
-"""
-
 import uuid
 
 from django.conf import settings
@@ -27,12 +21,10 @@ class Notification(TimeStampedModel):
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
     title = models.CharField(max_length=200)
     body = models.CharField(max_length=500, blank=True)
-    # Where "View request" goes in the console, e.g. "/onboarding/requests/<uuid>".
     link = models.CharField(max_length=300, blank=True)
     action_label = models.CharField(max_length=40, blank=True)
     target_type = models.CharField(max_length=100, blank=True)
     target_id = models.CharField(max_length=64, blank=True)
-    # The same event about the same thing reaches each person once.
     dedupe_key = models.CharField(max_length=200, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
 
@@ -52,8 +44,6 @@ class Notification(TimeStampedModel):
 
 
 class NotificationPreference(models.Model):
-    """Only stored when someone changes a default."""
-
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notification_preferences"
     )
@@ -61,8 +51,6 @@ class NotificationPreference(models.Model):
     in_app = models.BooleanField(default=True)
     email = models.BooleanField(default=True)
     sms = models.BooleanField(default=False)
-    # Phone notifications (school app, P1). Empty: follows in_app, so rows saved before push
-    # existed keep doing what in-app does.
     push = models.BooleanField(null=True, blank=True)
 
     class Meta:

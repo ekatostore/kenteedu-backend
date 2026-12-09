@@ -1,11 +1,3 @@
-"""People who sign in.
-
-Defined now because Django's user model can't be swapped after the first migration. The
-same table exists in the platform database (platform staff) and in every school database
-(that school's admins, teachers, parents and students; see apps.access). People sign in
-with an email address or a Ghana phone number; there are no usernames.
-"""
-
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
@@ -41,11 +33,8 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    # Optional in school databases: parents, students and drivers may only have a phone.
-    # Platform staff always have one. Unique when set (NULL never clashes).
     email = models.EmailField("email address", unique=True, null=True, blank=True)
     full_name = models.CharField(max_length=150)
-    # E.164, e.g. +233248135520. Optional, but unique when set (sign-in by phone, Phase 4).
     phone = models.CharField(max_length=16, unique=True, null=True, blank=True)
 
     is_active = models.BooleanField(default=True)
@@ -77,9 +66,6 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.phone = None
 
     def delete(self, *args, **kwargs):
-        """People are deactivated (is_active=False), never deleted: their name stays on audit
-        events, and the same table lives in several databases, so a cascade from one
-        database can't safely reach tables that only exist in another."""
         raise ValueError("Users can't be deleted. Set is_active=False instead.")
 
     def get_full_name(self) -> str:

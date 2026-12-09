@@ -1,11 +1,3 @@
-"""Dashboard tiles for the optional modules (library, sick bay, discipline, bus, hostel,
-store, documents): one small figure each, for the people who run that part of the school,
-and, on a parent's dashboard, the chosen child's bus, boarding and library books.
-
-Each tile: {key, label, value, detail, tone, link}. tone: "ok", "attention" or "alert".
-A tile only appears when its module is on and the person may see it.
-"""
-
 from datetime import datetime, timedelta
 
 from django.db.models import Q
@@ -27,9 +19,6 @@ def _tile(key, label, value, detail="", *, tone="ok", link=""):
 
 def _plural(n: int, word: str, many: str | None = None) -> str:
     return f"{n} {word if n == 1 else (many or word + 's')}"
-
-
-# --- the office -------------------------------------------------------------------------------
 
 
 def _library(account):
@@ -162,7 +151,6 @@ def _documents(account):
 
 
 def office(account, enabled, now: datetime) -> list[dict]:
-    """The tiles for an admin's (or a module office's) dashboard, in the sidebar's order."""
     from .services import _can
 
     builders = (
@@ -182,9 +170,6 @@ def office(account, enabled, now: datetime) -> list[dict]:
         if tile is not None:
             tiles.append(tile)
     return tiles
-
-
-# --- a parent's child -------------------------------------------------------------------------
 
 
 def _bus(student, now: datetime):

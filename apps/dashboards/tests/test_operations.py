@@ -1,5 +1,3 @@
-"""Dashboard tiles for the optional modules: the office's figures and a parent's child."""
-
 import zoneinfo
 from datetime import date, datetime, timedelta
 
@@ -42,7 +40,6 @@ def world(school, classes, year, member):
     StudentGuardian.objects.create(student=efua, guardian=mother, is_primary=True)
     hostel = Hostel.objects.create(name="Yaa Asantewaa House", gender="female")
     Boarder.objects.create(student=efua, hostel=hostel, starts_on=year.starts_on)
-    # Efua went home for the weekend and is a day late back.
     Exeat.objects.create(
         student=efua,
         hostel=hostel,

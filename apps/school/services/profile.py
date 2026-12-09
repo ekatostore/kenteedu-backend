@@ -1,10 +1,3 @@
-"""School profile (wizard step 1, Settings → General), logo and modules.
-
-The platform keeps its own copy of the name, type, contacts and modules (apps.tenancy.School):
-it addresses emails, lists schools and decides which modules count. Changes here are written
-to both, so they never drift apart.
-"""
-
 import hashlib
 
 from django.db import transaction
@@ -17,7 +10,6 @@ from .. import logos
 from .. import modules as catalogue
 from ..models import SchoolLogo, SchoolProfile
 
-# Settings fields the platform also keeps (profile field → tenancy.School field).
 PLATFORM_COPY = {
     "name": "name",
     "school_type": "school_type",
@@ -36,7 +28,7 @@ def _platform_school(route):
 
 def profile(route) -> SchoolProfile:
     found = SchoolProfile.objects.filter(pk=1).first()
-    if found is None:  # schools set up before profiles existed
+    if found is None:
         school = _platform_school(route)
         found = SchoolProfile.objects.create(
             name=school.name,
@@ -69,7 +61,7 @@ def update(route, data: dict, *, by=None, request=None) -> SchoolProfile:
             for field, value in platform_changes.items():
                 setattr(school, field, value)
             with transaction.atomic(using="default"):
-                school.save()  # also refreshes the cached address lookup
+                school.save()
         record_event(
             "school.profile_updated",
             actor=by,
@@ -78,9 +70,6 @@ def update(route, data: dict, *, by=None, request=None) -> SchoolProfile:
             request=request,
         )
     return record
-
-
-# --- logo -----------------------------------------------------------------------------------
 
 
 def upload_logo(data: bytes, *, by=None, request=None) -> SchoolLogo:
@@ -110,9 +99,6 @@ def remove_logo(*, by=None, request=None) -> None:
     with atomic():
         SchoolLogo.objects.filter(pk=1).delete()
         record_event("school.logo_removed", actor=by, request=request)
-
-
-# --- modules (wizard step 3, Settings → Modules) --------------------------------------------
 
 
 def module_state(route) -> dict:
@@ -149,7 +135,7 @@ def set_modules(route, ids, *, by=None, request=None) -> dict:
     if set(wanted) != before:
         school.allowed_modules = wanted
         with transaction.atomic(using="default"):
-            school.save(update_fields=["allowed_modules", "updated_at"])  # clears the cache
+            school.save(update_fields=["allowed_modules", "updated_at"])
         on = [catalogue.BY_ID[m].label for m in wanted if m not in before]
         off = [catalogue.BY_ID[m].label for m in before - set(wanted) if m in catalogue.BY_ID]
         record_event(

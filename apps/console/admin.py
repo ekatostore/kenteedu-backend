@@ -5,8 +5,6 @@ from .models import PlatformSettings, StaffAccount, StaffSetupLink
 
 @admin.register(StaffAccount)
 class StaffAccountAdmin(admin.ModelAdmin):
-    """Read-mostly: manage the team from the console, where every change is audited."""
-
     list_display = ["user", "role", "is_active", "two_step", "last_seen_at", "locked_until"]
     list_filter = ["role", "is_active"]
     search_fields = ["user__full_name", "user__email"]

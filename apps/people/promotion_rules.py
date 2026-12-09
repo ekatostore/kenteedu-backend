@@ -1,15 +1,3 @@
-"""Year-end promotion rules (screen 05/08). Pure Python.
-
-Each class moves to the next grade level that has classes ("KG 2A → Primary 1A"), into the
-class with the same section letter when there is one. The last level graduates (alumni).
-Each student then gets an outcome:
-
-- a mark set by staff wins: "repeat", "leave", or "promote" (an explicit override);
-- with the "by results" rule, a student whose final-term average is below the pass mark
-  repeats;
-- otherwise the student moves on with their class (or graduates).
-"""
-
 from collections import Counter
 from dataclasses import dataclass
 
@@ -38,7 +26,6 @@ class ClassInfo:
 
 
 def default_targets(classes: list[ClassInfo]) -> dict[int, int | str | None]:
-    """{class id: the class it moves to, GRADUATE, or None when there's no clear choice}."""
     by_level: dict[int, list[ClassInfo]] = {}
     positions: dict[int, int] = {}
     for c in classes:
@@ -99,7 +86,6 @@ def summary(outcomes: list[str]) -> dict[str, int]:
 def plan_problems(
     sources: list[int], targets: dict[int, int | str | None], *, known_classes: set[int]
 ) -> list[str]:
-    """Every chosen class needs a destination that exists (or GRADUATE)."""
     problems = []
     for class_id in sources:
         target = targets.get(class_id)

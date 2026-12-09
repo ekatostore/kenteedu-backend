@@ -1,6 +1,3 @@
-"""Background jobs for join requests: confirm to the school, alert the platform team, and
-confirm booked demos. Each records what it did in the request's activity (audit log)."""
-
 import logging
 
 from celery import shared_task
@@ -35,7 +32,6 @@ MAX_RETRIES = 6
 
 
 def _retry_or_log(task, error: SendError, what: str) -> None:
-    """Retry later when it could work; otherwise log it (the message log has the details)."""
     if error.retryable and task.request.retries < MAX_RETRIES:
         raise task.retry(exc=error, countdown=retry_delay(task.request.retries)) from error
     logger.error("%s not sent: %s", what, error)
@@ -50,9 +46,6 @@ def _load(pk: int) -> OnboardingRequest | None:
 
 def _system_event(request: OnboardingRequest, action: str, summary: str) -> None:
     record_event(action, target=request, actor_label=SYSTEM, summary=summary)
-
-
-# --- email contexts (also used as context builders by apps.messaging.tasks) -------------------
 
 
 def email_context(request: OnboardingRequest) -> dict:
@@ -109,9 +102,6 @@ def demo_context(demo_pk: int) -> dict | None:
     }
 
 
-# --- jobs ------------------------------------------------------------------------------------
-
-
 @shared_task(bind=True, max_retries=MAX_RETRIES)
 def send_confirmation_sms(self, pk: int) -> None:
     request = _load(pk)
@@ -163,8 +153,6 @@ def send_confirmation_email(self, pk: int) -> None:
 
 @shared_task
 def notify_team(pk: int) -> None:
-    """In-app (and per preferences, email/SMS) to everyone who handles onboarding, plus the
-    shared inboxes in platform settings. Each delivery is its own retried job."""
     request = _load(pk)
     if request is None:
         return
@@ -215,7 +203,6 @@ def notify_team(pk: int) -> None:
 
 
 def queue_demo_confirmation(demo_pk: int) -> None:
-    """SMS and email to the school about a booked demo (each retried on its own)."""
     demo = Demo.objects.select_related("request", "host").filter(pk=demo_pk).first()
     if demo is None:
         return

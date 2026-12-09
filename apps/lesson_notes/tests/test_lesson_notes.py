@@ -1,6 +1,3 @@
-"""Lesson notes against the test school database: writing and submitting, who reviews,
-sending back, copying, the week overview, lateness, reminders, and the new permission."""
-
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -19,13 +16,11 @@ from .conftest import ALIAS
 pytestmark = pytest.mark.django_db(databases=["default", ALIAS])
 
 API = "/api/v1/lesson-notes"
-WEEK = date(2026, 11, 30)  # a Monday in Term 1 (8 Sep – 18 Dec 2026)
+WEEK = date(2026, 11, 30)
 
 
 @pytest.fixture
 def setup(classes, year, member):
-    """JHS 1A: Maths (Mr Mensah, Maths department, head Mrs Asante) and English (Ms Ofori,
-    no department). Mrs Asante teaches Maths in Primary 5A."""
     accounts = {
         "Mensah": member("teacher", name="Kojo Mensah"),
         "Ofori": member("teacher", name="Adwoa Ofori"),
@@ -107,7 +102,7 @@ def test_a_teacher_writes_submits_and_the_head_of_department_approves(setup, sig
     note = made.json()
     assert note["status"] == "draft"
     assert note["week"]["number"] == 13
-    assert note["due_on"] == "2026-11-27"  # the Friday before
+    assert note["due_on"] == "2026-11-27"
     assert set(note["missing"]) == {"content_standard", "indicators", "lessons"}
 
     early = mensah.post(f"{API}/{note['id']}/submit/")
@@ -124,7 +119,6 @@ def test_a_teacher_writes_submits_and_the_head_of_department_approves(setup, sig
     assert submitted["can_edit"] is False
     assert mensah.patch(f"{API}/{note['id']}/", {"strand": "X"}, format="json").status_code == 409
 
-    # Mrs Asante heads Maths: she's told, and it's in her review list.
     bell = _bells(setup["accounts"]["Asante"])[-1]
     assert bell.link == f"/lesson-notes/{note['id']}"
     assert "Mathematics, JHS 1A" in bell.title
@@ -133,7 +127,6 @@ def test_a_teacher_writes_submits_and_the_head_of_department_approves(setup, sig
     assert [n["id"] for n in queue["results"]] == [note["id"]]
     assert queue["results"][0]["can_review"] is True
 
-    # Another teacher can't open it.
     ofori = sign_in(setup["accounts"]["Ofori"])
     assert ofori.get(f"{API}/{note['id']}/").status_code == 404
 
@@ -149,15 +142,12 @@ def test_a_teacher_writes_submits_and_the_head_of_department_approves(setup, sig
 def test_admins_review_subjects_without_a_head_and_send_notes_back(setup, admin, sign_in):
     ofori = sign_in(setup["accounts"]["Ofori"])
     note = ofori.post(f"{API}/", _body(setup, "ENG", **COMPLETE), format="json").json()
-    # Drafts are the teacher's own.
     assert admin.get(f"{API}/{note['id']}/").status_code == 404
     ofori.post(f"{API}/{note['id']}/submit/")
 
-    # English has no department: admins review it, not the Maths head.
     asante = sign_in(setup["accounts"]["Asante"])
     assert asante.get(f"{API}/{note['id']}/").status_code == 404
     assert admin.get(f"{API}/{note['id']}/").json()["can_review"] is True
-    # Nobody reviews their own note.
     assert ofori.post(f"{API}/{note['id']}/approve/").status_code == 403
 
     blank = admin.post(f"{API}/{note['id']}/return/", {"comment": " "}, format="json")
@@ -175,7 +165,6 @@ def test_admins_review_subjects_without_a_head_and_send_notes_back(setup, admin,
     assert again.json()["review_comment"] == "Add the TLMs for day 2."
     assert ofori.post(f"{API}/{note['id']}/submit/").json()["status"] == "submitted"
     assert admin.post(f"{API}/{note['id']}/approve/").json()["status"] == "approved"
-    # An approved note can still be sent back if something's wrong.
     assert (
         admin.post(f"{API}/{note['id']}/return/", {"comment": "Wrong week"}, format="json").json()[
             "status"
@@ -189,9 +178,7 @@ def test_only_what_they_teach_one_note_per_week_and_drafts_can_be_deleted(setup,
     assert mensah.post(f"{API}/", _body(setup, "ENG"), format="json").status_code == 403
     other_class = _body(setup, classes=[str(setup["p5"].public_id)])
     assert mensah.post(f"{API}/", other_class, format="json").status_code == 403
-    outside = mensah.post(
-        f"{API}/", _body(setup, week=date(2027, 2, 1)), format="json"
-    )  # not in a term
+    outside = mensah.post(f"{API}/", _body(setup, week=date(2027, 2, 1)), format="json")
     assert outside.status_code == 400
 
     bad_day = _body(setup, lessons=[{"date": "2026-12-09", "main": "x"}])
@@ -218,7 +205,7 @@ def test_copy_a_note_to_the_next_week(setup, sign_in):
     assert copied.status_code == 201, copied.json()
     fresh = copied.json()
     assert fresh["status"] == "draft"
-    assert fresh["week"]["starts_on"] == "2026-12-07"  # its Monday
+    assert fresh["week"]["starts_on"] == "2026-12-07"
     assert fresh["strand"] == "Number"
     assert fresh["lessons"][0]["date"] == ""
     assert fresh["lessons"][0]["main"] == COMPLETE["lessons"][0]["main"]
@@ -229,7 +216,7 @@ def test_the_week_overview_for_admins_and_heads_of_department(setup, admin, sign
     note = mensah.post(f"{API}/", _body(setup, **COMPLETE), format="json").json()
     mensah.post(f"{API}/{note['id']}/submit/")
     ofori = sign_in(setup["accounts"]["Ofori"])
-    ofori.post(f"{API}/", _body(setup, "ENG"), format="json")  # a draft: still missing
+    ofori.post(f"{API}/", _body(setup, "ENG"), format="json")
 
     whole = admin.get(f"{API}/overview/", {"week": WEEK.isoformat()}).json()
     rows = {(r["teacher"]["full_name"], r["subject"]["name"]): r for r in whole["results"]}
@@ -263,13 +250,13 @@ def test_late_notes_and_the_due_day_reminder(setup, school):
     assert note.submitted_late is False
 
     friday = date(2026, 12, 4)
-    assert services.due_reminders(school, today=friday - timedelta(days=1)) == 0  # not Friday
-    assert services.due_reminders(school, today=friday) == 2  # Ms Ofori and Mrs Asante
+    assert services.due_reminders(school, today=friday - timedelta(days=1)) == 0
+    assert services.due_reminders(school, today=friday) == 2
     assert not [b for b in _bells(mensah) if b.title == "Lesson notes due today"]
     reminder = [b for b in _bells(ofori) if b.title == "Lesson notes due today"]
     assert len(reminder) == 1
     assert reminder[0].body == "English Language · week 14 (7 Dec)"
-    services.due_reminders(school, today=friday)  # the same day again: no second bell
+    services.due_reminders(school, today=friday)
     assert len([b for b in _bells(ofori) if b.title == "Lesson notes due today"]) == 1
 
     english = services.create(ofori, term, {**data, "subject": setup["subjects"]["ENG"]})
@@ -283,7 +270,6 @@ def test_late_notes_and_the_due_day_reminder(setup, school):
 def test_default_roles_are_offered_lesson_notes_once(setup):
     teacher = Role.objects.get(key="teacher")
     assert teacher.permissions["lesson_notes"] == ["view", "create", "edit", "delete"]
-    # A school from before lesson notes: the module is added once.
     teacher.permissions.pop("lesson_notes")
     teacher.offered = []
     teacher.save()
@@ -291,7 +277,6 @@ def test_default_roles_are_offered_lesson_notes_once(setup):
     teacher.refresh_from_db()
     assert teacher.permissions["lesson_notes"] == ["view", "create", "edit", "delete"]
     assert teacher.offered == list(ADDED_LATER)
-    # The School Admin takes it away again: it stays away.
     teacher.permissions.pop("lesson_notes")
     teacher.save()
     Role.ensure_defaults()

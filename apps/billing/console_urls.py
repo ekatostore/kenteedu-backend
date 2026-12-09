@@ -1,5 +1,3 @@
-"""/api/v1/console/billing/… (02/07, 02/08, 02/14)."""
-
 from django.urls import path
 
 from . import console_views as v

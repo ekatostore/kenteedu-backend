@@ -1,6 +1,3 @@
-"""Student and staff photos: upload (checked, squared, made a small JPEG), the profile's
-address for it, who may change it, and removing it."""
-
 import io
 from datetime import date
 

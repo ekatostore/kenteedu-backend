@@ -1,5 +1,3 @@
-"""Running reports for a person, and scheduled reports."""
-
 import logging
 from datetime import date
 
@@ -21,7 +19,7 @@ def allowed(account, report: Report, enabled) -> bool:
     if not catalogue.module_enabled(report.module, enabled):
         return False
     if report.section == "finance" and account.role.data_scope != "all":
-        return False  # school-wide money figures
+        return False
     return "export" in account.permission_map().get(report.module, [])
 
 
@@ -35,7 +33,7 @@ def catalogue_for(account, enabled) -> list[dict]:
                 {
                     "key": key,
                     "label": label,
-                    "module": module.optional,  # "fees" → the "Fees module" badge
+                    "module": module.optional,
                     "reports": [
                         {
                             "key": r.key,
@@ -93,9 +91,6 @@ def audit(report: Report, account, term, *, request=None, scheduled: bool = Fals
     )
 
 
-# --- schedules -----------------------------------------------------------------------------------
-
-
 def _check(data: dict) -> None:
     if data.get("frequency") == "monthly" and not 1 <= data.get("day_of_month", 1) <= 28:
         raise ApiError(
@@ -145,7 +140,6 @@ def is_due(schedule: ScheduledReport, today: date) -> bool:
 
 
 def send(schedule: ScheduledReport, school, *, today: date | None = None) -> bool:
-    """Build and email one scheduled report, as its owner (who must still be allowed)."""
     from apps.messaging.services import send_email
     from apps.timetable.services import term_for
 
@@ -166,7 +160,7 @@ def send(schedule: ScheduledReport, school, *, today: date | None = None) -> boo
         if "csv" not in report.formats:
             raise ApiError("This report can’t be emailed as CSV.", code="invalid")
         table, _ = run(report, owner, term, params, today=today)
-        content = as_csv(table).encode("utf-8")  # csv_rows already starts with the BOM
+        content = as_csv(table).encode("utf-8")
         send_email(
             to=list(schedule.recipients),
             template="scheduled_report",
@@ -186,7 +180,7 @@ def send(schedule: ScheduledReport, school, *, today: date | None = None) -> boo
         schedule.last_error = ""
         audit(report, owner, term, scheduled=True)
         sent = True
-    except Exception as error:  # one schedule's problem mustn't stop the others
+    except Exception as error:
         logger.warning("Scheduled report %s not sent: %s", schedule.pk, error)
         schedule.last_error = str(error)[:300]
         sent = False

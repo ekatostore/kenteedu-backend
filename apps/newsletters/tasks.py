@@ -1,6 +1,3 @@
-"""Background jobs: sending one newsletter, and (every minute, from Celery beat) starting the
-scheduled ones that are due, KenteEdu's and each school's."""
-
 import logging
 
 from celery import shared_task
@@ -39,7 +36,7 @@ def send_due_newsletters() -> int:
 
     from . import services
 
-    mark_beat()  # System health: the beat is alive
+    mark_beat()
     with use_platform_database():
         started = services.send_due(None)
     schools = School.objects.filter(
@@ -49,6 +46,6 @@ def send_due_newsletters() -> int:
         try:
             with school_scope(pk) as school:
                 started += services.send_due(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Scheduled newsletters failed for school %s", pk)
     return started

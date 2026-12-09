@@ -1,5 +1,3 @@
-"""/api/v1/console/newsletters/… — KenteEdu's newsletters to school admins."""
-
 from django.urls import path
 
 from . import views as v

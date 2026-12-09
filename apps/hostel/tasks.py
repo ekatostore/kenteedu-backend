@@ -1,5 +1,3 @@
-"""Hostel background job: exeats not back on time."""
-
 import logging
 
 from celery import shared_task
@@ -11,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def flag_late_exeats() -> int:
-    """Celery beat, every 15 minutes, for schools with the Hostel on."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -27,6 +24,6 @@ def flag_late_exeats() -> int:
         try:
             with school_scope(pk) as school:
                 told += services.flag_late(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Late exeats failed for school %s", pk)
     return told

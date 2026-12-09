@@ -1,6 +1,3 @@
-"""Communication API against the test school database: the notification centre and settings,
-message templates, announcements (audiences, channels, scheduling, reading) and chat."""
-
 from datetime import timedelta
 
 import pytest
@@ -18,9 +15,6 @@ from apps.people.models import Student
 from .conftest import ALIAS
 
 pytestmark = pytest.mark.django_db(databases=["default", ALIAS])
-
-
-# --- notifications ------------------------------------------------------------------------------
 
 
 def test_notification_centre_and_settings(school, member, sign_in):
@@ -42,8 +36,8 @@ def test_notification_centre_and_settings(school, member, sign_in):
     prefs = {
         p["event"]: p for p in client.get("/api/v1/notifications/preferences/").json()["results"]
     }
-    assert events.STUDENT_ABSENT not in prefs  # a parent's event
-    assert events.NEW_MESSAGE not in prefs  # Messaging is off at this school
+    assert events.STUDENT_ABSENT not in prefs
+    assert events.NEW_MESSAGE not in prefs
     assert prefs[events.NEW_ANNOUNCEMENT]["locked"] == ["email", "sms"]
     saved = client.put(
         "/api/v1/notifications/preferences/",
@@ -57,7 +51,7 @@ def test_notification_centre_and_settings(school, member, sign_in):
     ).json()
     rows = {p["event"]: p for p in saved["results"]}
     assert rows[events.STAFF_JOINED]["in_app"] is False
-    assert rows[events.NEW_ANNOUNCEMENT]["sms"] is False  # the sender decides
+    assert rows[events.NEW_ANNOUNCEMENT]["sms"] is False
     delivery = notify.notify(school, events.STAFF_JOINED, accounts=[head], title="Muted")
     assert delivery.in_app == 0
 
@@ -87,12 +81,9 @@ def test_a_new_staff_member_joining_tells_the_admins(school, member, sign_in, cl
         },
         format="json",
     )
-    assert accepted.status_code == 201, accepted.json()  # signed in: a new session
+    assert accepted.status_code == 201, accepted.json()
     notice = Notification.objects.get(recipient=head.user, event=events.STAFF_JOINED)
     assert notice.body == "Comfort Addo accepted their invitation (Teacher)"
-
-
-# --- templates ----------------------------------------------------------------------------------
 
 
 def test_message_templates(admin, school, sms_outbox):
@@ -146,9 +137,6 @@ def test_message_templates(admin, school, sms_outbox):
     assert admin.delete(f"/api/v1/message-templates/{own.json()['id']}/").status_code == 204
 
 
-# --- announcements ------------------------------------------------------------------------------
-
-
 def test_send_an_announcement_to_everyone(admin, people, sign_in, sms_outbox):
     mail.outbox.clear()
     estimate = admin.post(
@@ -156,7 +144,6 @@ def test_send_an_announcement_to_everyone(admin, people, sign_in, sms_outbox):
         {"audience": "everyone", "title": "Speech day", "body": "Friday at 10:00."},
         format="json",
     ).json()
-    # staff: admin, teacher; parents: Ama, Kofi, Esi (three with phones, all with email)
     assert estimate["people"] == 5 and estimate["app"] == 4
     assert estimate["sms_parts"] == 1 and estimate["credits"] == estimate["sms"]
 
@@ -179,9 +166,7 @@ def test_send_an_announcement_to_everyone(admin, people, sign_in, sms_outbox):
     bulk = sms_outbox[before:]
     assert len(bulk) == 1 and len(bulk[0].recipients) == 5
     assert bulk[0].message.startswith("Northbridge Academy: Speech & Prize-Giving Day")
-    assert sorted(m.to[0] for m in mail.outbox) == sorted(
-        {m.to[0] for m in mail.outbox}
-    )  # one copy each, nobody sees the others
+    assert sorted(m.to[0] for m in mail.outbox) == sorted({m.to[0] for m in mail.outbox})
     assert all(len(m.to) == 1 for m in mail.outbox)
 
     mother = sign_in(people["mother"])
@@ -235,7 +220,7 @@ def test_teachers_post_to_their_classes_in_app_only(people, sign_in):
     )
     assert ok.status_code == 201, ok.json()
     recipients = {r.name for r in Announcement.objects.get().recipients.all()}
-    assert recipients == {"Ama Boateng", "Kofi Darko", "Kojo Mensah"}  # not Primary 5A
+    assert recipients == {"Ama Boateng", "Kofi Darko", "Kojo Mensah"}
     other = sign_in(people["other_parent"])
     assert other.get("/api/v1/announcements/").json()["count"] == 0
 
@@ -313,9 +298,6 @@ def test_attachments_are_pdfs_or_images(admin, people):
     assert download.content == b"%PDF-1.7 test"
 
 
-# --- messages -----------------------------------------------------------------------------------
-
-
 def test_messaging_is_an_optional_module(people, sign_in):
     response = sign_in(people["teacher"]).get("/api/v1/messages/")
     assert response.status_code == 403 and response.json()["code"] == "module_off"
@@ -324,7 +306,7 @@ def test_messaging_is_an_optional_module(people, sign_in):
 def test_parents_and_teachers_chat(messaging_on, admin, people, sign_in):
     mother, teacher = sign_in(people["mother"]), sign_in(people["teacher"])
     contacts = [c["full_name"] for c in mother.get("/api/v1/messages/contacts/").json()["results"]]
-    assert contacts == ["Ama Owusu", "Kojo Mensah"]  # the office and Efua's class teacher
+    assert contacts == ["Ama Owusu", "Kojo Mensah"]
     other = SchoolAccount.objects.get(pk=people["other_parent"].pk)
     refused = mother.post(
         "/api/v1/messages/",
@@ -343,7 +325,6 @@ def test_parents_and_teachers_chat(messaging_on, admin, people, sign_in):
         },
         format="json",
     ).json()
-    # C1: a parent's first message to a member of staff waits as a request.
     assert started["status"] == "request" and started["requested_by_me"]
     assert teacher.get("/api/v1/messages/").json()["results"] == []
     inbox = teacher.get("/api/v1/messages/", {"tab": "requests"}).json()["results"]
@@ -360,7 +341,6 @@ def test_parents_and_teachers_chat(messaging_on, admin, people, sign_in):
     assert [m["body"] for m in thread["messages"]] == [
         "Good morning sir, is the revision class compulsory?"
     ]
-    # Opening a request doesn't tell the parent it was read: delivered, not read.
     sent = mother.get(f"/api/v1/messages/{started['id']}/").json()["messages"][0]
     assert sent["receipt"]["state"] == "delivered"
     reply = teacher.post(
@@ -371,14 +351,14 @@ def test_parents_and_teachers_chat(messaging_on, admin, people, sign_in):
         f"/api/v1/messages/{started['id']}/", {"after": thread["messages"][0]["id"]}
     ).json()
     assert [m["body"] for m in newer["messages"]] == ["Yes, please."] and reply["mine"]
-    assert newer["conversation"]["status"] == "accepted"  # replying accepted the request
+    assert newer["conversation"]["status"] == "accepted"
     assert teacher.get("/api/v1/messages/").json()["results"][0]["title"] == "Ama Boateng"
     again = teacher.post(
         "/api/v1/messages/",
         {"kind": "direct", "to": str(people["mother"].public_id)},
         format="json",
     ).json()
-    assert again["id"] == started["id"]  # one conversation per pair
+    assert again["id"] == started["id"]
 
 
 def test_group_chats(messaging_on, admin, people, sign_in):
@@ -405,7 +385,6 @@ def test_group_chats(messaging_on, admin, people, sign_in):
         == "admins_only"
     )
     assert mother.get(f"/api/v1/messages/{group_id}/").json()["can_post"] is False
-    # Only a group admin changes who may post; then everyone can.
     assert (
         mother.patch(
             f"/api/v1/messages/{group_id}/", {"admins_only": False}, format="json"
@@ -434,8 +413,6 @@ def test_group_chats(messaging_on, admin, people, sign_in):
 
 
 def test_message_the_guardians_of_chosen_students(admin, people, member, sign_in, sms_outbox):
-    """G4: "Message guardians" on the Students list opens the composer for those students'
-    guardians only."""
     yaw = Student.objects.get(first_name="Yaw")
     chosen = [str(people["efua"].public_id), str(yaw.public_id)]
     estimate = admin.post(
@@ -460,7 +437,6 @@ def test_message_the_guardians_of_chosen_students(admin, people, member, sign_in
     assert sent.status_code == 201, sent.json()
     assert sent.json()["audience_tags"] == ["Guardians of 2 students"]
     assert sorted(sms_outbox[before].recipients) == ["+233207113020", "+233207113021"]
-    # Not offered on the form (it starts from the Students list), and not for teachers.
     keys = [a["key"] for a in admin.get("/api/v1/announcements/options/").json()["audiences"]]
     assert "guardians" not in keys
     teacher = sign_in(people["teacher"])

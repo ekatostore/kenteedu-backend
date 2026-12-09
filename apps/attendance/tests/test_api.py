@@ -1,8 +1,3 @@
-"""Attendance API against the test school database: registers, SMS to guardians, who may take
-which register, today's registers, reports, exports and the figures on other screens.
-
-The term is built around today, so the tests pass whatever day they run."""
-
 from datetime import timedelta
 
 import pytest
@@ -20,7 +15,6 @@ API = "/api/v1/attendance"
 
 
 def _school_day(back=0):
-    """The latest weekday on or before today, `back` weekdays earlier."""
     day = timezone.localdate()
     while day.weekday() > 4:
         day -= timedelta(days=1)
@@ -51,7 +45,6 @@ def year(school):
 
 @pytest.fixture
 def pupils(classes, year):
-    """Three students in JHS 1A; Yaw's mother has a phone for the absence SMS."""
     school_class = classes["JHS 1A"]
     made = {}
     for i, (first, last, gender) in enumerate(
@@ -127,9 +120,8 @@ def test_take_a_register_and_text_the_guardian(admin, classes, pupils, sms_outbo
     }
     texts = sms_outbox[before:]
     assert [t.recipients for t in texts] == [["+233207113020"]]
-    assert "Yaw (JHS 1A) was marked absent on" in texts[0].message  # the template's words
+    assert "Yaw (JHS 1A) was marked absent on" in texts[0].message
 
-    # Correcting the register (Esi is excused) doesn't text Yaw's mother again.
     again = _save(admin, classes, pupils, day, Yaw="absent", Esi="excused")
     assert again.json()["summary"]["excused"] == 1
     assert len(sms_outbox) == before + 1
@@ -225,7 +217,7 @@ def test_teachers_take_registers_for_their_own_classes(classes, pupils, member, 
     assert names == ["JHS 1A"]
     assert _save(client, classes, pupils, day, Yaw="absent").status_code == 200
     today = client.get(f"{API}/today/").json()
-    if today["school_day"]:  # weekends have no registers
+    if today["school_day"]:
         row = today["registers"][0]
         assert row["school_class"]["name"] == "JHS 1A" and row["students"] == 3
         if day == timezone.localdate():
@@ -241,7 +233,7 @@ def test_an_old_register_is_locked_for_teachers(admin, classes, pupils, member, 
     classes["JHS 1A"].save()
     locked = _save(sign_in(teacher), classes, pupils, day, Yaw="absent")
     assert locked.status_code == 409 and locked.json()["code"] == "register_locked"
-    assert _save(admin, classes, pupils, day, Yaw="absent").status_code == 200  # admins can
+    assert _save(admin, classes, pupils, day, Yaw="absent").status_code == 200
 
 
 def test_reports_and_figures(admin, classes, pupils):
@@ -285,8 +277,6 @@ def test_history_lists_registers(admin, classes, pupils):
 
 
 def test_only_the_class_teacher_takes_registers(admin, classes, pupils, member, sign_in):
-    """Ghana's practice: the class teacher takes the register; a subject teacher of the same
-    class can't; whole-school staff can stand in, and it says so."""
     from apps.academics.models import ClassSubject, Subject
 
     lead = member("teacher", name="Kofi Mensah")
@@ -311,7 +301,6 @@ def test_only_the_class_teacher_takes_registers(admin, classes, pupils, member, 
     assert "Kofi Mensah" in refused.json()["detail"]
     efua = pupils["Efua"].public_id
     assert subject_teacher.get(f"{API}/students/{efua}/").status_code == 404
-    # ...but the profile and guardians are theirs to see.
     assert subject_teacher.get(f"/api/v1/students/{efua}/").json()["access"] == {
         "attendance": False,
         "results": False,
@@ -325,20 +314,15 @@ def test_only_the_class_teacher_takes_registers(admin, classes, pupils, member, 
     assert taken.json()["register"]["stand_in"] is False
     assert class_teacher.get(f"{API}/students/{efua}/").status_code == 200
 
-    # An admin correcting the class teacher's register: still the class teacher's.
     corrected = _save(admin, classes, pupils, day, Yaw="late")
     assert corrected.status_code == 200
     assert corrected.json()["register"]["taken_by"] == "Kofi Mensah"
     assert corrected.json()["register"]["stand_in"] is False
-    # An admin taking a register the class teacher didn't: standing in.
     covered = _save(admin, classes, pupils, _school_day(back=1))
     assert covered.status_code == 200
     assert covered.json()["register"]["taken_by"] == "Ama Owusu"
     assert covered.json()["register"]["stand_in"] is True
     assert covered.json()["school_class"]["class_teacher"] == "Kofi Mensah"
-
-
-# --- offline sync (P1) ------------------------------------------------------------------------
 
 
 def _sync(client, classes, pupils, day, *, base, submit=True, offline=True, force=False, **marks):
@@ -364,7 +348,6 @@ def test_an_offline_register_arrives_once(admin, classes, pupils, sms_outbox):
     assert first.status_code == 200 and first.json()["sms_queued"] == (
         1 if day == timezone.localdate() else 0
     )
-    # The phone lost the answer and sends the same register again: nothing happens twice.
     again = _sync(admin, classes, pupils, day, base=None, Yaw="absent")
     assert again.status_code == 200 and again.json()["unchanged"] is True
     assert len(sms_outbox) - before == first.json()["sms_queued"]
@@ -374,12 +357,10 @@ def test_an_offline_register_arrives_once(admin, classes, pupils, sms_outbox):
 def test_someone_else_changed_the_register(admin, classes, pupils, member, sign_in):
     day = _school_day()
     saw = _save(admin, classes, pupils, day, submit=False).json()["register"]["updated_at"]
-    # Another device changes it after this phone went offline.
     later = _save(admin, classes, pupils, day, submit=False, Esi="late")
     assert later.status_code == 200
     conflict = _sync(admin, classes, pupils, day, base=saw, submit=False, Efua="absent")
     assert conflict.status_code == 409 and conflict.json()["code"] == "register_changed"
-    # The teacher chooses "Keep mine".
     kept = _sync(admin, classes, pupils, day, base=saw, submit=False, force=True, Efua="absent")
     assert kept.status_code == 200
     statuses = {r["student"]["full_name"]: r["status"] for r in kept.json()["rows"]}

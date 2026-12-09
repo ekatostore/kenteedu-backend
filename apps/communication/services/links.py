@@ -1,18 +1,3 @@
-"""Link previews for chat messages (C1): the title, description and site name of the first
-link in a message, fetched in the background (tasks.fetch_link_preview). No pictures are
-fetched or shown.
-
-The server fetches a page someone typed, so it must not be tricked into reaching inside the
-network it runs in (server-side request forgery):
-
-- http and https only, on ports 80 and 443, no user name or password in the address;
-- every address the name resolves to must be public (no private, loopback, link-local,
-  reserved or multicast addresses, IPv4 or IPv6), and the connection goes to the address
-  that was checked (not a second lookup);
-- redirects are followed by hand, at most three, each checked the same way;
-- short timeouts, at most 512 KB read, HTML only.
-"""
-
 import html
 import ipaddress
 import logging
@@ -22,18 +7,17 @@ from urllib.parse import urljoin, urlsplit
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT = 4.0  # seconds, to connect and for each read
+TIMEOUT = 4.0
 MAX_BYTES = 512 * 1024
 MAX_REDIRECTS = 3
 USER_AGENT = "KenteEduLinkPreview/1.0 (+https://kenteedu.com)"
 
 
 class Refused(Exception):
-    """The address isn't one we fetch."""
+    pass
 
 
 def check_url(url: str) -> tuple[str, str, int, str]:
-    """(scheme, host, port, path?query) for an address we may fetch, or Refused."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise Refused("scheme")
@@ -66,7 +50,6 @@ def is_public(address: str) -> bool:
 
 
 def resolve(host: str, port: int) -> str:
-    """One checked public address for the name (all of them must be public)."""
     try:
         found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as error:
@@ -78,7 +61,6 @@ def resolve(host: str, port: int) -> str:
 
 
 def _get(url: str):
-    """One request to a checked address, without following redirects."""
     import certifi
     import urllib3
 
@@ -111,7 +93,6 @@ def _get(url: str):
 
 
 def fetch(url: str) -> dict | None:
-    """{"url", "title", "description", "site"} or None (not a page, refused, no title)."""
     current = url
     try:
         for _ in range(MAX_REDIRECTS + 1):
@@ -137,12 +118,12 @@ def fetch(url: str) -> dict | None:
                 response.release_conn()
             found = parse(data[:MAX_BYTES].decode(_charset(kind), errors="replace"), current)
             if found is not None:
-                found["url"] = url  # the link as written opens; the site is where it led
+                found["url"] = url
             return found
         return None
     except Refused:
         return None
-    except Exception:  # the page is slow, broken or gone: no preview
+    except Exception:
         logger.info("No link preview for %s", url, exc_info=True)
         return None
 
@@ -198,7 +179,7 @@ def parse(page: str, url: str) -> dict | None:
     parser = _Meta()
     try:
         parser.feed(page)
-    except Exception:  # broken HTML: whatever was read so far
+    except Exception:
         logger.debug("Couldn't parse all of %s", url)
     meta = parser.meta
     title = _clean(meta.get("og:title") or meta.get("twitter:title") or parser.title, 150)

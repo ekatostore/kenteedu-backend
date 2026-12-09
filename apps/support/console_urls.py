@@ -1,5 +1,3 @@
-"""/api/v1/console/schools/<id>/support/…, admins/…, usage/ (support tools)."""
-
 from django.urls import path
 
 from . import views as v

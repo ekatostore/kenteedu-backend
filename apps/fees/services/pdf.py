@@ -1,5 +1,3 @@
-"""Receipt and invoice PDFs, in the report cards' Kente style."""
-
 import io
 
 from reportlab.lib.enums import TA_RIGHT

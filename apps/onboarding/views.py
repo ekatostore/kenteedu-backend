@@ -12,9 +12,7 @@ from .services import CONFIRMATION_CHANNELS, create_onboarding_request, decoy_re
 
 
 class OnboardingRequestCreateView(APIView):
-    """The website's "Request to join" form."""
-
-    authentication_classes: list = []  # public: no session, so no CSRF token needed
+    authentication_classes: list = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "onboarding"

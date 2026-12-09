@@ -1,11 +1,3 @@
-"""Students, guardians and staff, in each school's own database (TENANT_APP_LABELS).
-
-- Student: the record (kept for good: withdrawn and transferred students stay, read-only).
-- Enrollment: which class a student is in, each academic year.
-- Guardian: a parent or carer; one guardian can have many children (siblings share them).
-- Staff: an employee. Most have a SchoolAccount (they sign in); some don't.
-"""
-
 import uuid
 
 from django.conf import settings
@@ -23,7 +15,7 @@ class Gender(models.TextChoices):
 
 class Student(BaseModel):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"  # saved as draft / documents missing
+        PENDING = "pending", "Pending"
         ACTIVE = "active", "Active"
         WITHDRAWN = "withdrawn", "Withdrawn"
         TRANSFERRED = "transferred", "Transferred"
@@ -41,14 +33,12 @@ class Student(BaseModel):
     address = models.CharField(max_length=250, blank=True)
     digital_address = models.CharField(max_length=20, blank=True)
     house = models.CharField(max_length=40, blank=True)
-    # A photo for the profile and ID card (in the documents storage; services/photos.py).
     photo_key = models.CharField(max_length=200, blank=True)
     photo_at = models.DateTimeField(null=True, blank=True)
 
     admission_date = models.DateField()
     previous_school = models.CharField(max_length=150, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
-    # Set when a student account (portal) is created for them.
     account = models.OneToOneField(
         "access.SchoolAccount",
         null=True,
@@ -57,7 +47,6 @@ class Student(BaseModel):
         related_name="student",
     )
 
-    # Leaving (screen 05/09)
     left_on = models.DateField(null=True, blank=True)
     leaving_reason = models.CharField(max_length=20, blank=True)
     new_school = models.CharField(max_length=150, blank=True)
@@ -94,20 +83,15 @@ class Student(BaseModel):
 
 
 class StudentHealth(TimeStampedModel):
-    """Health module. Visible only to people allowed to see health records (the school
-    nurse, admins, class teachers). Medical details are encrypted at rest."""
-
     student = models.OneToOneField(Student, on_delete=models.CASCADE, related_name="health")
     blood_group = models.CharField(max_length=8, blank=True)
     allergies = EncryptedTextField(blank=True, default="")
     conditions = EncryptedTextField(blank=True, default="")
-    doctor = EncryptedTextField(blank=True, default="")  # family doctor / clinic and phone
+    doctor = EncryptedTextField(blank=True, default="")
     emergency_phone = models.CharField(max_length=16, blank=True)
 
 
 class Enrollment(TimeStampedModel):
-    """A student's class in one academic year. One per student per year."""
-
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="enrollments")
     year = models.ForeignKey(
         "academics.AcademicYear", on_delete=models.PROTECT, related_name="enrollments"
@@ -126,7 +110,7 @@ class Enrollment(TimeStampedModel):
 
 class Guardian(BaseModel):
     full_name = models.CharField(max_length=150)
-    phone = models.CharField(max_length=16)  # E.164
+    phone = models.CharField(max_length=16)
     email = models.EmailField(blank=True)
     occupation = models.CharField(max_length=80, blank=True)
     address = models.CharField(max_length=250, blank=True)
@@ -141,7 +125,6 @@ class Guardian(BaseModel):
     class Meta:
         ordering = ["full_name"]
         constraints = [
-            # Siblings share a guardian: one record per phone number.
             models.UniqueConstraint(
                 fields=["phone"],
                 condition=Q(deleted_at__isnull=True),
@@ -154,7 +137,6 @@ class Guardian(BaseModel):
 
     @property
     def portal_status(self) -> str:
-        """'active', 'invited' or 'none' (the Portal column)."""
         if self.account is None:
             return "none"
         return (
@@ -197,7 +179,7 @@ class Staff(BaseModel):
         FORMER = "former", "Former staff"
 
     staff_id = models.CharField(max_length=20)
-    title = models.CharField(max_length=10, blank=True)  # Mr., Mrs., Ms., Dr., Rev.
+    title = models.CharField(max_length=10, blank=True)
     first_name = models.CharField(max_length=60)
     last_name = models.CharField(max_length=60)
     gender = models.CharField(max_length=6, choices=Gender.choices, blank=True)
@@ -254,9 +236,6 @@ class Staff(BaseModel):
 
 
 class StudentImport(TimeStampedModel):
-    """One run of "Import students" (screen 05/07): the uploaded rows, the column mapping
-    and, once done, what happened. Kept for 30 days for the audit trail."""
-
     class Status(models.TextChoices):
         UPLOADED = "uploaded", "Uploaded"
         IMPORTING = "importing", "Importing"
@@ -265,7 +244,7 @@ class StudentImport(TimeStampedModel):
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     filename = models.CharField(max_length=200)
-    rows = models.JSONField(default=list)  # header + data rows, as text
+    rows = models.JSONField(default=list)
     mapping = models.JSONField(default=list)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.UPLOADED)
     result = models.JSONField(default=dict, blank=True)
@@ -275,9 +254,6 @@ class StudentImport(TimeStampedModel):
 
 
 class PromotionMark(TimeStampedModel):
-    """A student marked before promotion (screen 05/08): repeating, leaving, or explicitly
-    promoted (overriding the "by results" rule)."""
-
     class Outcome(models.TextChoices):
         PROMOTE = "promote", "Promote"
         REPEAT = "repeat", "Repeat the year"
@@ -300,8 +276,6 @@ class PromotionMark(TimeStampedModel):
 
 
 class PromotionRun(TimeStampedModel):
-    """One year's promotion. At most one that isn't undone or failed per pair of years."""
-
     class Status(models.TextChoices):
         RUNNING = "running", "Running"
         DONE = "done", "Done"
@@ -317,7 +291,7 @@ class PromotionRun(TimeStampedModel):
     )
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.RUNNING)
     rule = models.CharField(max_length=20, default="all_unless_marked")
-    options = models.JSONField(default=dict, blank=True)  # pass mark, targets, choices
+    options = models.JSONField(default=dict, blank=True)
     counts = models.JSONField(default=dict, blank=True)
     error = models.TextField(blank=True)
     started_by = models.ForeignKey(
@@ -338,8 +312,6 @@ class PromotionRun(TimeStampedModel):
 
 
 class PromotionEntry(models.Model):
-    """What promotion did to one student, so it can be undone."""
-
     run = models.ForeignKey(PromotionRun, on_delete=models.CASCADE, related_name="entries")
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="+")
     from_class = models.ForeignKey(
@@ -351,7 +323,7 @@ class PromotionEntry(models.Model):
     outcome = models.CharField(max_length=8)
     enrollment = models.ForeignKey(
         Enrollment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
-    )  # the new year's enrollment it made
+    )
     previous_status = models.CharField(max_length=12, blank=True)
 
     class Meta:

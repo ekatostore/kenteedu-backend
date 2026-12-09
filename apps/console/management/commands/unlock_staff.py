@@ -1,5 +1,3 @@
-"""python manage.py unlock_staff <email> — clear a lockout after failed sign-ins."""
-
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.console.models import StaffAccount

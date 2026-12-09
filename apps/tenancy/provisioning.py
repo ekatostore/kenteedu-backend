@@ -1,6 +1,3 @@
-"""Setting a school up, step by step (screen 05). Every step is safe to repeat, so a failed
-run is retried from the step that failed."""
-
 import logging
 import traceback
 from dataclasses import dataclass
@@ -44,7 +41,6 @@ class ProvisioningError(Exception):
 
 
 def new_run(school: School, *, by=None) -> ProvisioningRun:
-    """A run that resumes from where the last one stopped (finished steps stay done)."""
     previous = school.provisioning_runs.first()
     done = {
         step["key"]
@@ -66,8 +62,6 @@ def new_run(school: School, *, by=None) -> ProvisioningRun:
 
 
 class _Recorder:
-    """Writes progress to the run row as it happens, so screen 05 can poll it."""
-
     def __init__(self, run: ProvisioningRun):
         self.run = run
 
@@ -92,9 +86,6 @@ class _Recorder:
         ProvisioningRun.objects.filter(pk=self.run.pk).update(
             steps=self.run.steps, updated_at=timezone.now()
         )
-
-
-# --- the steps -------------------------------------------------------------------------------
 
 
 def _database(school: School, rec: _Recorder) -> str:
@@ -140,7 +131,6 @@ def _subscription(school: School, rec: _Recorder) -> str:
 
 
 def _admin(school: School, rec: _Recorder) -> str:
-    """The first School Admin: a user without a password and an "invited" account."""
     from apps.access.models import Role, SchoolAccount
 
     alias = databases.register(school)
@@ -151,7 +141,7 @@ def _admin(school: School, rec: _Recorder) -> str:
         if user is None:
             user = User.objects.create_user(
                 school.admin_email.lower(),
-                password=None,  # set when they accept the invitation
+                password=None,
                 full_name=school.admin_name,
                 phone=school.admin_phone or None,
             )
@@ -211,7 +201,6 @@ RUNNERS = {
 
 
 def run(run_id: int) -> ProvisioningRun:
-    """Do every step that isn't done yet. Called by the provision_school job."""
     provisioning = ProvisioningRun.objects.select_related("school__database_server").get(pk=run_id)
     school = provisioning.school
     rec = _Recorder(provisioning)
@@ -257,7 +246,7 @@ def _finish(school: School, provisioning: ProvisioningRun) -> None:
     live_status = statuses.TRIAL if subscription and subscription.trial_ends_on else statuses.ACTIVE
     School.objects.filter(pk=school.pk).update(status=live_status, went_live_at=now)
     school.refresh_from_db()
-    school.save(update_fields=["updated_at"])  # clears the lookup cache
+    school.save(update_fields=["updated_at"])
     provisioning.status = ProvisioningRun.Status.SUCCEEDED
     provisioning.finished_at = now
     provisioning.save(update_fields=["status", "finished_at", "updated_at"])

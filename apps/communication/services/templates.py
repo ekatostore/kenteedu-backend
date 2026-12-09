@@ -1,8 +1,3 @@
-"""Message templates (screen 07/06). System templates (Student absent, Report card ready)
-are created with the defaults the first time they're needed; schools edit their wording,
-choose channels and can turn "Send automatically" off. Their own templates (Emergency closure)
-are used from the announcement form."""
-
 from django.utils import timezone
 
 from apps.audit.services import record_event
@@ -122,7 +117,6 @@ def school_values(school) -> dict:
 
 
 def text_for(school, key: str, channel: str, values: dict) -> str | None:
-    """The filled-in text a trigger sends on a channel, or None (off, or not automatic)."""
     template = system(key)
     if not template.auto or channel not in template.channels:
         return None
@@ -139,7 +133,6 @@ def subject_for(school, key: str, values: dict) -> str:
 
 
 def send_test(school, template: MessageTemplate, channel: str, account) -> str:
-    """ "Send test to me": the sample values, to my own phone or email."""
     from apps.access.tasks import send_school_email, send_school_sms
 
     values = {**rules.PLACEHOLDERS, **school_values(school)}

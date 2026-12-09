@@ -1,6 +1,3 @@
-"""Setup wizard (screens 03–08), Settings → General and Modules, and the school logo.
-School addresses only."""
-
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -31,16 +28,12 @@ SETTINGS_EDIT = ("settings", "edit")
 
 
 def _draft(request) -> bool:
-    """ "Save as draft" keeps what's there without ticking the step off."""
     return bool(request.data.get("draft")) if hasattr(request.data, "get") else False
 
 
 def _done(request, step: str) -> None:
     if not _draft(request):
         setup.mark_done(step)
-
-
-# --- Settings → General ------------------------------------------------------------------------
 
 
 class GeneralView(SchoolViewMixin, APIView):
@@ -142,8 +135,6 @@ class LogoUploadView(SchoolViewMixin, APIView):
 
 
 class LogoView(PublicSchoolView, APIView):
-    """The crest on sign-in pages, report cards and the app. Public on the school's address."""
-
     permission_classes = [AllowAny]
 
     @extend_schema(tags=TAGS["settings"], summary="The school's logo (image)", responses=None)
@@ -158,14 +149,10 @@ class LogoView(PublicSchoolView, APIView):
         response["ETag"] = etag
         response["Cache-Control"] = "public, max-age=300"
         response["X-Content-Type-Options"] = "nosniff"
-        # An SVG opened on its own can't run anything.
         response["Content-Security-Policy"] = (
             "default-src 'none'; style-src 'unsafe-inline'; sandbox"
         )
         return response
-
-
-# --- the setup wizard ----------------------------------------------------------------------------
 
 
 class SetupView(SchoolViewMixin, APIView):
@@ -193,7 +180,6 @@ class SetupProfileView(SchoolViewMixin, APIView):
     )
     def put(self, request):
         record = profile_service.profile(self.school)
-        # Fields left out keep their saved values; Continue (not a draft) needs the basics.
         data = s.ProfileSerializer(record, data=request.data, partial=True)
         data.is_valid(raise_exception=True)
         values = data.validated_data
@@ -247,7 +233,7 @@ class SetupAcademicYearView(SchoolViewMixin, APIView):
         year_data.is_valid(raise_exception=True)
         current = years.current_year()
         if current is not None and current.name != year_data.validated_data["name"].strip():
-            current = None  # a different year: create it (it becomes current)
+            current = None
         years.save_year(
             {**year_data.validated_data, "make_current": True},
             year=current,
@@ -308,9 +294,6 @@ def _classes_body(school) -> dict:
 
 
 class SetupClassesView(SchoolViewMixin, APIView):
-    """Step 4. Levels and classes are edited with the /academics/ endpoints (templates,
-    add, reorder); this saves the departments and ticks the step off."""
-
     permission_required = SETTINGS_EDIT
 
     @extend_schema(tags=TAGS["setup"], summary="Step 4: grade levels, classes, departments")

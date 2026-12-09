@@ -1,6 +1,3 @@
-"""Report cards (screen 06/08): the class's results worked out from the gradebooks, each
-student's card, the class teacher's words, and publishing to parents."""
-
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -33,8 +30,6 @@ def class_of(student: Student, term: Term) -> SchoolClass:
 
 
 def class_results(term: Term, school_class: SchoolClass) -> dict:
-    """Every student's subjects, totals, grades and positions; the overall average and
-    position. Built from the gradebooks (approved or not: the sheet status says which)."""
     subjects = [
         a.subject
         for a in ClassSubject.objects.select_related("subject")
@@ -113,7 +108,6 @@ def _next_term(term: Term):
 
 
 def card(term: Term, student: Student, *, results: dict | None = None) -> dict:
-    """One report card, as screen 06/08 shows it (also what the PDF draws)."""
     from apps.school.models import SchoolProfile
 
     school_class = class_of(student, term)
@@ -194,7 +188,6 @@ def class_list(term: Term, school_class: SchoolClass) -> dict:
 
 
 def update(term: Term, student: Student, data: dict, *, account, request=None) -> ReportCard:
-    """The class teacher's words. The head's remark needs a whole-school data scope."""
     ensure_open(term)
     school_class = class_of(student, term)
     if not (common.whole_school(account) or common.leads(account, school_class)):
@@ -228,7 +221,6 @@ def update(term: Term, student: Student, data: dict, *, account, request=None) -
 def publish(
     school, term: Term, school_class: SchoolClass, *, notify: bool, account, request=None
 ) -> dict:
-    """ "Publish to parents": every subject must be approved. Guardians can be texted."""
     approval.check_approver(account)
     ready, missing = approval.class_is_approved(term, school_class)
     if not ready:
@@ -280,8 +272,6 @@ def unpublish(term: Term, school_class: SchoolClass, *, account, request=None) -
 
 
 def _text_guardian(school, record: ReportCard, student: Student, term: Term) -> int:
-    """The "Report card ready" template: the primary guardian (their chosen channels if they
-    have a portal account, else an SMS) and the student's own account. Returns SMS queued."""
     from apps.access.tasks import send_school_sms
     from apps.attendance.services import primary_guardians
     from apps.communication.services import notify as notifier
@@ -338,7 +328,6 @@ def _text_guardian(school, record: ReportCard, student: Student, term: Term) -> 
 
 
 def published_for(account, term: Term | None = None):
-    """Parents and students: their published cards (newest first)."""
     from apps.people.services import scope
 
     queryset = ReportCard.objects.select_related(
@@ -350,13 +339,11 @@ def published_for(account, term: Term | None = None):
 
 
 def visible(account, student: Student, term: Term) -> bool:
-    """Whole-school staff see every card; a teacher, the cards of the class they're class
-    teacher of; parents and students only published ones."""
     from apps.people.services import scope
 
     if not scope.students_for(account).filter(pk=student.pk).exists():
         return False
-    if account.role.data_scope == "own_classes":  # the class teacher, not subject teachers
+    if account.role.data_scope == "own_classes":
         return scope.leads_student(account, student)
     if account.role.data_scope in {"own_children", "self"}:
         return ReportCard.objects.filter(
@@ -366,7 +353,6 @@ def visible(account, student: Student, term: Term) -> bool:
 
 
 def my_progress(account, term: Term) -> list[dict]:
-    """Teacher dashboard → "Grading progress": each assessment in each class I teach."""
     from apps.people.models import Staff
 
     from ..models import Score

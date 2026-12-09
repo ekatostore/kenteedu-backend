@@ -1,6 +1,3 @@
-"""Transport against the test school database: routes and stops, riders and seats, moving
-riders, the boarding register and what families are told, and the bus fee by route."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -25,8 +22,6 @@ FATHER = "+233244333444"
 
 @pytest.fixture
 def setup(school, classes, year, member):
-    """Transport on (with Fees). Efua (her mother has the app) and Kofi (his father hasn't)
-    in JHS 1A; Mr Tetteh drives (with a sign-in), the admin runs transport."""
     school.allowed_modules = [*school.allowed_modules, "transport"]
     school.save(update_fields=["allowed_modules"])
     cache.clear()
@@ -113,7 +108,6 @@ def test_routes_riders_and_seats(setup, sign_in):
     assert full.json()["code"] == "route_full"
     assert _ride(admin, setup, route, "Yaw", over_capacity=True).status_code == 201
 
-    # A stop that's removed leaves its riders on the route without a stop.
     keep = route["stops"][1]
     admin.patch(f"{API}/routes/{route['id']}/", {"stops": [keep]}, format="json")
     detail = admin.get(f"{API}/routes/{route['id']}/").json()
@@ -121,7 +115,6 @@ def test_routes_riders_and_seats(setup, sign_in):
     assert {r["stop"] for r in detail["rider_list"]} == {None}
     assert admin.delete(f"{API}/routes/{route['id']}/").json()["code"] == "has_riders"
 
-    # Moving to another route ends the old ride (from yesterday) and starts a new one.
     other = admin.post(f"{API}/routes/", {"name": "Route B · Madina"}, format="json").json()
     efua = Rider.objects.get(student=setup["students"]["Efua"])
     Rider.objects.filter(pk=efua.pk).update(starts_on=timezone.localdate() - timedelta(days=10))
@@ -129,7 +122,6 @@ def test_routes_riders_and_seats(setup, sign_in):
     assert moved.json()["route"]["name"] == "Route B · Madina"
     assert Rider.objects.filter(student=setup["students"]["Efua"]).count() == 2
 
-    # The driver sees his route; parents see their child's ride.
     driver = sign_in(setup["accounts"]["driver"])
     routes = driver.get(f"{API}/").json()["routes"]
     assert [r["name"] for r in routes] == ["Route A · Kasoa"] and routes[0]["crew"] is True
@@ -175,7 +167,6 @@ def test_the_boarding_register_and_what_families_hear(setup, sign_in, sms_outbox
     assert bell.title == "Efua boarded the bus to school"
     assert "Kasoa Junction" in bell.body
 
-    # Efua misses the bus home: her mother is told (SMS offered), once.
     before = len(sms_outbox)
     driver.put(
         f"{API}/routes/{route['id']}/register/",
@@ -229,9 +220,9 @@ def test_riders_pay_their_routes_fare(setup, sign_in, year, classes, school):
     bills = {b.student.first_name: b for b in invoices.plan(term, structure, transport=True)}
     totals = {name: sum(line.amount for line in bill.lines) for name, bill in bills.items()}
     assert totals == {
-        "Efua": Decimal("1450.00"),  # both ways: the route's fare
-        "Kofi": Decimal("1250.00"),  # mornings only: the one-way fare
-        "Yaw": Decimal("1000.00"),  # doesn't ride
+        "Efua": Decimal("1450.00"),
+        "Kofi": Decimal("1250.00"),
+        "Yaw": Decimal("1000.00"),
     }
     off = {b.student.first_name: b for b in invoices.plan(term, structure, transport=False)}
     assert sum(line.amount for line in off["Efua"].lines) == Decimal("1000.00")

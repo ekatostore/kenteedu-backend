@@ -1,6 +1,3 @@
-"""After the grace period: read-only, locked, or a reminder only (the policy on 02/07).
-Paying (or KenteEdu restoring access by hand) undoes only what billing did."""
-
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -23,12 +20,10 @@ LOCK_MESSAGE = (
 
 
 def overdue(school, today: date):
-    """Unpaid subscription invoices whose grace period is over."""
     return unpaid().filter(school_id=school.pk, kind=Invoice.Kind.PERIOD, grace_ends_on__lt=today)
 
 
 def apply_grace_policy(invoice: Invoice, *, today: date | None = None) -> str:
-    """Once per invoice. Returns what happened: read_only, lock, remind or ''."""
     today = today or timezone.localdate()
     policy = BillingPolicy.current()
     with transaction.atomic(using="default"):
@@ -96,9 +91,6 @@ def release_if_settled(
     today: date | None = None,
     request=None,
 ) -> bool:
-    """Back to full access when nothing overdue is left, or straight away with force (the
-    "Restore full access now" box on 02/14, which gives the unpaid invoices a new grace
-    period so tomorrow's job doesn't take it away again)."""
     today = today or timezone.localdate()
     subscription = Subscription.objects.select_related("plan").filter(school_id=school.pk).first()
     if subscription is None or not subscription.held:

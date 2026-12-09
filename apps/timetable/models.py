@@ -1,11 +1,3 @@
-"""Timetables, in each school's own database (TENANT_APP_LABELS).
-
-- SchoolDay + Period: the bell schedule (one per school): which days, which periods.
-- Timetable: one class's week for one term. Edited as a draft, then published. Changing a
-  published timetable starts the next version as a draft; publishing it archives the old one.
-- Lesson: a subject (and its teacher, from the class–subject assignment) in a day and period.
-"""
-
 import uuid
 
 from django.conf import settings
@@ -18,8 +10,6 @@ from . import rules
 
 
 class SchoolDay(TimeStampedModel):
-    """Which days the school meets (0 = Monday). One row (pk=1)."""
-
     days = models.JSONField(default=list)
 
     @classmethod
@@ -42,8 +32,6 @@ class SchoolDay(TimeStampedModel):
 
 
 class Period(TimeStampedModel):
-    """A slot in the school day. Removing one removes its lessons (the API asks first)."""
-
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     position = models.PositiveSmallIntegerField()
     starts_at = models.TimeField()
@@ -51,7 +39,7 @@ class Period(TimeStampedModel):
     kind = models.CharField(
         max_length=10, choices=list(rules.PERIOD_KINDS.items()), default=rules.LESSON
     )
-    label = models.CharField(max_length=30, blank=True)  # "Break", "Assembly"
+    label = models.CharField(max_length=30, blank=True)
 
     class Meta:
         ordering = ["position"]
@@ -83,7 +71,6 @@ class Timetable(BaseModel):
             models.UniqueConstraint(
                 fields=["school_class", "term", "version"], name="timetable_unique_version"
             ),
-            # At most one draft and one published timetable per class and term.
             models.UniqueConstraint(
                 fields=["school_class", "term"],
                 condition=Q(status="draft", deleted_at__isnull=True),
@@ -102,12 +89,12 @@ class Timetable(BaseModel):
 
 class Lesson(TimeStampedModel):
     timetable = models.ForeignKey(Timetable, on_delete=models.CASCADE, related_name="lessons")
-    day = models.PositiveSmallIntegerField()  # 0 = Monday
+    day = models.PositiveSmallIntegerField()
     period = models.ForeignKey(Period, on_delete=models.CASCADE, related_name="lessons")
     assignment = models.ForeignKey(
         "academics.ClassSubject", on_delete=models.CASCADE, related_name="lessons"
     )
-    room = models.CharField(max_length=40, blank=True)  # blank = the class's own room
+    room = models.CharField(max_length=40, blank=True)
 
     class Meta:
         ordering = ["day", "period__position"]

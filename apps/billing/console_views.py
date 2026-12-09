@@ -1,6 +1,3 @@
-"""Console billing (02/07 plans & pricing, 02/08 subscriptions & invoices, 02/14 invoice
-detail & record payment). billing.view to look, billing.manage to change."""
-
 from datetime import date, timedelta
 
 from django.http import HttpResponse, StreamingHttpResponse
@@ -58,9 +55,6 @@ def _page(view, request, items, build):
     paginator = PagePagination()
     page = paginator.paginate_queryset(items, request, view=view)
     return paginator.get_paginated_response([build(item) for item in page])
-
-
-# --- plans & pricing (02/07) ------------------------------------------------------------------
 
 
 class PricingView(ConsoleViewMixin, APIView):
@@ -130,8 +124,6 @@ class AddOnDetailView(ConsoleViewMixin, APIView):
         plans.delete_addon(self._addon(addon_id), by=self.staff.user, request=request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-
-# --- invoices (02/08, 02/14) ----------------------------------------------------------------------
 
 INVOICE_PARAMETERS = [
     OpenApiParameter("q", description="Invoice number or school"),
@@ -383,9 +375,6 @@ class VoidView(ConsoleViewMixin, APIView):
         return Response(s.invoice_detail(_invoice(invoice.number), timezone.localdate()))
 
 
-# --- payments ------------------------------------------------------------------------------------
-
-
 def _payment(payment_id) -> Payment:
     payment = (
         Payment.objects.select_related("invoice__school", "invoice__replaced_by", "recorded_by")
@@ -455,9 +444,6 @@ class PaymentProofView(ConsoleViewMixin, APIView):
             raise NotFoundError("No proof of payment was attached.")
         response = HttpResponse(bytes(payment.proof), content_type=payment.proof_type)
         return set_download(response, payment.proof_name)
-
-
-# --- subscriptions and renewals -------------------------------------------------------------------
 
 
 class SubscriptionListView(ConsoleViewMixin, APIView):
@@ -536,8 +522,6 @@ class SubscriptionDetailView(ConsoleViewMixin, APIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         changes = []
-        # The discount first, so a re-issued invoice (below) has it. Issued invoices keep
-        # the discount they were issued with.
         if "discount" in values and values["discount"] != sub.discount:
             sub.discount = values["discount"]
             sub.save(update_fields=["discount", "updated_at"])
@@ -649,7 +633,6 @@ def _first_of_next_month(day: date) -> date:
 
 
 def _month_after_next(day: date) -> date:
-    """The first of the month after next: the default calendar shows two months."""
     return _first_of_next_month(_first_of_next_month(day))
 
 
@@ -663,8 +646,6 @@ def _date(value: str | None) -> date | None:
 
 
 class ExtendView(ConsoleViewMixin, APIView):
-    """Extend trial / grace (02/06): GET what can be extended, POST {kind, days, reason}."""
-
     permission_required = {"GET": roles.BILLING_VIEW, "POST": roles.BILLING_MANAGE}
 
     def _subscription(self, school_id) -> Subscription:

@@ -1,6 +1,3 @@
-"""People API, against the test school database: enrollment, guardians and the parent
-portal, data scopes, staff, subjects & assignments, the import and the exports."""
-
 import re
 from datetime import date
 
@@ -47,9 +44,6 @@ def _enroll(client, classes, **extra):
     return response.json()
 
 
-# --- enrollment ---------------------------------------------------------------------------------
-
-
 def test_enroll_a_student_with_a_guardian(admin, classes):
     body = _enroll(admin, classes)
     assert re.fullmatch(r"[A-Z]{2}-\d{4}-0001", body["admission_number"])
@@ -57,7 +51,7 @@ def test_enroll_a_student_with_a_guardian(admin, classes):
     assert body["school_class"]["name"] == "Primary 5A"
     assert body["guardians"][0]["is_primary"] is True
     assert body["guardians"][0]["guardian"]["phone"] == "055 120 7781"
-    assert body["health"] is None  # the Health module is off at this school
+    assert body["health"] is None
 
     listed = admin.get(f"{API}/students/").json()
     assert listed["count"] == 1
@@ -124,9 +118,6 @@ def test_change_and_move_class(admin, classes):
     assert changed["house"] == "Aggrey" and changed["school_class"]["name"] == "Primary 5B"
 
 
-# --- leaving and the parent portal --------------------------------------------------------------
-
-
 def test_guardian_portal_invitation_by_sms(admin, classes, sms_outbox):
     student = _enroll(admin, classes)
     guardian = Guardian.objects.get()
@@ -143,7 +134,6 @@ def test_guardian_portal_invitation_by_sms(admin, classes, sms_outbox):
 
 
 def _active_parent(guardian):
-    """A guardian who accepted their portal invitation."""
     from apps.access.models import Role
     from apps.access.services import invitations
     from apps.tenancy.models import School
@@ -173,7 +163,7 @@ def test_leaving_ends_portal_access_when_no_other_child(admin, classes):
     assert left.status_code == 200, left.json()
     assert left.json()["status"] == "transferred"
     account.refresh_from_db()
-    assert account.status == "active"  # Efua is still here
+    assert account.status == "active"
 
     admin.post(
         f"{API}/students/{efua['id']}/leave/",
@@ -224,14 +214,11 @@ def test_link_and_unlink_guardians(admin, classes):
     assert again.json()["code"] == "already_linked"
     gone = admin.delete(f"{API}/students/{student['id']}/guardians/{links[0]['id']}/")
     assert gone.status_code == 204
-    assert StudentGuardian.objects.get().is_primary is True  # Akosua becomes primary
-
-
-# --- data scopes ------------------------------------------------------------------------------
+    assert StudentGuardian.objects.get().is_primary is True
 
 
 def test_a_teacher_sees_only_their_classes(admin, classes, member, sign_in):
-    _enroll(admin, classes)  # Primary 5A
+    _enroll(admin, classes)
     other = _enroll(admin, classes, first_name="Yaw", school_class=str(classes["JHS 1A"].public_id))
     teacher = member("teacher", name="Kofi Mensah")
     Staff.objects.create(
@@ -268,9 +255,6 @@ def test_a_parent_sees_only_their_children(admin, classes, sign_in):
     assert names == ["Kwame Asante"]
 
 
-# --- staff ------------------------------------------------------------------------------------
-
-
 def test_add_staff_with_a_role_sends_an_invitation(admin, sms_outbox):
     response = admin.post(
         f"{API}/staff/",
@@ -289,7 +273,7 @@ def test_add_staff_with_a_role_sends_an_invitation(admin, sms_outbox):
     assert response.status_code == 201, response.json()
     body = response.json()
     assert body["staff_id"] == "ST-001"
-    assert body["ghana_card_number"] == "GHA-123456789-0"  # admins see it in full
+    assert body["ghana_card_number"] == "GHA-123456789-0"
     assert body["account"]["status"] == "invited"
     assert body["permissions"]["effective"]["fees"] == ["view"]
     assert sms_outbox[-1].recipients == ["+233244123456"]
@@ -333,17 +317,14 @@ def test_staff_export_is_csv(admin):
     response = admin.get(f"{API}/staff/export/")
     assert response["Content-Type"].startswith("text/csv")
     text = response.content.decode("utf-8-sig")
-    assert "'=Bad" in text  # formulas are neutralised
-
-
-# --- subjects & assignments -------------------------------------------------------------------
+    assert "'=Bad" in text
 
 
 def test_subject_template_and_teaching_assignments(admin, classes):
     applied = admin.post(f"{API}/subjects/template/", {"key": "ghana_basic"}, format="json").json()
     codes = {s["code"] for s in applied["results"]}
     assert {"MTH", "ENG", "SOC", "CTC"} <= codes
-    assert "OWP" not in codes  # Our World Our People stops at Primary 3
+    assert "OWP" not in codes
     ctc = next(s for s in applied["results"] if s["code"] == "CTC")
     assert [lvl["name"] for lvl in ctc["levels"]] == ["JHS 1"]
 
@@ -389,8 +370,6 @@ def test_a_class_with_students_cannot_be_deleted(admin, classes):
     response = admin.delete(f"{API}/academics/classes/{classes['Primary 5A'].public_id}/")
     assert response.status_code == 409 and response.json()["code"] == "has_students"
 
-
-# --- import -----------------------------------------------------------------------------------
 
 CSV = (
     "Name,DOB,Sex,Class,Parent,Parent Tel,House\n"
@@ -451,7 +430,6 @@ def test_student_export(admin, classes):
 
 
 def test_changing_one_persons_permissions(admin, member, sign_in):
-    """G4: give or take away single permissions on top of the role, from the Access tab."""
     teacher = member("teacher", name="Kojo Mensah")
     person = Staff.objects.create(
         staff_id="ST-9", first_name="Kojo", last_name="Mensah", account=teacher
@@ -464,7 +442,6 @@ def test_changing_one_persons_permissions(admin, member, sign_in):
     assert changed.status_code == 200, changed.json()
     effective = changed.json()["permissions"]["effective"]
     assert effective["fees"] == ["view"] and "guardians" not in effective
-    # Read on every request: it applies from their next page, with no sign-out.
     assert SchoolAccount.objects.get(pk=teacher.pk).permission_map()["fees"] == ["view"]
 
     head = member("school_admin", name="Ama Owusu")
@@ -476,24 +453,20 @@ def test_changing_one_persons_permissions(admin, member, sign_in):
 
 
 def test_the_students_list_shows_attendance_and_fees(admin, classes, member, sign_in):
-    """G4: this term's attendance rate and what's owing, for the people who may see them."""
     _enroll(admin, classes)
     listed = admin.get(f"{API}/students/").json()
     row = listed["results"][0]
     assert listed["columns"]["attendance"] is True
-    assert "attendance_rate" in row and row["attendance_rate"] is None  # no registers yet
+    assert "attendance_rate" in row and row["attendance_rate"] is None
     if listed["columns"]["fees"]:
         assert row["fees_balance"] == "0.00"
     else:
         assert row["fees_balance"] is None
-    # A teacher never gets the fees column.
     teacher = sign_in(member("teacher", name="Kojo Mensah"))
     assert teacher.get(f"{API}/students/").json()["columns"]["fees"] is False
 
 
 def test_guardian_routes_cannot_edit_the_student(admin, classes, member, sign_in):
-    """Security review: students/<id>/guardians/ inherited PATCH from the student view with no
-    permission listed for it, so anyone who could see the student could change them."""
     student = _enroll(admin, classes)
     teacher = sign_in(member("teacher", name="Kojo Mensah"))
     for client in (teacher, admin):

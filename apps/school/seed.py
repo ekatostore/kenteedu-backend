@@ -1,9 +1,3 @@
-"""Default data for a new school database. Run inside use_school_database(alias).
-
-Each seeder must be safe to run again (provisioning can be retried). Later phases append
-their seeders here: GES grading scale and class template (5–7).
-"""
-
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -14,7 +8,7 @@ from .models import SchoolProfile
 class Seeder:
     key: str
     label: str
-    run: Callable  # run(school, alias) -> str  (what it did, for the provisioning log)
+    run: Callable
 
 
 def seed_profile(school, alias: str) -> str:

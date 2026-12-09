@@ -1,6 +1,3 @@
-"""Console figures and lists (02/02 overview, 02/08 tabs): invoice statuses and filters,
-the four headline cards, subscriptions, payments and the renewal calendar."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -84,8 +81,6 @@ def _sum(queryset, field) -> Decimal:
 
 
 def stats(today: date) -> dict:
-    """Billed for the periods under way, how much of it is in, what's outstanding, and the
-    yearly plan's share."""
     live = Invoice.objects.filter(state=Invoice.State.OPEN, kind=Invoice.Kind.PERIOD)
     current = live.filter(period_starts_on__lte=today, period_ends_on__gte=today)
     billed = _sum(current, "total")
@@ -139,8 +134,6 @@ def balance_by_school(school_ids) -> dict[int, Decimal]:
 
 
 def renewals(start: date, end: date, today: date) -> list[dict]:
-    """Subscriptions renewing between two dates, with the next period's invoice if issued
-    (Upcoming renewals on 02/02, Renewal calendar on 02/08)."""
     subs = (
         Subscription.objects.select_related("school", "plan", "next_plan")
         .filter(renews_on__range=(start, end))
@@ -157,7 +150,6 @@ def renewals(start: date, end: date, today: date) -> list[dict]:
             .exclude(state=Invoice.State.VOID)
             .first()
         )
-        # An unpaid invoice for the period now ending also counts as overdue.
         late = (
             Invoice.objects.filter(
                 school_id=sub.school_id,

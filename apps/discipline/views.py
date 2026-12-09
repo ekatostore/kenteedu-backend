@@ -1,5 +1,3 @@
-"""Discipline API (school addresses; the optional Discipline module)."""
-
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status

@@ -21,7 +21,7 @@ def test_extended_characters_count_double():
 def test_cedi_sign_and_curly_quotes_force_ucs2():
     assert sms_length("Fees: ₵450").encoding == "UCS-2"
     assert sms_length("We’ve").encoding == "UCS-2"
-    assert sms_length("a" * 71).parts == 1  # still GSM
+    assert sms_length("a" * 71).parts == 1
     assert sms_length("’" + "a" * 70).parts == 2
 
 

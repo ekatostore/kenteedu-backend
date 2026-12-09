@@ -1,6 +1,3 @@
-"""Attendance API (school addresses only): take attendance (06/05), history, today's registers
-(teacher dashboard), reports (06/13), per-student and per-class figures, settings."""
-
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -31,9 +28,8 @@ def _query(serializer_class, params):
 
 
 def _own_class(view, school_class) -> SchoolClass:
-    """Only the class's class teacher (or whole-school staff) can open its registers."""
     if not services.classes_for(view.account).filter(pk=school_class.pk).exists():
-        if school_class.pk in scope.class_ids_for(view.account):  # they teach a subject there
+        if school_class.pk in scope.class_ids_for(view.account):
             lead = school_class.class_teacher
             raise ApiError(
                 f"Only {school_class.name}’s class teacher"
@@ -69,8 +65,6 @@ class SettingsView(SchoolViewMixin, APIView):
 
 
 class ClassListView(SchoolViewMixin, APIView):
-    """The classes this person takes registers for (the Class picker)."""
-
     permission_required = ("attendance", "view")
 
     @extend_schema(tags=TAG, summary="Classes I can take attendance for")
@@ -142,7 +136,6 @@ class RegisterView(SchoolViewMixin, APIView):
                 )
             )
         ):
-            # A resend from a phone that lost the answer: already there, nothing to change.
             if not (syncing and services.same_marks(existing, values["marks"])):
                 raise ApiError(
                     "You can’t change a submitted register.", code="permission_denied", status=403
@@ -355,8 +348,6 @@ class ReportExportView(SchoolViewMixin, APIView):
 
 
 class StudentAttendanceView(SchoolViewMixin, APIView):
-    """Student profile → Attendance; the parent dashboard."""
-
     permission_required = ("attendance", "view")
 
     @extend_schema(
@@ -364,7 +355,6 @@ class StudentAttendanceView(SchoolViewMixin, APIView):
     )
     def get(self, request, student_id):
         student = scope.students_for(self.account).filter(public_id=student_id).first()
-        # A subject teacher sees the student, but attendance is the class teacher's.
         if student is None or not scope.leads_student(self.account, student):
             raise NotFoundError("We couldn’t find that student.")
         term = term_for(request.query_params.get("term"))
@@ -372,8 +362,6 @@ class StudentAttendanceView(SchoolViewMixin, APIView):
 
 
 class ClassAttendanceView(SchoolViewMixin, APIView):
-    """Class detail: the attendance figure and column."""
-
     permission_required = ("attendance", "view")
 
     @extend_schema(

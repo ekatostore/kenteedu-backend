@@ -1,6 +1,3 @@
-"""Timetable rules with no database: the school day, clashes and auto-fill. Pure Python, so
-they're tested directly (tests/test_rules.py)."""
-
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import time
@@ -25,7 +22,6 @@ class PeriodInput:
     label: str = ""
 
 
-# The day on screen 06/04: six lessons, a break and lunch.
 DEFAULT_DAY = (
     PeriodInput(time(8, 0), time(8, 45)),
     PeriodInput(time(8, 45), time(9, 30)),
@@ -36,11 +32,10 @@ DEFAULT_DAY = (
     PeriodInput(time(12, 0), time(12, 45)),
     PeriodInput(time(12, 45), time(13, 30)),
 )
-DEFAULT_DAYS = (0, 1, 2, 3, 4)  # Monday to Friday
+DEFAULT_DAYS = (0, 1, 2, 3, 4)
 
 
 def check_day(periods: list[PeriodInput], days: list[int]) -> list[str]:
-    """Problems with a school day, as sentences ([] = fine)."""
     problems = []
     if not days:
         problems.append("Choose at least one school day.")
@@ -64,13 +59,8 @@ def check_day(periods: list[PeriodInput], days: list[int]) -> list[str]:
     return problems
 
 
-# --- the week of one class ----------------------------------------------------------------------
-
-
 @dataclass
 class Need:
-    """A subject a class takes: its assignment row, teacher and periods per week."""
-
     assignment: int
     subject: str
     teacher: int | None
@@ -79,20 +69,12 @@ class Need:
 
 @dataclass
 class Week:
-    """One class's week: the lesson slots, what's placed and what other classes hold.
-
-    slots: (day, period) pairs that are lesson periods, in order.
-    placed: (day, period) → assignment id.
-    teacher_busy: (teacher, day, period) taken by other classes.
-    """
-
     slots: list[tuple[int, int]]
     placed: dict[tuple[int, int], int] = field(default_factory=dict)
     teacher_busy: set[tuple[int, int, int]] = field(default_factory=set)
 
 
 def unscheduled(needs: list[Need], placed: dict[tuple[int, int], int]) -> dict[int, int]:
-    """assignment id → lessons still to place ("French · 1")."""
     counts = Counter(placed.values())
     return {
         n.assignment: n.periods - counts[n.assignment]
@@ -102,17 +84,10 @@ def unscheduled(needs: list[Need], placed: dict[tuple[int, int], int]) -> dict[i
 
 
 def auto_fill(needs: list[Need], week: Week, *, max_per_day: int = 2) -> dict:
-    """Place the unscheduled lessons into free slots without teacher clashes.
-
-    Greedy and deterministic: the subjects with most lessons left go first; each lesson goes
-    on the day with fewest of that subject so far (spreading them through the week), at the
-    earliest free period that day. A subject gets at most max_per_day lessons a day unless
-    there's no other way. Returns {"placed": [(day, period, assignment)], "left": {id: n}}.
-    """
     by_id = {n.assignment: n for n in needs}
     taken = dict(week.placed)
     busy = set(week.teacher_busy)
-    per_day: dict[int, Counter] = defaultdict(Counter)  # assignment → day → count
+    per_day: dict[int, Counter] = defaultdict(Counter)
     for (day, _), assignment in taken.items():
         per_day[assignment][day] += 1
     days = sorted({day for day, _ in week.slots})
@@ -143,7 +118,7 @@ def auto_fill(needs: list[Need], week: Week, *, max_per_day: int = 2) -> dict:
                 if choice:
                     break
             if choice is None:
-                break  # no free slot for this teacher: stays unscheduled
+                break
             taken[choice] = assignment
             per_day[assignment][choice[0]] += 1
             if need.teacher is not None:

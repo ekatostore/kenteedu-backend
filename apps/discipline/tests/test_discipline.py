@@ -1,6 +1,3 @@
-"""Discipline records against the test school database: recording, who sees and changes
-what, serious actions, sharing with parents, and incident types."""
-
 from datetime import date, timedelta
 
 import pytest
@@ -30,8 +27,6 @@ def on(school):
 
 @pytest.fixture
 def setup(on, classes, year, member):
-    """JHS 1A: Efua and Kofi (class teacher Mr Mensah); Primary 5A: Ama. Ms Ofori teaches
-    English in JHS 1A. Efua's mother has the parent app."""
     jhs, p5 = classes["JHS 1A"], classes["Primary 5A"]
     accounts = {
         "Mensah": member("teacher", name="Kojo Mensah"),
@@ -104,7 +99,6 @@ def test_a_teacher_records_and_the_office_acts(setup, sign_in, sms_outbox):
     tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
     assert _report(mensah, setup, "Efua", occurred_on=tomorrow).status_code == 400
 
-    # A subject teacher sees only what they reported; the class teacher sees the class's.
     ofori = sign_in(setup["accounts"]["Ofori"])
     assert ofori.get(f"{API}/", {"term": "all"}).json()["count"] == 0
     _report(ofori, setup, "Kofi", type="Use of a mobile phone")
@@ -112,7 +106,6 @@ def test_a_teacher_records_and_the_office_acts(setup, sign_in, sms_outbox):
     listed = mensah.get(f"{API}/", {"term": "all"}).json()
     assert listed["count"] == 3 and listed["summary"]["open"] == 3
 
-    # The parent sees nothing until it's shared.
     parent = sign_in(setup["accounts"]["parent"])
     assert parent.get(f"{API}/").json()["count"] == 0
 
@@ -144,13 +137,11 @@ def test_a_teacher_records_and_the_office_acts(setup, sign_in, sms_outbox):
     seen = parent.get(f"{API}/").json()["results"]
     assert [r["id"] for r in seen] == [efua]
     assert seen[0]["reported_by"] is None and seen[0]["follow_up"] == ""
-    # Telling the family happens once.
     admin.patch(f"{API}/{efua}/", {"action_notes": "Three days"}, format="json")
     assert Notification.objects.filter(recipient=setup["accounts"]["parent"].user).count() == 1
 
     resolved = admin.patch(f"{API}/{efua}/", {"status": "resolved"}, format="json").json()
     assert resolved["status"] == "resolved"
-    # Once resolved, the reporter can't change it any more.
     kofi = rows[1]["id"]
     assert mensah.patch(f"{API}/{kofi}/", {"description": "x"}, format="json").status_code == 200
     assert mensah.patch(f"{API}/{efua}/", {"description": "x"}, format="json").status_code == 403
@@ -160,7 +151,7 @@ def test_a_teacher_records_and_the_office_acts(setup, sign_in, sms_outbox):
 
 def test_students_out_of_sight_and_the_module_switch(setup, school, sign_in):
     mensah = sign_in(setup["accounts"]["Mensah"])
-    assert _report(mensah, setup, "Ama").status_code == 403  # not his class
+    assert _report(mensah, setup, "Ama").status_code == 403
     school.allowed_modules = [m for m in school.allowed_modules if m != "discipline"]
     school.save(update_fields=["allowed_modules"])
     cache.clear()

@@ -1,5 +1,3 @@
-"""URL routes. Everything public lives under /api/; the Django admin is for platform staff."""
-
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
@@ -15,7 +13,6 @@ api_v1 = [
     path("contact/", include("apps.contact.urls")),
     path("console/", include("apps.console.urls")),
     path("schools/", include("apps.tenancy.urls")),
-    # A school's own API: only answers on <slug>.<TENANT_ROOT_DOMAIN> (apps.access).
     path("auth/", include((access_urls.auth, "school-auth"))),
     path("auth/support/", include((support_urls.auth, "support-auth"))),
     path("me/", include((access_urls.me, "school-me"))),
@@ -43,9 +40,7 @@ api_v1 = [
     path("dashboard/", include(("apps.dashboards.urls", "dashboard"))),
     path("reports/", include(("apps.reports.urls", "reports"))),
     path("billing/", include(("apps.billing.urls", "billing"))),
-    # notifications/, announcements/, message-templates/, messages/, attachments/
     path("", include(("apps.communication.urls", "communication"))),
-    # students/, guardians/, staff/, subjects/
     path("", include(("apps.people.urls", "people"))),
 ]
 
@@ -55,7 +50,6 @@ urlpatterns = [
     path("api/v1/", include(api_v1)),
 ]
 
-# The Django admin (password only): on locally, off in production unless asked for.
 if settings.DJANGO_ADMIN_ENABLED:
     urlpatterns += [path(settings.ADMIN_URL, admin.site.urls)]
 
@@ -69,6 +63,5 @@ admin.site.site_header = f"{settings.PRODUCT_NAME} platform admin"
 admin.site.site_title = f"{settings.PRODUCT_NAME} admin"
 admin.site.index_title = "Platform data"
 
-# JSON instead of HTML error pages for API callers.
 handler404 = "apps.core.views.not_found"
 handler500 = "apps.core.views.server_error"

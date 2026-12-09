@@ -1,9 +1,3 @@
-"""Invoice PDFs ("Download PDF" on 02/14 and in a school's billing history), laid out like
-the design: kente band, KenteEdu header, details, lines, totals, payments, how to pay.
-
-Amounts use "GHS": the cedi sign isn't in the PDF's built-in fonts.
-"""
-
 import io
 
 from django.conf import settings

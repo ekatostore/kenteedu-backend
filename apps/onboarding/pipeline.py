@@ -1,9 +1,3 @@
-"""Working a join request through the pipeline (screens 11, 12, 16).
-
-Every change locks the request row, checks the move is allowed, and writes an audit event
-whose summary becomes the request's "Activity".
-"""
-
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -113,7 +107,6 @@ def assign(
 
 
 def owner_from(value, *, by: StaffAccount) -> StaffAccount | None:
-    """'me', null, or a staff member's id → the account (who must handle onboarding)."""
     if value in (None, ""):
         return None
     if value == "me":
@@ -181,8 +174,6 @@ def schedule_demo(
             raise InvalidTransition(
                 f"This request is {stages.label(locked.status)}; demos can’t be booked."
             )
-        # Bookings for one host happen one at a time (the host's row is the lock), so two
-        # people can't give the same host the same slot at the same moment.
         StaffAccount.objects.select_for_update().get(pk=host.pk)
         same_day = list(
             Demo.objects.filter(

@@ -1,12 +1,3 @@
-"""The library, in each school's own database (the optional Library module).
-
-A book (a title) has copies; each copy has its own accession number (LIB-00213), so the
-library knows exactly which copy is out, lost or damaged; barcode scanners that type the
-number work at the desk. Students and staff borrow, up to a limit for a number of days
-(LibrarySettings). There are no fines; a lost or damaged copy can be charged on the
-student's fees invoice.
-"""
-
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -36,7 +27,7 @@ class Book(BaseModel):
     isbn = models.CharField(max_length=20, blank=True, db_index=True)
     publisher = models.CharField(max_length=120, blank=True)
     year = models.PositiveSmallIntegerField(null=True, blank=True)
-    category = models.CharField(max_length=60, blank=True)  # Textbook, Novel, Reference…
+    category = models.CharField(max_length=60, blank=True)
     subject = models.ForeignKey(
         "academics.Subject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -98,8 +89,8 @@ class Loan(BaseModel):
     outcome = models.CharField(max_length=8, choices=Outcome.choices, default=Outcome.OUT)
     renewals = models.PositiveSmallIntegerField(default=0)
     note = models.CharField(max_length=300, blank=True)
-    charge = models.DecimalField(**MONEY, null=True, blank=True)  # lost or damaged
-    charged_on_invoice = models.CharField(max_length=20, blank=True)  # the invoice number
+    charge = models.DecimalField(**MONEY, null=True, blank=True)
+    charged_on_invoice = models.CharField(max_length=20, blank=True)
     issued_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

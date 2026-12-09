@@ -1,6 +1,3 @@
-"""Where backup files are kept: a folder (local development) or an S3-compatible bucket
-(Cloudflare R2, AWS S3, Backblaze B2). Files are already encrypted before they get here."""
-
 import os
 import re
 import shutil
@@ -8,7 +5,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./-]{0,250}$")  # e.g. …/20261127T020000Z-…kebk
+_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./-]{0,250}$")
 
 
 class StorageError(Exception):
@@ -26,8 +23,6 @@ def check_key(key: str) -> str:
 
 
 class FileStorage:
-    """For your own computer: files under BACKUP_DIR."""
-
     name = "file"
 
     def __init__(self, root: str):
@@ -41,7 +36,7 @@ class FileStorage:
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_suffix(target.suffix + ".part")
         shutil.copyfile(source, partial)
-        os.replace(partial, target)  # never a half-written file under the real name
+        os.replace(partial, target)
 
     def get(self, key: str, target: str) -> None:
         source = self._path(key)
@@ -61,8 +56,6 @@ class FileStorage:
 
 
 class S3Storage:
-    """Any S3-compatible bucket. Large files go up in parts (boto3 handles it)."""
-
     name = "s3"
 
     def __init__(

@@ -1,6 +1,3 @@
-"""Is a school database up to date? Compare a fingerprint of the latest migrations of every
-app that lives in school databases with the one recorded when the school was migrated."""
-
 import hashlib
 from functools import lru_cache
 

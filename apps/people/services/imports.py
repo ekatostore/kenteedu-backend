@@ -1,8 +1,3 @@
-"""Import students from Excel or CSV (screen 05/07): Upload → Match columns → Review & fix →
-Import. The rules live in ..importing (pure); this file reads and writes the school's data.
-
-The import runs as a background job: a 5,000-row file is too slow for one request."""
-
 from collections import Counter
 from datetime import timedelta
 
@@ -47,7 +42,6 @@ TEMPLATE_EXAMPLE = [
     "",
 ]
 
-# Which column a problem points at, for "Check 3 rows" beside the column.
 _PROBLEM_FIELDS = {
     "Missing first or last name": ("full_name", "first_name", "last_name"),
     "Missing date of birth": ("date_of_birth",),
@@ -99,7 +93,6 @@ def _context() -> dict:
 
 
 def _check_space(records) -> None:
-    """Rows beyond a class's free places get "Class is full"."""
     year = student_service.current_year()
     if year is None:
         return
@@ -140,11 +133,10 @@ def set_mapping(job: StudentImport, mapping: list[str]) -> None:
 
 
 def fix(job: StudentImport, fixes: list[dict]) -> None:
-    """Review & fix: [{row: 14, column: 3, value: "P5 A"}] edits the uploaded cells."""
     _editable(job)
     rows = job.rows
     for item in fixes:
-        index = item["row"] - 1  # rows are numbered as in Excel (header = 1)
+        index = item["row"] - 1
         if not 1 <= index < len(rows) or not 0 <= item["column"] < len(rows[0]):
             raise ApiError(f"Row {item['row']} isn’t in the file.", code="invalid_fix")
         rows[index][item["column"]] = str(item["value"])[:200]
@@ -153,7 +145,6 @@ def fix(job: StudentImport, fixes: list[dict]) -> None:
 
 
 def skip_rows(job: StudentImport, row_numbers: list[int]) -> None:
-    """Drop rows from the import (e.g. a confirmed duplicate)."""
     _editable(job)
     drop = {n - 1 for n in row_numbers}
     job.rows = [r for i, r in enumerate(job.rows) if i == 0 or i not in drop]
@@ -168,7 +159,6 @@ def _editable(job: StudentImport) -> None:
 
 
 def summary(job: StudentImport, records=None) -> dict:
-    """The "Summary" card, the column statuses and "Rows to fix"."""
     records = records if records is not None else check(job)
     ready = [r for r in records if not r.problems]
     known_phones = set(
@@ -244,9 +234,8 @@ def summary(job: StudentImport, records=None) -> dict:
 
 
 def start(job: StudentImport, *, school, by=None, request=None) -> StudentImport:
-    """ "Import 409 students": imports the ready rows in the background."""
     _editable(job)
-    student_service._year()  # fail now, not in the job, when there's no current year
+    student_service._year()
     if not any(not r.problems for r in check(job)):
         raise ApiError("No rows are ready to import yet.", code="nothing_to_import")
     with atomic():
@@ -260,8 +249,6 @@ def start(job: StudentImport, *, school, by=None, request=None) -> StudentImport
 
 
 def run(job: StudentImport, *, by=None) -> dict:
-    """The job: every ready row becomes a student (with their guardian). Rows that went wrong
-    since the review (e.g. a class filled up) are reported, not imported."""
     records = check(job)
     imported, skipped = 0, []
     for record in records:

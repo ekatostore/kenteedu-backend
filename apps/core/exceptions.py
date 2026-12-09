@@ -1,16 +1,3 @@
-"""One error format for every API response, matching the frontend's src/lib/api/errors.ts.
-
-Every error body has:
-    "code":   stable, machine-readable ("validation_error", "throttled", "not_found", ...)
-    "detail": a sentence that is safe to show to the person
-Validation errors also carry the field messages, nested like the request body:
-    {"code": "validation_error", "detail": "Please check the highlighted fields.",
-     "contact": {"email": ["Enter your email address."]}}
-A top-level field that is itself called "code" or "detail" (a subject's code, say) can't sit
-beside them, so its messages go under "field_errors" instead:
-    {"code": "code_taken", "detail": "...", "field_errors": {"code": ["Already used."]}}
-"""
-
 import logging
 
 from django.core.exceptions import PermissionDenied
@@ -26,7 +13,6 @@ VALIDATION_MESSAGE = "Please check the highlighted fields."
 THROTTLED_MESSAGE = "You’ve sent this a few times already. Please wait a little and try again."
 SERVER_ERROR_MESSAGE = "Something went wrong on our side. Please try again in a moment."
 
-# DRF's default codes → the ones the frontend sees.
 _CODE_NAMES = {
     "invalid": "validation_error",
     "parse_error": "invalid_request",
@@ -46,7 +32,6 @@ def _code_for(exc: exceptions.APIException) -> str:
 
 
 def _merge(body: dict, fields: dict) -> dict:
-    """Add field messages (or extra values) without overwriting the envelope's own keys."""
     for key, value in fields.items():
         if key in ENVELOPE_KEYS:
             body.setdefault("field_errors", {})[key] = value
@@ -63,7 +48,6 @@ def api_exception_handler(exc, context):
 
     response = exception_handler(exc, context)
     if response is None:
-        # Not an API exception: let Django log it and return the JSON 500 (core.views).
         return None
 
     if isinstance(exc, exceptions.ValidationError):
@@ -91,6 +75,5 @@ def api_exception_handler(exc, context):
         logger.error("API error %s: %s", response.status_code, exc)
         message = SERVER_ERROR_MESSAGE
     response.data = {"code": _code_for(exc), "detail": str(message)}
-    # Extra machine-readable fields from apps.core.errors.ApiError (e.g. current_stage).
     _merge(response.data, getattr(exc, "extra", None) or {})
     return response

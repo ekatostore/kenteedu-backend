@@ -1,7 +1,3 @@
-"""Inventory against the test school database: stock and its movements, low-stock alerts,
-student items charged on the fees invoice, staff requests to the store, and the asset
-register."""
-
 from datetime import date
 from decimal import Decimal
 
@@ -22,8 +18,6 @@ API = "/api/v1/inventory"
 
 @pytest.fixture
 def setup(school, classes, year, member):
-    """Inventory on (with Fees). Mrs Sarpong keeps the store; Mr Asare teaches (a staff
-    record with a sign-in); Efua is in JHS 1A."""
     school.allowed_modules = [*school.allowed_modules, "inventory"]
     school.save(update_fields=["allowed_modules"])
     cache.clear()
@@ -83,7 +77,6 @@ def test_stock_movements_and_low_stock(setup, sign_in):
     out = store.post(f"{url}/issued/", {"quantity": 500, "staff": teacher}, format="json")
     assert out.json()["code"] == "not_enough"
 
-    # Down to the reorder level: the storekeeper is told once, until it's back above.
     store.post(f"{url}/issued/", {"quantity": 130, "staff": teacher}, format="json")
     low = Notification.objects.filter(recipient=setup["accounts"]["store"].user)
     assert [n.title for n in low] == ["Low stock · Exercise book (A4)"]
@@ -96,7 +89,6 @@ def test_stock_movements_and_low_stock(setup, sign_in):
     assert [m["kind"] for m in detail["movements"]][:2] == ["adjusted", "written_off"]
     assert store.delete(f"{url}/").json()["code"] == "has_movements"
 
-    # A teacher sees the catalogue (not the movements) and can't record stock.
     teacher_client = sign_in(setup["accounts"]["teacher"])
     assert "movements" not in teacher_client.get(f"{url}/").json()
     assert (
@@ -111,7 +103,6 @@ def test_student_items_are_charged_on_the_fees_invoice(setup, sign_in, year):
     item = _item(store, name="School sweater", category="Uniforms", price="85.00", opening=10)
     efua = setup["efua"]
     url = f"{API}/items/{item['id']}"
-    # No invoice yet: the charge is kept on the issue for later.
     early = store.post(
         f"{url}/issued/", {"quantity": 1, "student": str(efua.public_id)}, format="json"
     ).json()
@@ -236,7 +227,6 @@ def test_the_asset_register(setup, sign_in):
     assert store.get(f"{API}/assets/").json()["count"] == 1
     assert store.get(f"{API}/assets/", {"status": "all"}).json()["count"] == 2
 
-    # The teacher sees the laptop in their care, and nothing else.
     client = sign_in(setup["accounts"]["teacher"])
     theirs = client.get(f"{API}/assets/").json()["results"]
     assert [a["tag"] for a in theirs] == ["AST-00001"]

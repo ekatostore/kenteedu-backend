@@ -1,5 +1,3 @@
-"""Lesson notes background job: the reminder on the day notes are due."""
-
 import logging
 
 from celery import shared_task
@@ -11,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def remind_due_notes() -> int:
-    """Celery beat runs this every morning; it only sends on each school's due day."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -25,6 +22,6 @@ def remind_due_notes() -> int:
         try:
             with school_scope(pk) as school:
                 reminded += services.due_reminders(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Lesson note reminders failed for school %s", pk)
     return reminded

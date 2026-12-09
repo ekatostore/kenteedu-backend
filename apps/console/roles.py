@@ -1,12 +1,5 @@
-"""Platform staff roles and what each may do. Pure Python, reviewed in pull requests.
-
-Permissions are plain strings checked by the API. Some belong to later phases (schools,
-databases, billing, support sign-in); they're listed now so the table is complete.
-"""
-
 from dataclasses import dataclass
 
-# --- permissions -------------------------------------------------------------------------
 OVERVIEW_VIEW = "overview.view"
 ONBOARDING_VIEW = "onboarding.view"
 ONBOARDING_MANAGE = "onboarding.manage"
@@ -18,16 +11,15 @@ AUDIT_EXPORT = "audit.export"
 AUDIT_VIEW_IP = "audit.view_ip"
 SETTINGS_VIEW = "settings.view"
 SETTINGS_MANAGE = "settings.manage"
-# Later phases
 SCHOOLS_VIEW = "schools.view"
 SCHOOLS_MANAGE = "schools.manage"
 DATABASES_MANAGE = "databases.manage"
 BILLING_VIEW = "billing.view"
 BILLING_MANAGE = "billing.manage"
 SUPPORT_SIGN_IN = "support.sign_in"
-SCHOOL_ADMINS_RESET = "schools.reset_admin_password"  # send a school admin a reset link
+SCHOOL_ADMINS_RESET = "schools.reset_admin_password"
 NEWSLETTERS_VIEW = "newsletters.view"
-NEWSLETTERS_MANAGE = "newsletters.manage"  # write, test, schedule and send
+NEWSLETTERS_MANAGE = "newsletters.manage"
 
 ALL_PERMISSIONS: frozenset[str] = frozenset(
     {
@@ -54,7 +46,6 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(
     }
 )
 
-# --- roles -------------------------------------------------------------------------------
 SUPER_ADMIN = "super_admin"
 DEVELOPER = "developer"
 SUPPORT = "support"
@@ -64,7 +55,7 @@ BILLING = "billing"
 @dataclass(frozen=True)
 class RoleInfo:
     label: str
-    summary: str  # "Can do" on Team & access
+    summary: str
     permissions: frozenset[str]
 
 

@@ -1,11 +1,3 @@
-"""Printable timetables (G2): a class's or a teacher's week on an A4 landscape page, in the
-report cards' Kente style; "all classes" or "all teachers" puts one week on each page.
-
-Rows are the school day's periods; breaks and lunch run across the week as one band. Each
-lesson shows the subject, and the teacher (a class's week) or the class (a teacher's
-week), with the room when it isn't the class's own.
-"""
-
 import io
 from dataclasses import dataclass, field
 
@@ -26,10 +18,10 @@ SOFT = colors.HexColor("#F6F1E4")
 
 @dataclass
 class Week:
-    title: str  # "JHS 1A" or "Mr Kojo Asare"
-    subtitle: str  # "Class teacher: …" or "24 lessons a week"
-    lessons: list = field(default_factory=list)  # timetable.Lesson rows
-    show: str = "teacher"  # what each cell names besides the subject: "teacher" or "class"
+    title: str
+    subtitle: str
+    lessons: list = field(default_factory=list)
+    show: str = "teacher"
 
 
 def _cell(lesson, show: str, styles) -> Paragraph:

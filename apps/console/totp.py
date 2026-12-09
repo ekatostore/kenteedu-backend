@@ -1,9 +1,3 @@
-"""Time-based one-time passwords (RFC 6238) for authenticator apps. Pure Python.
-
-SHA-1, 30-second steps and 6 digits: the settings every authenticator app supports
-(Google Authenticator, Microsoft Authenticator, 1Password, Authy...).
-"""
-
 import base64
 import hashlib
 import hmac
@@ -15,11 +9,10 @@ from urllib.parse import quote, urlencode
 
 STEP_SECONDS = 30
 DIGITS = 6
-SECRET_BYTES = 20  # 160 bits, as RFC 4226 recommends
+SECRET_BYTES = 20
 
 
 def new_secret() -> str:
-    """A base32 secret without padding, e.g. 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'."""
     return base64.b32encode(secrets.token_bytes(SECRET_BYTES)).decode().rstrip("=")
 
 
@@ -40,7 +33,6 @@ def step_at(timestamp: float) -> int:
 
 
 def normalise_code(code: str) -> str | None:
-    """'123 456' / '123-456' → '123456'. None if it isn't 6 digits."""
     cleaned = re.sub(r"[\s-]", "", code or "")
     return cleaned if re.fullmatch(rf"\d{{{DIGITS}}}", cleaned) else None
 
@@ -53,11 +45,6 @@ def verify(
     window: int = 1,
     last_used_step: int | None = None,
 ) -> int | None:
-    """The time step the code belongs to, or None if it's wrong, expired or already used.
-
-    Accepts the current step and `window` steps either side (clock drift). Steps at or
-    before `last_used_step` are rejected, so a code can't be replayed.
-    """
     candidate = normalise_code(code)
     if candidate is None or not secret:
         return None
@@ -71,7 +58,6 @@ def verify(
 
 
 def provisioning_uri(secret: str, *, account: str, issuer: str) -> str:
-    """otpauth:// link for a QR code (the frontend draws the QR)."""
     label = quote(f"{issuer}:{account}")
     query = urlencode(
         {

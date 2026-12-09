@@ -1,6 +1,3 @@
-"""Security review (3 Dec 2026): an uploaded SVG logo is kept only if it can't run or load
-anything, however the forbidden parts are spelt. Pure Python."""
-
 import pytest
 
 from apps.school import logos

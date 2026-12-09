@@ -1,10 +1,3 @@
-"""Closing a term and starting the next (screen 06/12: Checks → Carry over → Confirm).
-
-Closing locks the term's attendance and results (services/terms.ensure_open). Closing a
-year's last term starts the new year: it becomes current and the old year read-only. Then
-promotion (people, screen 05/08) moves students into the new year's classes.
-"""
-
 from datetime import date
 
 from django.db.models import Count
@@ -125,7 +118,6 @@ def _fees(following: Term | None) -> dict | None:
 
 
 def checks(term: Term, *, school, today: date | None = None) -> list[dict]:
-    """ "Before you close": warnings don't block closing ("Close term anyway")."""
     today = today or timezone.localdate()
     classes = _classes_with_students(term)
     found = [_registers(term, classes, today), _grades(term, classes), _report_cards(term, classes)]
@@ -270,7 +262,7 @@ def close(term: Term, data: dict, *, school, by=None, request=None) -> dict:
             cleared = ClassSubject.objects.exclude(teacher=None).update(teacher=None)
             cleared += SchoolClass.objects.exclude(class_teacher=None).update(class_teacher=None)
         if new_year is not None:
-            years.make_current(new_year)  # the old year becomes read-only
+            years.make_current(new_year)
         record_event(
             "academics.term_closed",
             actor=by,

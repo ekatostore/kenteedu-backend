@@ -1,10 +1,3 @@
-"""Run the default-data seeders on existing school databases. Seeders only add what's
-missing, so this is safe to run any time (and after migrate_schools on each deploy).
-
-    python manage.py seed_schools            # every live school
-    python manage.py seed_schools northbridge
-"""
-
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
@@ -34,7 +27,6 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Seeded {count} school(s)."))
 
     def _admin_account(self, school) -> None:
-        """Schools set up before accounts existed: give the first admin an account."""
         from apps.access.models import Role, SchoolAccount
 
         user = get_user_model().objects.filter(email__iexact=school.admin_email).first()

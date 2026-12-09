@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 import pytest
 
 from apps.access import devices, passwords, permissions

@@ -1,11 +1,3 @@
-"""Building blocks every other app's models use.
-
-- TimeStampedModel: created_at / updated_at.
-- SoftDeleteModel: "deleting" a row hides it instead (Settings → Recycle bin restores it).
-- BaseModel: both, plus a random public_id to use in URLs instead of the database id.
-- ReferenceCounter: human-friendly numbers such as REQ-2026-0148.
-"""
-
 import uuid
 
 from django.conf import settings
@@ -23,7 +15,6 @@ class TimeStampedModel(models.Model):
 
 class SoftDeleteQuerySet(models.QuerySet):
     def delete(self):  # type: ignore[override]
-        """Bulk delete hides rows instead of removing them."""
         return self.update(deleted_at=timezone.now())
 
     def hard_delete(self):
@@ -40,8 +31,6 @@ class SoftDeleteQuerySet(models.QuerySet):
 
 
 class AliveManager(models.Manager.from_queryset(SoftDeleteQuerySet)):  # type: ignore[misc]
-    """The default manager: deleted rows are invisible unless you ask for them."""
-
     def get_queryset(self):
         return super().get_queryset().filter(deleted_at__isnull=True)
 
@@ -66,8 +55,6 @@ class SoftDeleteModel(models.Model):
 
     class Meta:
         abstract = True
-        # Related lookups (message.deleted_by, reverse relations) use Django's plain base
-        # manager, so they still find soft-deleted rows. Lists and .get() hide them.
 
     @property
     def is_deleted(self) -> bool:
@@ -101,8 +88,6 @@ class BaseModel(TimeStampedModel, SoftDeleteModel):
 
 
 class ReferenceCounter(models.Model):
-    """Last number used per prefix and year. Rows are locked while a number is taken."""
-
     prefix = models.CharField(max_length=10)
     year = models.PositiveSmallIntegerField()
     last_value = models.PositiveIntegerField(default=0)
@@ -117,12 +102,10 @@ class ReferenceCounter(models.Model):
 
 
 def format_reference(prefix: str, year: int, number: int) -> str:
-    """('REQ', 2026, 148) → 'REQ-2026-0148'. Grows past four digits if ever needed."""
     return f"{prefix}-{year}-{number:04d}"
 
 
 def next_number(prefix: str, *, year: int = 0, using: str = "default") -> int:
-    """Take the next number in a sequence. Safe when requests arrive together."""
     with transaction.atomic(using=using):
         counter, _ = (
             ReferenceCounter.objects.using(using)
@@ -135,6 +118,5 @@ def next_number(prefix: str, *, year: int = 0, using: str = "default") -> int:
 
 
 def next_reference(prefix: str, *, using: str = "default") -> str:
-    """Take the next number for this prefix and year: 'REQ-2026-0148'."""
     year = timezone.localdate().year
     return format_reference(prefix, year, next_number(prefix, year=year, using=using))

@@ -1,14 +1,3 @@
-"""Library: the catalogue (books and their numbered copies), lending and returns at the
-desk, renewals, lost or damaged copies (charged on the student's fees invoice), overdue
-reminders, and the settings.
-
-Who does what:
-- The librarian and admins (roles that can create library records) keep the catalogue and
-  work the desk; they see every loan.
-- Everyone with the library's view permission searches the catalogue. Staff see the loans
-  of the books they borrowed, parents their children's, students their own.
-"""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -47,15 +36,10 @@ def short(day: date) -> str:
 
 
 def desk(account) -> bool:
-    """The librarian and admins: they keep the catalogue and lend books."""
     return "create" in account.permission_map().get("library", [])
 
 
-# --- the catalogue -----------------------------------------------------------------------------
-
-
 def _numbers(count: int, settings: LibrarySettings) -> list[str]:
-    """The next `count` accession numbers (LIB-00001…), skipping any already taken."""
     found, number = [], settings.next_number
     taken = set(Copy.objects.values_list("accession_number", flat=True))
     while len(found) < count:
@@ -69,7 +53,6 @@ def _numbers(count: int, settings: LibrarySettings) -> list[str]:
 
 
 def add_copies(book: Book, *, count: int = 0, numbers=None, acquired_on=None, account=None):
-    """Copies numbered automatically (`count`) or with the numbers on their labels."""
     numbers = [n.strip().upper() for n in (numbers or []) if n.strip()]
     if not numbers and not 1 <= count <= MAX_COPIES_AT_ONCE:
         raise ApiError(
@@ -187,7 +170,6 @@ def find_copy(number: str) -> Copy | None:
 
 
 def availability(books) -> dict:
-    """book pk → (copies, available)."""
     rows = (
         Copy.objects.filter(book__in=books)
         .exclude(status=Copy.Status.WITHDRAWN)
@@ -195,9 +177,6 @@ def availability(books) -> dict:
         .annotate(total=Count("pk"), free=Count("pk", filter=Q(status=Copy.Status.AVAILABLE)))
     )
     return {r["book_id"]: (r["total"], r["free"]) for r in rows}
-
-
-# --- borrowers ------------------------------------------------------------------------------
 
 
 def limits(kind: str, settings: LibrarySettings) -> tuple[int, int]:
@@ -212,8 +191,6 @@ def open_loans(*, student=None, staff=None):
 
 
 def borrowers(q: str, *, limit: int = 10, account=None) -> list[dict]:
-    """Students and staff matching every word, with what they have out (of the campuses in
-    force, G4)."""
     words = q.split()[:4]
     if not words:
         return []
@@ -283,9 +260,6 @@ def borrowers(q: str, *, limit: int = 10, account=None) -> list[dict]:
                 }
             )
     return rows
-
-
-# --- the desk ------------------------------------------------------------------------------------
 
 
 def lend(
@@ -432,8 +406,6 @@ def lost(account, loan: Loan, *, note: str = "", charge=None, school=None, reque
 
 
 def _charge(school, loan: Loan, amount: Decimal, description: str) -> None:
-    """Add the charge to the student's latest unpaid-or-open invoice when Fees is on;
-    otherwise (or for staff) it's noted on the loan for the office to collect."""
     if amount <= 0:
         raise ApiError("A charge is above zero.", code="invalid", extra={"charge": ["Above zero."]})
     loan.charge = amount
@@ -491,9 +463,6 @@ def renew(account, loan: Loan, *, due_on: date | None = None, request=None) -> L
     return loan
 
 
-# --- who sees which loans -------------------------------------------------------------------
-
-
 def visible_loans(account):
     loans = Loan.objects.select_related("copy__book", "student", "staff", "issued_by")
     scope = account.role.data_scope
@@ -501,18 +470,13 @@ def visible_loans(account):
         (scope == "all" or account.role.is_system)
         and "view" in account.permission_map().get("library", [])
     ):
-        return limit_people(account, loans)  # Multi-Campus (G4): their campuses' borrowers
+        return limit_people(account, loans)
     if scope in {"own_children", "self"}:
         return loans.filter(student__in=students_for(account))
     return loans.filter(staff__account=account)
 
 
-# --- reminders -------------------------------------------------------------------------------
-
-
 def remind_overdue(school, today: date | None = None) -> int:
-    """Once the day after the due day, then once a week: the student's family (and the
-    student's own account), or the member of staff."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import LIBRARY_OVERDUE
 
@@ -568,7 +532,6 @@ def remind_overdue(school, today: date | None = None) -> int:
 
 
 def summary(account=None) -> dict:
-    """The catalogue is the school's; the loans are the campuses in force (G4)."""
     today = timezone.localdate()
     copies = Copy.objects.exclude(status=Copy.Status.WITHDRAWN)
     out = Loan.objects.filter(outcome=Loan.Outcome.OUT)

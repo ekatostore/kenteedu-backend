@@ -1,6 +1,3 @@
-"""Checks for academic years, terms and grading scales. Pure Python: each returns a list of
-problems (empty when fine) so the API can show them all at once."""
-
 import math
 from dataclasses import dataclass
 from datetime import date
@@ -17,7 +14,6 @@ class TermDates:
 
 
 def year_name_problems(name: str) -> list[str]:
-    """'2026/2027' — two consecutive years."""
     parts = name.strip().split("/")
     if len(parts) != 2 or not all(p.isdigit() and len(p) == 4 for p in parts):
         return ["Write the academic year as 2026/2027."]
@@ -54,7 +50,6 @@ def term_problems(starts_on: date, ends_on: date, terms: list[TermDates]) -> lis
 
 
 def week_of_term(term_starts_on: date, today: date) -> int:
-    """'Week 12' in the header: week 1 is the week the term starts (Monday-based)."""
     start_monday = term_starts_on.toordinal() - term_starts_on.weekday()
     today_monday = today.toordinal() - today.weekday()
     return max(1, (today_monday - start_monday) // 7 + 1)
@@ -68,7 +63,6 @@ class BandInput:
 
 
 def band_problems(bands: list[BandInput]) -> list[str]:
-    """Grades must cover 0–100 exactly once (screen 15: "Ranges cover 0 – 100 with no gaps")."""
     if not bands:
         return ["Add at least one grade."]
     problems = []
@@ -111,7 +105,7 @@ def round_score(score: float, rounding: str) -> float:
         return float(math.floor(score))
     if rounding == "one_decimal":
         return math.floor(score * 10 + 0.5) / 10
-    return float(math.floor(score + 0.5))  # nearest; .5 goes up (not banker's rounding)
+    return float(math.floor(score + 0.5))
 
 
 def grade_for(score: float, bands: list[BandInput], rounding: str = "nearest") -> str | None:
@@ -119,6 +113,5 @@ def grade_for(score: float, bands: list[BandInput], rounding: str = "nearest") -
     for band in bands:
         if band.low <= value <= band.high:
             return band.grade
-    # one_decimal can land between bands (79.5 with 70–79 / 80–100): use the lower band.
     below = [b for b in bands if b.high < value]
     return max(below, key=lambda b: b.high).grade if below else None

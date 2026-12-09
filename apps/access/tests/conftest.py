@@ -1,6 +1,3 @@
-"""Fixtures for the school API: a school served at northbridge.example.test whose database
-is the test school database (settings.TEST_SCHOOL_PK)."""
-
 import re
 
 import pytest
@@ -14,8 +11,6 @@ PASSWORD = "Northbridge#2026"
 
 
 class SchoolClient(APIClient):
-    """Talks to the school's address and runs the jobs a request queues (SMS, email)."""
-
     def __init__(self, **defaults):
         super().__init__(HTTP_HOST=HOST, **defaults)
 
@@ -26,8 +21,6 @@ class SchoolClient(APIClient):
 
 @pytest.fixture
 def school():
-    """The school (platform database) with its roles seeded (school database). The whole
-    test runs inside the school database, like a request does."""
     from apps.access.models import Role
     from apps.tenancy import statuses
     from apps.tenancy.context import use_school_database
@@ -73,8 +66,6 @@ _AUTO = object()
 
 @pytest.fixture
 def member(school):
-    """member("teacher", phone=...) → an active SchoolAccount with a password. It gets an
-    email address unless you pass email=None (a phone-only parent, say)."""
     from apps.access.models import Role, SchoolAccount
     from apps.accounts.models import User
 
@@ -109,7 +100,6 @@ def last_code(outbox) -> str:
 
 @pytest.fixture
 def sign_in(sms_outbox):
-    """sign_in(account) → a SchoolClient signed in as them (through two-step if needed)."""
 
     def go(account, *, password=PASSWORD):
         client = SchoolClient()

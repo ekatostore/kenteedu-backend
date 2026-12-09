@@ -1,13 +1,3 @@
-"""Settings → Recycle bin (09/06): what was deleted in the last KEEP_DAYS days, to restore
-or delete for good.
-
-"Deleting" most records only hides them (apps.core.models.SoftDeleteModel). The kinds below
-are the ones people delete from the app; each item's id is "<kind>:<public id>". Records
-deleted together with their parent (a grade level's classes) are listed under the parent and
-come back with it. Every morning, items older than KEEP_DAYS are deleted for good
-(apps.school.tasks.empty_recycle_bin) unless something still uses them.
-"""
-
 import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -23,31 +13,30 @@ from apps.core.models import SoftDeleteModel
 from apps.tenancy.context import atomic, database_alias
 
 KEEP_DAYS = 30
-TOGETHER = timedelta(seconds=10)  # "deleted at the same time" as its parent
-PER_KIND = 500  # most a kind lists
+TOGETHER = timedelta(seconds=10)
+PER_KIND = 500
 
 
 @dataclass(frozen=True)
 class Kind:
     key: str
     label: str
-    model: str  # "app_label.Model"
-    search: tuple[str, ...] = ("name",)  # fields the search box looks in
+    model: str
+    search: tuple[str, ...] = ("name",)
     name: Callable[[models.Model], str] = str
     detail: Callable[[models.Model], str] = lambda obj: ""
     related: tuple[str, ...] = ()
-    parent: str = ""  # the foreign key to a parent kind
-    children: tuple[tuple[str, str], ...] = ()  # (kind key, its foreign key to this)
-    note: str = ""  # what restoring doesn't bring back
+    parent: str = ""
+    children: tuple[tuple[str, str], ...] = ()
+    note: str = ""
     on_restore: Callable[[models.Model], None] | None = None
-    on_purge: Callable[[models.Model], None] | None = None  # after it's gone for good
+    on_purge: Callable[[models.Model], None] | None = None
 
     def model_class(self) -> type[models.Model]:
         return django_apps.get_model(self.model)
 
 
 def _draft_again(announcement) -> None:
-    """A scheduled announcement comes back as a draft: its time may have passed."""
     if announcement.status in ("scheduled", "sending"):
         announcement.status = "draft"
         announcement.scheduled_for = None
@@ -55,11 +44,9 @@ def _draft_again(announcement) -> None:
 
 
 def _drop_file(document) -> None:
-    """A document deleted for good: its file goes from storage too."""
     from apps.documents import storage
 
     if storage.configured():
-        # An orphaned file costs a little storage, nothing more.
         with contextlib.suppress(storage.StorageError):
             storage.get_storage().delete(document.storage_key)
 
@@ -89,7 +76,7 @@ KINDS: dict[str, Kind] = {
             "class",
             "Class",
             "academics.SchoolClass",
-            search=("level__name", "section"),  # a class's name is its level's + section
+            search=("level__name", "section"),
             detail=lambda obj: obj.level.name,
             related=("level",),
             parent="level",
@@ -163,7 +150,7 @@ KINDS: dict[str, Kind] = {
 
 
 class BinError(Exception):
-    """Why one item couldn't be restored or deleted (a sentence)."""
+    pass
 
 
 @dataclass
@@ -217,7 +204,7 @@ def _deleted(kind: Kind):
         .all_objects.filter(deleted_at__isnull=False)
         .select_related("deleted_by", *kind.related)
     )
-    if kind.key == "role":  # KenteEdu support's hidden role (apps.support) is never "deleted"
+    if kind.key == "role":
         from apps.access.permissions import SUPPORT_ROLE
 
         found = found.exclude(key=SUPPORT_ROLE)
@@ -225,7 +212,6 @@ def _deleted(kind: Kind):
 
 
 def _children(kind: Kind, obj) -> list[models.Model]:
-    """Rows of child kinds deleted together with obj."""
     found = []
     for child_key, fk in kind.children:
         rows = (
@@ -242,7 +228,6 @@ def _children(kind: Kind, obj) -> list[models.Model]:
 
 
 def items(*, search: str = "", kind: str = "") -> list[Item]:
-    """Everything in the bin, newest deletion first."""
     chosen = [KINDS[kind]] if kind else list(KINDS.values())
     found: list[Item] = []
     for each in chosen:
@@ -255,14 +240,13 @@ def items(*, search: str = "", kind: str = "") -> list[Item]:
         for obj in rows.order_by("-deleted_at")[:PER_KIND]:
             parent = getattr(obj, each.parent) if each.parent else None
             if parent is not None and _together(parent.deleted_at, obj.deleted_at):
-                continue  # it comes back with its parent
+                continue
             found.append(Item(each, obj, linked=len(_children(each, obj)) if each.children else 0))
     found.sort(key=lambda item: item.obj.deleted_at, reverse=True)
     return found
 
 
 def counts() -> dict[str, int]:
-    """The Type filter's counts (the whole bin)."""
     return {key: n for key, n in ((k, len(items(kind=k))) for k in KINDS) if n}
 
 
@@ -273,7 +257,7 @@ def find(item_id: str) -> Item:
         raise BinError("That isn’t something the recycle bin keeps.")
     try:
         obj = _deleted(kind).filter(public_id=public_id).first()
-    except Exception:  # not a UUID
+    except Exception:
         obj = None
     if obj is None:
         raise BinError("It’s no longer in the recycle bin.")
@@ -281,9 +265,8 @@ def find(item_id: str) -> Item:
 
 
 def _deleted_owner(obj) -> str | None:
-    """A sentence if obj points at a record that is itself deleted (restore that first)."""
     for fk in obj._meta.concrete_fields:
-        if not isinstance(fk, models.ForeignKey) or fk.null:  # optional links can wait
+        if not isinstance(fk, models.ForeignKey) or fk.null:
             continue
         target = fk.related_model
         if not issubclass(target, SoftDeleteModel):
@@ -348,7 +331,6 @@ def _failure(item_id: str, message: str) -> dict:
 
 
 def _still_used(obj) -> bool:
-    """Would deleting obj for good take records that are still in use with it?"""
     collector = Collector(using=database_alias(), origin=obj)
     try:
         collector.collect([obj])
@@ -376,7 +358,7 @@ def purge(ids: list[str], *, by=None, actor_label: str = "", request=None) -> Ou
                     f"Other records still use {item.name}, so it can’t be deleted for good."
                 )
             with atomic():
-                record_event(  # first, while the record still has its id
+                record_event(
                     "recycle_bin.purged",
                     actor=by,
                     actor_label=actor_label,
@@ -400,13 +382,12 @@ def purge(ids: list[str], *, by=None, actor_label: str = "", request=None) -> Ou
 
 
 def empty_old(now: datetime | None = None) -> int:
-    """Delete for good what has been in the bin for KEEP_DAYS (the daily job)."""
     cutoff = (now or timezone.now()) - timedelta(days=KEEP_DAYS)
     old = []
     for kind in KINDS.values():
         for obj in _deleted(kind).filter(deleted_at__lt=cutoff).order_by("deleted_at"):
             parent = getattr(obj, kind.parent) if kind.parent else None
             if parent is not None and _together(parent.deleted_at, obj.deleted_at):
-                continue  # goes with its parent
+                continue
             old.append(Item(kind, obj).id)
     return len(purge(old, actor_label=SYSTEM).done) if old else 0

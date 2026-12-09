@@ -1,5 +1,3 @@
-"""Hostel API (school addresses; the optional Hostel module)."""
-
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -106,7 +104,6 @@ def _detail(view, hostel: Hostel) -> dict:
     if view.account.role.data_scope in {"own_children", "self"}:
         boarders = boarders.filter(student__in=students_for(view.account))
     elif not services.on_staff(view.account, hostel):
-        # Multi-Campus (G4): the office sees its campuses' boarders; house staff their house.
         boarders = limit_students(view.account, boarders, "student")
     boarders = boarders.order_by("room__position", "room__name", "bed", "student__last_name")
     rows = _boarders(boarders)
@@ -167,7 +164,7 @@ class BoarderListView(SchoolViewMixin, APIView):
             if self.account.role.data_scope in {"own_children", "self"}:
                 rows = rows.filter(student__in=students_for(self.account))
         else:
-            rows = limit_students(self.account, rows, "student")  # Multi-Campus (G4)
+            rows = limit_students(self.account, rows, "student")
         if params.get("hostel"):
             rows = rows.filter(hostel__public_id=params["hostel"])
         if params.get("room"):
@@ -234,9 +231,6 @@ EXEAT_SHOWS = ("current", "upcoming", "out", "late", "back", "all")
 
 
 class ExeatListView(SchoolViewMixin, APIView):
-    """House staff grant exeats for their hostel's boarders (the service checks that), so
-    this needs only the view permission."""
-
     permission_required = VIEW
 
     @extend_schema(
@@ -256,7 +250,7 @@ class ExeatListView(SchoolViewMixin, APIView):
         now = timezone.now()
         show = params.get("show") or "current"
         live = rows.filter(cancelled_at__isnull=True, returned_at__isnull=True)
-        if show == "current":  # waiting to go or out
+        if show == "current":
             rows = live
         elif show == "upcoming":
             rows = live.filter(left_at__isnull=True)
@@ -330,8 +324,6 @@ class ExeatActionView(SchoolViewMixin, APIView):
 
 
 class RollCallView(SchoolViewMixin, APIView):
-    """The nightly roll call: the house staff (or the office) mark each boarder."""
-
     permission_required = VIEW
 
     def _data(self, hostel, day):
@@ -377,8 +369,6 @@ class RollCallView(SchoolViewMixin, APIView):
 
 
 class FamilyView(SchoolViewMixin, APIView):
-    """Parents and students: each child's hostel, room and house staff, and their exeats."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="My children's boarding")

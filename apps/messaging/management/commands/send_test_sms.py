@@ -1,5 +1,3 @@
-"""Check the SMS setup: python manage.py send_test_sms 0241234567"""
-
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone

@@ -1,13 +1,3 @@
-"""Lesson notes, in each school's own database (TENANT_APP_LABELS).
-
-A lesson note is a teacher's plan for one subject for one teaching week, for one class or
-several streams of the same level (JHS 1A and 1B). It follows the NaCCA standards-based
-format: strand, sub-strand, content standard, indicators, competencies, materials (TLMs),
-and each lesson in three phases (starter, new learning, reflection). Teachers submit it
-before the week starts; the subject's head of department or an admin approves it or sends
-it back with a comment.
-"""
-
 from django.conf import settings
 from django.db import models
 
@@ -29,7 +19,6 @@ class LessonNote(BaseModel):
         "access.SchoolAccount", on_delete=models.PROTECT, related_name="lesson_notes"
     )
 
-    # The curriculum (NaCCA): what the week's lessons cover.
     strand = models.CharField(max_length=200, blank=True)
     sub_strand = models.CharField(max_length=200, blank=True)
     content_standard = models.TextField(blank=True)
@@ -41,7 +30,6 @@ class LessonNote(BaseModel):
     key_words = models.CharField(max_length=300, blank=True)
     materials = models.TextField(blank=True, help_text="Teaching and learning materials (TLMs).")
     references = models.TextField(blank=True)
-    # Each lesson: {"date", "duration", "starter", "main", "reflection", "assessment"}.
     lessons = models.JSONField(default=list, blank=True)
     subject_notes = models.TextField(blank=True, help_text="The notes learners copy or study.")
 
@@ -66,8 +54,6 @@ class LessonNote(BaseModel):
 
 
 class LessonNoteSettings(TimeStampedModel):
-    """One row per school: when notes are due, and whether teachers are reminded."""
-
     due_weekday = models.PositiveSmallIntegerField(
         default=4, help_text="0 = Monday … 6 = Sunday, in the week before the notes' week."
     )

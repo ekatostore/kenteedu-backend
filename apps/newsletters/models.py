@@ -1,13 +1,3 @@
-"""Newsletters, in both kinds of database (SHARED_APP_LABELS):
-
-- in a school's database: the school's newsletters to its parents and staff;
-- in the platform database: KenteEdu's newsletters to school admins (the console).
-
-The same tables serve both, so the builder, sending, unsubscribing and the stats are one
-piece of code. Unsubscribes are per database: leaving one school's newsletter doesn't touch
-another school's, nor KenteEdu's.
-"""
-
 import uuid
 
 from django.conf import settings
@@ -23,18 +13,18 @@ class Newsletter(BaseModel):
         SENDING = "sending", "Sending"
         SENT = "sent", "Sent"
 
-    title = models.CharField(max_length=150)  # the sender's own name for it
+    title = models.CharField(max_length=150)
     subject = models.CharField(max_length=150, blank=True)
-    preheader = models.CharField(max_length=150, blank=True)  # the inbox's preview line
-    blocks = models.JSONField(default=list)  # see blocks.py
-    audience = models.JSONField(default=dict)  # see audience.py
+    preheader = models.CharField(max_length=150, blank=True)
+    blocks = models.JSONField(default=list)
+    audience = models.JSONField(default=dict)
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True
     )
     scheduled_for = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
-    recipient_count = models.PositiveIntegerField(default=0)  # set when sending starts
+    recipient_count = models.PositiveIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -50,8 +40,6 @@ class Newsletter(BaseModel):
 
 
 class NewsletterRecipient(TimeStampedModel):
-    """One person a newsletter went to, and what happened to it (Resend's webhooks)."""
-
     class Status(models.TextChoices):
         QUEUED = "queued", "Waiting"
         SKIPPED = "skipped", "Not sent (unsubscribed)"
@@ -64,17 +52,17 @@ class NewsletterRecipient(TimeStampedModel):
     newsletter = models.ForeignKey(Newsletter, on_delete=models.CASCADE, related_name="recipients")
     email = models.EmailField()
     name = models.CharField(max_length=150, blank=True)
-    kind = models.CharField(max_length=10)  # parent, staff, admin
-    label = models.CharField(max_length=150, blank=True)  # KenteEdu's: the school's name
+    kind = models.CharField(max_length=10)
+    label = models.CharField(max_length=150, blank=True)
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.QUEUED, db_index=True
     )
-    message_id = models.CharField(max_length=100, blank=True, db_index=True)  # Resend's id
+    message_id = models.CharField(max_length=100, blank=True, db_index=True)
     error = models.CharField(max_length=300, blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
-    opened_at = models.DateTimeField(null=True, blank=True)  # first open
-    clicked_at = models.DateTimeField(null=True, blank=True)  # first click
+    opened_at = models.DateTimeField(null=True, blank=True)
+    clicked_at = models.DateTimeField(null=True, blank=True)
     opens = models.PositiveIntegerField(default=0)
     clicks = models.PositiveIntegerField(default=0)
     unsubscribed_at = models.DateTimeField(null=True, blank=True)
@@ -87,8 +75,6 @@ class NewsletterRecipient(TimeStampedModel):
 
 
 class NewsletterLink(models.Model):
-    """Clicks per link in a newsletter (the report's "Top links")."""
-
     newsletter = models.ForeignKey(Newsletter, on_delete=models.CASCADE, related_name="links")
     url = models.TextField()
     url_hash = models.CharField(max_length=64)
@@ -105,14 +91,12 @@ class NewsletterLink(models.Model):
 
 
 class Unsubscribe(TimeStampedModel):
-    """Addresses that don't get newsletters from this sender any more."""
-
     class Reason(models.TextChoices):
         UNSUBSCRIBED = "unsubscribed", "Unsubscribed"
         COMPLAINED = "complained", "Marked as spam"
         BOUNCED = "bounced", "Address doesn’t work"
 
-    email = models.EmailField(unique=True)  # lower case
+    email = models.EmailField(unique=True)
     name = models.CharField(max_length=150, blank=True)
     reason = models.CharField(max_length=15, choices=Reason.choices)
     newsletter = models.ForeignKey(
@@ -124,9 +108,6 @@ class Unsubscribe(TimeStampedModel):
 
 
 class NewsletterImage(TimeStampedModel):
-    """A picture in an image block, in the documents storage. Served publicly (emails load
-    it), so the address carries a random id."""
-
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     key = models.CharField(max_length=200)
     content_type = models.CharField(max_length=20)

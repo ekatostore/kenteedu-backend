@@ -10,7 +10,7 @@ def test_cipher_round_trip_and_randomised_output():
     cipher = FieldCipher("a-long-random-key")
     first = cipher.encrypt("JBSWY3DPEHPK3PXP")
     assert cipher.decrypt(first) == "JBSWY3DPEHPK3PXP"
-    assert cipher.encrypt("JBSWY3DPEHPK3PXP") != first  # random IV
+    assert cipher.encrypt("JBSWY3DPEHPK3PXP") != first
 
 
 def test_cipher_rotation_keeps_old_data_readable():

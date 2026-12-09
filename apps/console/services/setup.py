@@ -1,5 +1,3 @@
-"""Invitation and 2-step-reset links: create, email, open, complete."""
-
 import logging
 
 from django.conf import settings
@@ -48,7 +46,6 @@ def invite(*, email: str, full_name: str, role: str, by: StaffAccount, request=N
     if StaffAccount.objects.filter(user__email__iexact=email).exists():
         raise serializers.ValidationError({"email": ["This person is already on the team."]})
     with transaction.atomic():
-        # One open invitation per email: a new one replaces the old.
         StaffSetupLink.objects.filter(
             email__iexact=email,
             purpose=StaffSetupLink.Purpose.INVITE,
@@ -111,10 +108,6 @@ def revoke(link: StaffSetupLink, *, by: StaffAccount, request=None) -> None:
 
 
 def reset_two_step(account: StaffAccount, *, by: StaffAccount | None, request=None) -> str:
-    """Turn off the person's authenticator, end their sessions and email a setup link.
-
-    Returns the link (management commands print it when no email can be sent).
-    """
     with transaction.atomic():
         StaffSetupLink.objects.filter(
             account=account,
@@ -151,9 +144,6 @@ def reset_two_step(account: StaffAccount, *, by: StaffAccount | None, request=No
     return setup_url(token)
 
 
-# --- the person opening the link ---------------------------------------------------------
-
-
 def find_link(token: str) -> StaffSetupLink:
     link = (
         StaffSetupLink.objects.select_related("account__user")
@@ -166,7 +156,6 @@ def find_link(token: str) -> StaffSetupLink:
 
 
 def inspect(token: str) -> tuple[StaffSetupLink, str]:
-    """The link's details plus the authenticator secret to scan (created on first open)."""
     with transaction.atomic():
         link = StaffSetupLink.objects.select_for_update().get(pk=find_link(token).pk)
         if not link.pending_totp_secret:
@@ -183,8 +172,6 @@ def _check_password(password: str, user) -> None:
 
 
 def complete(request, *, token: str, password: str, code: str, full_name: str = ""):
-    """Finish an invitation (set name, password and authenticator) or a 2-step reset
-    (confirm password, set a new authenticator). Signs the person in."""
     with transaction.atomic():
         link = StaffSetupLink.objects.select_for_update().get(pk=find_link(token).pk)
         if not link.is_usable():

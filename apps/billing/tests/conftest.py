@@ -1,10 +1,3 @@
-"""Billing fixtures: the test school (northbridge) with a 2026/27 calendar and students, a
-console client for billing staff, and Paystack played by FakeGateway.
-
-Console requests run on the platform database (use_platform_database): the school fixture
-otherwise keeps the whole test on the school's database.
-"""
-
 from datetime import date
 
 import pytest
@@ -25,8 +18,6 @@ def _fake_paystack():
 
 
 class ConsoleClient(APIClient):
-    """The console's address, the platform database, and its queued jobs run."""
-
     def request(self, **kwargs):
         with (
             use_platform_database(),
@@ -36,12 +27,11 @@ class ConsoleClient(APIClient):
 
 
 class PlatformClient(ConsoleClient):
-    """Paystack's webhook calls: the platform's address, nobody signed in."""
+    pass
 
 
 @pytest.fixture
 def billing_console(make_staff):
-    """billing_console("billing") → (ConsoleClient signed in, StaffAccount)."""
     from apps.console.testing import console_login
 
     def build(role="billing"):
@@ -56,13 +46,11 @@ def billing_console(make_staff):
 
 @pytest.fixture
 def commits():
-    """with commits(): ... runs the platform database's on-commit jobs (billing emails)."""
     return lambda: TestCase.captureOnCommitCallbacks(using="default", execute=True)
 
 
 @pytest.fixture
 def calendar(year):
-    """Terms 2 and 3 of 2026/27 and Term 1 of 2027/28, so whole periods are known."""
     from apps.academics.models import AcademicYear
 
     year.terms.create(
@@ -82,7 +70,6 @@ def calendar(year):
 
 @pytest.fixture
 def students(year):
-    """students(n) → n active students."""
     from apps.people.models import Student
 
     def build(n: int):
@@ -102,7 +89,6 @@ def students(year):
 
 @pytest.fixture
 def term_subscription(school, calendar):
-    """Northbridge on the Term plan, in Term 1 2026/27 (8 Sep – 18 Dec), paid up."""
     from apps.tenancy.models import Plan, Subscription
 
     sub = Subscription.objects.get(school=school)

@@ -1,10 +1,3 @@
-"""Year-end promotion (screen 05/08): move every class's students into the new year.
-
-Preview first (class by class, with the summary), then run it as a background job. Each
-student's change is recorded, so a promotion can be undone until the new year has
-attendance or results. Runs once per year (a second run needs the first undone).
-"""
-
 import logging
 
 from django.db.models import Q
@@ -34,7 +27,6 @@ def _infos() -> list[rules.ClassInfo]:
 
 
 def _roster(year: AcademicYear) -> dict[int, list[Student]]:
-    """{class id: its active students} for the year."""
     found: dict[int, list[Student]] = {}
     for enrollment in (
         Enrollment.objects.select_related("student")
@@ -72,8 +64,6 @@ def plan(
     targets: dict | None = None,
     include: list[int] | None = None,
 ) -> dict:
-    """Who goes where. targets: {class id: class id or "graduate"} overriding the defaults;
-    include: the class ids to promote (default: every class with students)."""
     roster = _roster(from_year)
     chosen = _targets(targets)
     marks = dict(PromotionMark.objects.filter(year=from_year).values_list("student_id", "outcome"))
@@ -199,7 +189,6 @@ def start(
 
 
 def run(run_: PromotionRun, *, school=None) -> PromotionRun:
-    """The job: enrollments in the new year, graduates and leavers, class teachers."""
     options = run_.options
     from_year, to_year = run_.from_year, run_.to_year
     planned = plan(
@@ -285,15 +274,12 @@ def run(run_: PromotionRun, *, school=None) -> PromotionRun:
         )
         run_.refresh_from_db()
         return run_
-    # Still inside the job's school_scope and after the commit above, so guardians are looked
-    # up in this school's database. (An on_commit callback could run after the scope ends.)
     if options.get("notify_guardians") and school is not None:
         _tell_guardians(school, run_, told)
     return run_
 
 
 def _move_class_teachers(run_: PromotionRun, planned: dict) -> None:
-    """ "Keep class teachers with their class": each teacher follows their students up."""
     moved = {}
     sources = {r["class"].pk: r["class"] for r in planned["rows"] if r["included"]}
     for class_id, school_class in sources.items():
@@ -309,7 +295,6 @@ def _move_class_teachers(run_: PromotionRun, planned: dict) -> None:
 def _tell_guardians(school, run_: PromotionRun, told) -> None:
     from apps.communication.services.outbox import tell_guardian
 
-    # A class's name ("JHS 1A") comes from its level and section, not a column.
     names = {c.pk: c.name for c in SchoolClass.objects.select_related("level")}
     year = run_.to_year.short_name
     for student, outcome, from_class, to_class in told:
@@ -338,7 +323,7 @@ def _tell_guardians(school, run_: PromotionRun, told) -> None:
                     event=None,
                     email=False,
                 )
-        except Exception:  # one guardian's message mustn't stop the rest
+        except Exception:
             logger.exception("Promotion message for student %s failed", student.pk)
 
 

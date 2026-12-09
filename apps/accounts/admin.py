@@ -34,4 +34,4 @@ class UserAdmin(DjangoUserAdmin):
     readonly_fields = ["last_login", "date_joined"]
 
     def has_delete_permission(self, request, obj=None):
-        return False  # deactivate instead (see User.delete)
+        return False

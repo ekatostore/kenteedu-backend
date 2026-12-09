@@ -1,7 +1,3 @@
-"""Parents paying fees online (Paystack, played by FakeGateway): the school's settlement
-account (Settings → Integrations), checkout, the parent's return, the webhook, the hourly
-job, and money that can't go on its invoice."""
-
 import hashlib
 import hmac
 import json
@@ -50,8 +46,6 @@ def _fresh():
 
 
 class PlatformClient(APIClient):
-    """Paystack calling the platform's webhook."""
-
     def request(self, **kwargs):
         with (
             use_platform_database(),
@@ -84,9 +78,6 @@ def _pay(client, invoice, amount="500.00", method="momo"):
 
 def _verify(client, reference):
     return client.post(f"{API}/online/{reference}/verify/")
-
-
-# --- where the money goes ---------------------------------------------------------------------
 
 
 def test_setting_up_where_payments_settle(admin, accountant):  # noqa: F811
@@ -125,7 +116,6 @@ def test_setting_up_where_payments_settle(admin, accountant):  # noqa: F811
     assert card["available"] is True and card["enabled"] is True
     assert card["settlement"]["kind"] == "mobile_money"
 
-    # Changing the account keeps the same subaccount.
     bank = {"kind": "ghipss", "bank_code": "040100", "account_number": "1441000123456"}
     admin.put(f"{SETTINGS}/payments/", {**bank, "password": PASSWORD}, format="json")
     assert list(FakeGateway.subaccounts) == [code]
@@ -134,9 +124,6 @@ def test_setting_up_where_payments_settle(admin, accountant):  # noqa: F811
     off = admin.delete(f"{SETTINGS}/payments/")
     assert off.json()["enabled"] is False
     assert FakeGateway.subaccounts[code]["active"] is False
-
-
-# --- a parent pays ----------------------------------------------------------------------------
 
 
 def test_a_parent_pays_by_mobile_money(settled, family, billed, sms_outbox):  # noqa: F811
@@ -151,7 +138,7 @@ def test_a_parent_pays_by_mobile_money(settled, family, billed, sms_outbox):  # 
         "amount": "1450.00",
     }
 
-    assert _pay(family, efua, "2000.00").status_code == 400  # more than the balance
+    assert _pay(family, efua, "2000.00").status_code == 400
     started = _pay(family, efua)
     assert started.status_code == 201, started.json()
     reference = started.json()["reference"]
@@ -175,10 +162,9 @@ def test_a_parent_pays_by_mobile_money(settled, family, billed, sms_outbox):  # 
     assert payment.online and payment.method == "momo" and payment.network == "mtn"
     assert payment.received_by is None
     assert OnlineCheckout.objects.get(reference=reference).provider_fee == 9.75
-    assert [t.recipients for t in sms_outbox[before:]] == [[MOTHER]]  # the receipt
+    assert [t.recipients for t in sms_outbox[before:]] == [[MOTHER]]
     assert AuditEvent.objects.get(action="fees.payment_online").actor_label == "Paystack"
 
-    # Asking again changes nothing.
     assert _verify(family, reference).json()["status"] == "paid"
     assert Payment.objects.filter(reference=reference).count() == 1
 
@@ -197,7 +183,6 @@ def test_paystack_webhook_counts_a_fee_payment(settled, family, billed):  # noqa
     assert answer.status_code == 200
     checkout = OnlineCheckout.objects.get(reference=reference)
     assert checkout.status == "paid" and checkout.payment.method == "card"
-    # Not ours at all: still 200, so Paystack stops retrying.
     other = json.dumps({"event": "charge.success", "data": {"reference": "KF-1-abc"}}).encode()
     signature = hmac.new(webhook_secret().encode(), other, hashlib.sha512).hexdigest()
     assert (
@@ -216,7 +201,6 @@ def test_paystack_webhook_counts_a_fee_payment(settled, family, billed):  # noqa
 def test_money_that_cant_go_on_the_invoice(settled, family, billed, accountant, admin):  # noqa: F811
     efua = billed["Efua"]
     reference = _pay(family, efua, "1450.00").json()["reference"]
-    # Meanwhile the office takes the whole balance in cash.
     _record(accountant, efua, "1450.00", method="cash", reference="")
     FakeGateway.pay(reference)
     result = _verify(family, reference).json()
@@ -240,7 +224,6 @@ def test_who_can_pay_online(admin, family, billed, accountant):  # noqa: F811
     staff = accountant.get(f"{API}/invoices/{kofi.public_id}/pay-online/").json()
     assert staff["available"] is False and "parents" in staff["reason"]
     assert _pay(accountant, kofi).status_code == 403
-    # Another family's child isn't visible at all.
     assert _pay(family, billed["Yaw"]).status_code == 404
 
 

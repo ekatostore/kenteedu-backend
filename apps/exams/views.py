@@ -1,6 +1,3 @@
-"""Exams API (school addresses only): assessments (06/06), gradebook (06/07), report cards
-(06/08), exam timetable (06/14), results approval (06/16), teacher progress, settings."""
-
 from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -50,9 +47,6 @@ def _class(view, school_class: SchoolClass) -> SchoolClass:
     return school_class
 
 
-# --- settings and options ---------------------------------------------------------------------
-
-
 class SettingsView(SchoolViewMixin, APIView):
     permission_required = {"GET": ("report_cards", "view"), "PUT": ("settings", "edit")}
 
@@ -80,8 +74,6 @@ class SettingsView(SchoolViewMixin, APIView):
 
 
 class OptionsView(SchoolViewMixin, APIView):
-    """What the New assessment form chooses from."""
-
     permission_required = ("exams", "view")
 
     @extend_schema(tags=TAG, summary="Assessment form options", parameters=[TERM])
@@ -92,7 +84,6 @@ class OptionsView(SchoolViewMixin, APIView):
         components = list(rules.COMPONENTS) if whole else list(assessments.TEACHER_COMPONENTS)
         teaching = []
         if not whole:
-            # The New assessment form's Subject → Classes pickers for a subject teacher.
             rows = (
                 ClassSubject.objects.filter(
                     teacher__account=self.account, school_class__deleted_at__isnull=True
@@ -142,11 +133,7 @@ class OptionsView(SchoolViewMixin, APIView):
         )
 
 
-# --- assessments --------------------------------------------------------------------------------
-
-
 def _teacher_rules(view, term, values: dict, assessment=None) -> None:
-    """Admins and the exams office set anything; teachers their own class work."""
     if common.whole_school(view.account):
         return
     assessments.check_teacher(view.account, term, values, assessment=assessment)
@@ -223,8 +210,6 @@ class AssessmentDetailView(SchoolViewMixin, APIView):
     permission_required = {
         "GET": ("exams", "view"),
         "PATCH": ("exams", "edit"),
-        # A teacher removes their own class test (with no scores yet) without needing the
-        # Delete permission; anyone else's needs it (and whole-school scope).
         "DELETE": ("exams", "create"),
     }
 
@@ -265,9 +250,6 @@ class AssessmentDetailView(SchoolViewMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# --- exam timetable -----------------------------------------------------------------------------
-
-
 class PaperListView(SchoolViewMixin, APIView):
     permission_required = {"GET": ("exams", "view"), "POST": ("exams", "edit")}
 
@@ -293,7 +275,6 @@ class PaperListView(SchoolViewMixin, APIView):
                 },
                 **papers.grid(assessment, group=request.query_params.get("group") or None),
                 "papers": [] if family else [s.paper_data(p) for p in papers.papers(assessment)],
-                # The papers this person invigilates (staff only).
                 "my_papers": []
                 if family
                 else [
@@ -364,9 +345,6 @@ class PublishTimetableView(SchoolViewMixin, APIView):
         return Response({"published_at": assessment.timetable_published_at})
 
 
-# --- gradebook ----------------------------------------------------------------------------------
-
-
 def _sheet_context(view, data) -> tuple:
     values = _query(s.SheetQuerySerializer, data)
     school_class = _class(view, values["school_class"])
@@ -395,7 +373,6 @@ def _check_view(view, school_class, subject) -> None:
 
 
 def _led_class(view, school_class: SchoolClass) -> SchoolClass:
-    """Report cards and a class's results: its class teacher or whole-school staff."""
     _class(view, school_class)
     if not common.whole_school(view.account) and not common.leads(view.account, school_class):
         raise ApiError(
@@ -417,8 +394,6 @@ def _check_enter(view, school_class, subject) -> None:
 
 
 class GradebookClassesView(SchoolViewMixin, APIView):
-    """The Class and Subject pickers: what this person teaches (everything for admins)."""
-
     permission_required = ("exams", "view")
 
     @extend_schema(tags=TAG, summary="My class–subject gradebooks", parameters=[TERM])
@@ -426,7 +401,6 @@ class GradebookClassesView(SchoolViewMixin, APIView):
         term = term_for(request.query_params.get("term"))
         rows = ClassSubject.objects.select_related("school_class__level", "subject", "teacher")
         if not common.whole_school(self.account):
-            # Their own subjects, and every subject of a class they're class teacher of.
             rows = rows.filter(
                 Q(teacher__account=self.account) | Q(school_class__class_teacher=self.account)
             )
@@ -488,7 +462,7 @@ class GradebookView(SchoolViewMixin, APIView):
             conflicts=conflicts,
         )
         data = s.gradebook_data(gradebook.build(term, school_class, subject), can_edit=True)
-        data["conflicts"] = conflicts  # offline changes someone else got to first
+        data["conflicts"] = conflicts
         return Response(data)
 
 
@@ -561,17 +535,12 @@ class GradebookExportView(SchoolViewMixin, APIView):
 
 
 class ProgressView(SchoolViewMixin, APIView):
-    """Teacher dashboard → Grading progress."""
-
     permission_required = ("exams", "view")
 
     @extend_schema(tags=TAG, summary="My grading progress", parameters=[TERM])
     def get(self, request):
         term = term_for(request.query_params.get("term"))
         return Response({"results": reports.my_progress(self.account, term)})
-
-
-# --- approval -----------------------------------------------------------------------------------
 
 
 class ApprovalView(SchoolViewMixin, APIView):
@@ -655,9 +624,6 @@ class RemindView(SchoolViewMixin, APIView):
         )
 
 
-# --- report cards -------------------------------------------------------------------------------
-
-
 def _student(view, student_id) -> Student:
     found = scope.students_for(view.account).filter(public_id=student_id).first()
     if found is None:
@@ -713,8 +679,6 @@ class ReportCardListView(SchoolViewMixin, APIView):
 
 
 class MyReportCardsView(SchoolViewMixin, APIView):
-    """Parents and students: their published report cards."""
-
     permission_required = ("report_cards", "view")
 
     @extend_schema(tags=TAG, summary="My children's report cards")

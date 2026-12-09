@@ -1,6 +1,3 @@
-"""The school API fixtures (a school at northbridge.example.test, members, sign-in), plus a
-current year with a few classes."""
-
 from datetime import date
 
 import pytest
@@ -23,7 +20,6 @@ def year(school):
 
 @pytest.fixture
 def classes(year):
-    """Primary 5A, Primary 5B and JHS 1A, by name."""
     from apps.academics.models import GradeLevel, SchoolClass
 
     p5 = GradeLevel.objects.create(name="Primary 5", group="primary", position=0)

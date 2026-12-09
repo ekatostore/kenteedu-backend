@@ -1,6 +1,3 @@
-"""Student ID cards (screen 05/12): the class's cards as a PDF, and checking a card's QR code
-(for gate check-in)."""
-
 from django.conf import settings
 
 from apps.academics.models import AcademicYear, SchoolClass
@@ -108,7 +105,6 @@ def render(
 
 
 def check(token: str, *, school_slug: str) -> dict | None:
-    """A scanned QR code: the student if the card is genuine, this school's, and current."""
     found = rules.read_token(_secret(), token)
     if found is None or found["school"] != school_slug:
         return None

@@ -1,20 +1,3 @@
-"""Fees, in each school's own database (TENANT_APP_LABELS). Money is DecimalField (GH₵, two
-places).
-
-- FeeStructure + FeeItem: what a term costs for some grade levels (08/11).
-- FeeOptIn: a student taking an optional item (feeding, the school bus).
-- Discount + DiscountMember: sibling / staff-child / early-payment rules and scholarships
-  for chosen students (08/13).
-- Invoice + InvoiceLine: a student's bill for a term (08/01, 08/12). Totals are kept on the
-  invoice (total, paid) so lists and reports don't add up lines every time.
-- Payment: money received against an invoice, with its receipt number (08/02). Reversed,
-  never deleted.
-- PaymentPlan: "Promised to pay" (08/14).
-- Reminder: when a guardian was last reminded.
-- OnlinePaymentSetup + OnlineCheckout: parents paying online through Paystack, settled to
-  the school's own Paystack subaccount (apps.fees.services.online).
-"""
-
 from decimal import Decimal
 
 from django.conf import settings
@@ -42,9 +25,8 @@ class FeeStructure(BaseModel):
     status = models.CharField(max_length=6, choices=Status.choices, default=Status.DRAFT)
     allow_part_payments = models.BooleanField(default=True)
     max_instalments = models.PositiveSmallIntegerField(null=True, blank=True)
-    late_fee = models.DecimalField(**MONEY, null=True, blank=True)  # once, after the due date
-    sibling_discount = models.BooleanField(default=True)  # apply the school's sibling rule
-    # Multi-Campus: for one campus's classes only. Empty: every campus.
+    late_fee = models.DecimalField(**MONEY, null=True, blank=True)
+    sibling_discount = models.BooleanField(default=True)
     campus = models.ForeignKey(
         "campuses.Campus", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -62,7 +44,7 @@ class FeeItem(TimeStampedModel):
     amount = models.DecimalField(**MONEY)
     required = models.BooleanField(default=True)
     who_pays = models.CharField(max_length=10, choices=list(rules.WHO_PAYS.items()), default="all")
-    is_tuition = models.BooleanField(default=False)  # for "tuition only" discounts
+    is_tuition = models.BooleanField(default=False)
     position = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
@@ -70,8 +52,6 @@ class FeeItem(TimeStampedModel):
 
 
 class FeeOptIn(TimeStampedModel):
-    """A student takes an optional item. Kept by item name so it carries across terms."""
-
     student = models.ForeignKey(
         "people.Student", on_delete=models.CASCADE, related_name="fee_opt_ins"
     )
@@ -103,10 +83,9 @@ class Discount(BaseModel):
     until_term = models.ForeignKey(
         "academics.Term", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    early_until = models.DateField(null=True, blank=True)  # early payment: "before 15 Jan"
-    needs_approval = models.BooleanField(default=False)  # it was made by someone who isn't
-    # a School Admin, so a School Admin approves it (and each scholarship student)
-    awaiting_approval = models.BooleanField(default=False)  # applies to nobody until approved
+    early_until = models.DateField(null=True, blank=True)
+    needs_approval = models.BooleanField(default=False)
+    awaiting_approval = models.BooleanField(default=False)
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -124,9 +103,6 @@ class Discount(BaseModel):
 
 
 class DiscountMember(TimeStampedModel):
-    """A student on a scholarship or bursary. Approved straight away unless it needs the
-    head teacher's approval."""
-
     discount = models.ForeignKey(Discount, on_delete=models.CASCADE, related_name="members")
     student = models.ForeignKey(
         "people.Student", on_delete=models.CASCADE, related_name="discounts"
@@ -148,7 +124,7 @@ class Invoice(BaseModel):
     class State(models.TextChoices):
         ISSUED = "issued", "Issued"
         CANCELLED = "cancelled", "Cancelled"
-        CARRIED = "carried", "Carried forward"  # its balance moved to a later invoice
+        CARRIED = "carried", "Carried forward"
 
     number = models.CharField(max_length=20, unique=True)
     student = models.ForeignKey("people.Student", on_delete=models.PROTECT, related_name="invoices")
@@ -156,7 +132,7 @@ class Invoice(BaseModel):
     structure = models.ForeignKey(
         FeeStructure, null=True, blank=True, on_delete=models.SET_NULL, related_name="invoices"
     )
-    class_name = models.CharField(max_length=60, blank=True)  # as it was when billed
+    class_name = models.CharField(max_length=60, blank=True)
     issued_on = models.DateField()
     due_on = models.DateField(null=True, blank=True)
     state = models.CharField(max_length=10, choices=State.choices, default=State.ISSUED)
@@ -174,7 +150,6 @@ class Invoice(BaseModel):
     class Meta:
         ordering = ["-issued_on", "-number"]
         constraints = [
-            # One live invoice per student per term (generation can run twice safely).
             models.UniqueConstraint(
                 fields=["student", "term"],
                 condition=Q(deleted_at__isnull=True, state="issued"),
@@ -197,7 +172,7 @@ class InvoiceLine(TimeStampedModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="lines")
     description = models.CharField(max_length=120)
     amount = models.DecimalField(**MONEY)
-    kind = models.CharField(max_length=10)  # item, discount, carried, late_fee, adjustment
+    kind = models.CharField(max_length=10)
     fee_item = models.ForeignKey(
         FeeItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -233,13 +208,12 @@ class Payment(BaseModel):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     reverse_reason = models.CharField(max_length=300, blank=True)
-    online = models.BooleanField(default=False)  # paid by a parent through Paystack
+    online = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-paid_on", "-created_at"]
         indexes = [models.Index(fields=["paid_on", "state"])]
         constraints = [
-            # The same Mobile Money / bank reference can't be recorded twice.
             models.UniqueConstraint(
                 fields=["method", "reference"],
                 condition=Q(state="recorded") & ~Q(reference=""),
@@ -253,7 +227,7 @@ class Payment(BaseModel):
 
 class PaymentPlan(BaseModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="plans")
-    instalments = models.JSONField(default=list)  # [{"due_on": "2027-01-15", "amount": "500.00"}]
+    instalments = models.JSONField(default=list)
     note = models.CharField(max_length=300, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -272,8 +246,6 @@ class Reminder(TimeStampedModel):
 
 
 class OnlinePaymentSetup(TimeStampedModel):
-    """One row (pk=1): where parents' online payments settle (Settings → Integrations)."""
-
     class Kind(models.TextChoices):
         MOMO = "mobile_money", "Mobile Money"
         BANK = "ghipss", "Bank account"
@@ -284,7 +256,7 @@ class OnlinePaymentSetup(TimeStampedModel):
     bank_code = models.CharField(max_length=20, blank=True)
     bank_name = models.CharField(max_length=120, blank=True)
     account_number = models.CharField(max_length=30, blank=True)
-    account_name = models.CharField(max_length=120, blank=True)  # as Paystack has it
+    account_name = models.CharField(max_length=120, blank=True)
     business_name = models.CharField(max_length=120, blank=True)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -295,8 +267,6 @@ class OnlinePaymentSetup(TimeStampedModel):
 
 
 class OnlineCheckout(TimeStampedModel):
-    """A parent's trip to Paystack's checkout for one invoice. Counted once verified."""
-
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting"
         PAID = "paid", "Paid"
@@ -307,7 +277,7 @@ class OnlineCheckout(TimeStampedModel):
     reference = models.CharField(max_length=60, unique=True)
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="checkouts")
     amount = models.DecimalField(**MONEY)
-    method = models.CharField(max_length=6)  # momo, card
+    method = models.CharField(max_length=6)
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
     )
@@ -322,7 +292,7 @@ class OnlineCheckout(TimeStampedModel):
     paid_amount = models.DecimalField(**MONEY, null=True, blank=True)
     provider_fee = models.DecimalField(**MONEY, null=True, blank=True)
     gateway_response = models.CharField(max_length=200, blank=True)
-    problem = models.CharField(max_length=300, blank=True)  # why it needs the fees office
+    problem = models.CharField(max_length=300, blank=True)
     checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

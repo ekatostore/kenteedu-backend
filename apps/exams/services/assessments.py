@@ -1,6 +1,3 @@
-"""Exams & assessments (screen 06/06): the term's assessments with their progress, and the
-New assessment form."""
-
 from collections import Counter
 
 from django.db.models import Count, Q
@@ -68,18 +65,12 @@ def _check(term: Term, data: dict, classes: list[SchoolClass]) -> None:
         raise ApiError("An assessment that doesn’t count can’t have a weight.", code="invalid")
 
 
-# --- what a teacher may set -----------------------------------------------------------------------
-
-# Subject teachers set their own class work (class tests, assignments, projects, homework,
-# quizzes) for the subjects and classes they teach. End-of-term exams, and anything counting
-# toward the exam part of the total, are set by the exams office or an admin.
 TEACHER_KINDS = tuple(k for k in rules.KINDS if k != "exam")
 TEACHER_COMPONENTS = (rules.CLASS, rules.NONE)
 SHAPE = {"component", "max_score", "weight", "subject", "classes", "levels", "status"}
 
 
 def teaching(account) -> dict:
-    """subject pk → the pks of the classes this person teaches it to (as subject teacher)."""
     found: dict[int, set[int]] = {}
     for subject_id, class_id in ClassSubject.objects.filter(
         teacher__account=account, school_class__deleted_at__isnull=True
@@ -89,7 +80,6 @@ def teaching(account) -> dict:
 
 
 def check_teacher(account, term: Term, data: dict, *, assessment: Assessment | None = None) -> None:
-    """The rules for staff who aren't whole-school (403/400/409 with a reason)."""
     current = {
         "kind": assessment.kind if assessment else "exam",
         "component": assessment.component if assessment else rules.EXAM,
@@ -132,7 +122,7 @@ def check_teacher(account, term: Term, data: dict, *, assessment: Assessment | N
             status=403,
         )
     if assessment is not None and not set(data) & SHAPE:
-        return  # a new name or date doesn't change anyone's results
+        return
     locked = list(
         GradeSheet.objects.filter(
             term=term,
@@ -245,7 +235,6 @@ def delete(assessment: Assessment, *, by=None, request=None) -> None:
 
 
 def listing(term: Term, *, status: str = "", q: str = "", classes=None) -> list[dict]:
-    """The table: classes, date, weight (its share), progress and status."""
     queryset = (
         Assessment.objects.filter(term=term)
         .select_related("subject")
@@ -254,7 +243,7 @@ def listing(term: Term, *, status: str = "", q: str = "", classes=None) -> list[
             scored=Count("scores", filter=Q(scores__value__isnull=False) | ~Q(scores__mark=""))
         )
     )
-    if classes is not None:  # by id, so the score count isn't multiplied by the join
+    if classes is not None:
         queryset = queryset.filter(
             pk__in=Assessment.objects.filter(classes__in=classes).values("pk")
         )
@@ -320,7 +309,6 @@ def listing(term: Term, *, status: str = "", q: str = "", classes=None) -> list[
 
 
 def _label(classes: list[SchoolClass]) -> str:
-    """ "All JHS", "JHS 2A, 2B", "All classes"."""
     if not classes:
         return ""
     every = SchoolClass.objects.count()

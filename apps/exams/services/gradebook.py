@@ -1,6 +1,3 @@
-"""The gradebook (screen 06/07): one class, one subject, one term. Teachers enter raw scores;
-the totals, grades and remarks come from the class's grading scale."""
-
 import re
 
 from django.http import HttpResponse
@@ -33,7 +30,6 @@ def sheet_for(term: Term, school_class: SchoolClass, subject: Subject) -> GradeS
 def build(
     term: Term, school_class: SchoolClass, subject: Subject, *, sheet: GradeSheet | None = None
 ) -> dict:
-    """Everything the gradebook screen shows, worked out."""
     assignment = common.takes(school_class, subject)
     scale = common.scale_for(school_class)
     grade_bands = common.bands(scale)
@@ -146,7 +142,6 @@ def _editable(sheet: GradeSheet) -> None:
 
 
 def _cell(value, mark: str) -> tuple:
-    """A score cell, comparable whichever side it came from."""
     return (None, mark) if mark else (common.decimal(value), "")
 
 
@@ -160,11 +155,6 @@ def save(
     account,
     conflicts: list | None = None,
 ) -> GradeSheet:
-    """Save draft (the gradebook autosaves). scores: [{student, assessment, value, mark}].
-
-    Offline sync: a score with base_value/base_mark is saved only if the cell still holds
-    that (or already holds the new value); otherwise it's left alone and added to
-    `conflicts` (the list passed in) for the person to choose."""
     common.takes(school_class, subject)
     columns = {a.pk: a for a in common.assessments(term, school_class, subject)}
     pupils = {s.pk: s for s in common.students(term, school_class)}
@@ -249,8 +239,6 @@ def save(
 
 
 def submit(term, school_class, subject, *, account, request=None, school=None) -> GradeSheet:
-    """ "Submit for approval". A score above the maximum must be fixed first; missing scores
-    are allowed (the head sees them as a flag)."""
     data = build(term, school_class, subject)
     if data["problems"]["over_max"]:
         raise ApiError(
@@ -297,8 +285,6 @@ def submit(term, school_class, subject, *, account, request=None, school=None) -
     return sheet
 
 
-# --- Excel / CSV ------------------------------------------------------------------------------
-
 _MARK_WORDS = {
     "ab": rules.ABSENT,
     "abs": rules.ABSENT,
@@ -310,13 +296,11 @@ _ID_HEADERS = {"admissionnumber", "admissionno", "admno", "studentid", "id"}
 
 
 def _key(text: str) -> str:
-    text = re.sub(r"/\s*\d+(\.\d+)?\s*$", "", text)  # "Test 1 /10" → "Test 1"
+    text = re.sub(r"/\s*\d+(\.\d+)?\s*$", "", text)
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
 def import_file(term, school_class, subject, data: bytes, filename: str, *, account) -> dict:
-    """ "Import from Excel": a row per student (admission number), a column per assessment
-    (its name, "/10" optional). Cells: a number, AB (absent), EX (exempt) or empty (skip)."""
     try:
         rows = spreadsheets.read(data, filename)
     except spreadsheets.SpreadsheetError as error:

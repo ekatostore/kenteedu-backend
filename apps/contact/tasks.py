@@ -1,5 +1,3 @@
-"""Background job: tell the team about a new contact message."""
-
 import logging
 
 from celery import shared_task

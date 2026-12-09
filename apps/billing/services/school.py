@@ -1,5 +1,3 @@
-"""What a school sees: Settings → Subscription (09/07) and the banner (09/09)."""
-
 from datetime import date
 
 from django.conf import settings
@@ -28,7 +26,6 @@ def _subscription(school) -> Subscription | None:
 
 
 def notice(school, today: date | None = None) -> dict | None:
-    """The banner. `school` is the request's SchoolRoute or a School."""
     today = today or timezone.localdate()
     subscription = _subscription(school)
     if subscription is None:
@@ -124,7 +121,6 @@ def _history(school, today: date) -> list[dict]:
 
 
 def _next_invoice(subscription: Subscription, today: date) -> dict | None:
-    """'Next invoice GH₵ 31,200': the issued one, or what it would be today."""
     if subscription.status == Subscription.Status.CANCELLED:
         return None
     period = invoicing.next_period(subscription, today=today)

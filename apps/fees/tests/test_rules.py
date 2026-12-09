@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 from datetime import date
 from decimal import Decimal as D
 
@@ -17,7 +15,7 @@ JHS = [
 
 def test_required_total_matches_the_fee_structure_screen():
     lines = rules.bill(JHS)
-    assert rules.total(lines) == D("1450.00")  # "Required total per student: GH₵ 1,450.00"
+    assert rules.total(lines) == D("1450.00")
 
 
 def test_optional_items_need_an_opt_in_and_family_items_go_to_the_eldest():
@@ -43,7 +41,7 @@ def test_discounts_are_on_the_fees_not_on_each_other_and_never_below_zero():
     full = Reduction(12, "Academic scholarship", "percent", D("100"), "tuition")
     bursary = Reduction(13, "Sports bursary", "fixed", D("500"))
     capped = rules.bill(JHS, reductions=[full, bursary])
-    assert rules.total(capped) == D("0.00")  # 1,450 - 1,250 - 200 (not 500)
+    assert rules.total(capped) == D("0.00")
 
 
 def test_balance_brought_forward_and_rounding():
@@ -54,7 +52,6 @@ def test_balance_brought_forward_and_rounding():
 
 
 def test_families_join_children_who_share_any_guardian():
-    # Efua and Kofi share mum (1); Kofi and Ama share dad (2); Yaw is alone.
     links = [(101, 1), (102, 1), (102, 2), (103, 2), (104, 3)]
     family = rules.families(links)
     assert family[101] == family[102] == family[103] != family[104]

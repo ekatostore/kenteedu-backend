@@ -1,7 +1,3 @@
-"""Keeping chat for as long as the school chose (C1; Settings → Chat, two years unless
-changed). Each night, messages older than that go, with files no longer attached to anything
-and reviewed reports. Messages with an open report stay until the report is reviewed."""
-
 from datetime import timedelta
 
 from django.db.models import Exists, OuterRef
@@ -14,7 +10,7 @@ BATCH = 1000
 
 def cutoff(settings: ChatSettings, *, now=None):
     if not settings.retention_days:
-        return None  # keep everything
+        return None
     return (now or timezone.now()) - timedelta(days=settings.retention_days)
 
 
@@ -39,7 +35,6 @@ def purge(*, now=None) -> dict:
         .filter(created_at__lt=before)
         .delete()[0]
     )
-    # Announcements in the recycle bin still count: they can be restored.
     used = Exists(ChatMessage.objects.filter(attachment=OuterRef("pk"))) | Exists(
         Announcement.all_objects.filter(attachment=OuterRef("pk"))
     )

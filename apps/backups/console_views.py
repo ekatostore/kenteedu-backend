@@ -1,7 +1,3 @@
-"""Console API for backups (screen 09 "Backup all", "Last backup"; school detail backups),
-restores, archiving and purging. Restoring, undoing, archiving and purging are for Platform
-Super Admins, who type the school's subdomain to confirm."""
-
 from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status

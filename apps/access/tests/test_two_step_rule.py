@@ -1,6 +1,3 @@
-"""G4: the console's "2-step for school admins" applies at every school; with it off, each
-school decides per role (Roles & permissions → Require two-step verification)."""
-
 import pytest
 
 from apps.access import platform_rules
@@ -26,7 +23,7 @@ def test_kenteedu_requires_two_step_for_school_admins(school, member, sign_in):
     head = member("school_admin", name="Ama Owusu", phone="+233244000111")
     Role.objects.filter(key="school_admin").update(requires_two_step=False)
     head.refresh_from_db()
-    assert head.two_step_enforced is True  # the platform's rule, whatever the role says
+    assert head.two_step_enforced is True
 
     client = sign_in(head)
     role = client.get(f"{ROLES}/school_admin/").json()
@@ -48,7 +45,6 @@ def test_with_the_rule_off_each_school_decides(school, member, sign_in):
 
     client = sign_in(head)
     assert client.get(f"{ROLES}/school_admin/").json()["two_step_forced"] is False
-    # The school turns it on for its teachers.
     saved = client.patch(f"{ROLES}/teacher/", {"requires_two_step": True}, format="json")
     assert saved.status_code == 200, saved.json()
     teacher = member("teacher", name="Kojo Mensah")

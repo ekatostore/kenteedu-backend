@@ -1,6 +1,3 @@
-"""The exam timetable (screen 06/14): the papers of an exam by date, time and level, with
-invigilators, and the clash check."""
-
 from datetime import date
 
 from django.utils import timezone
@@ -60,16 +57,11 @@ def _check(assessment: Assessment, data: dict) -> None:
         )
 
 
-# --- telling invigilators --------------------------------------------------------------------
-
-
 def day_label(day: date) -> str:
-    """ "Mon 8 Dec" (strftime's %-d doesn't work on Windows)."""
     return f"{day:%a} {day.day} {day:%b}"
 
 
 def paper_line(paper: ExamPaper) -> str:
-    """ "Mon 8 Dec, 09:00–11:00 · Mathematics (JHS 1, JHS 2) · Hall A" """
     levels = ", ".join(level.name for level in paper.levels.all())
     parts = [
         f"{day_label(paper.date)}, {paper.starts_at:%H:%M}–{paper.ends_at:%H:%M}",
@@ -81,7 +73,6 @@ def paper_line(paper: ExamPaper) -> str:
 
 
 def duties(assessment: Assessment) -> dict:
-    """Staff pk → (staff, [their papers]) for an exam."""
     found: dict[int, tuple] = {}
     for paper in papers(assessment).prefetch_related("invigilators__account__user"):
         for person in paper.invigilators.all():
@@ -92,8 +83,6 @@ def duties(assessment: Assessment) -> dict:
 def tell_invigilators(
     school, assessment: Assessment, *, only: set[int] | None = None, changed: bool = False
 ) -> int:
-    """Send each invigilator (who can sign in) their papers for this exam. `only`: just these
-    staff (a changed paper's old and new invigilators). Returns how many were told."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import INVIGILATION
 
@@ -146,7 +135,6 @@ def tell_invigilators(
 
 
 def remind_today(school, today: date | None = None) -> int:
-    """The morning of an exam day: each invigilator's papers today (published exams only)."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import INVIGILATION
 
@@ -218,7 +206,6 @@ def save(
             paper.levels.set(data["levels"])
         if "invigilators" in data:
             paper.invigilators.set(data["invigilators"])
-    # Already published: tell the old and new invigilators of this paper.
     after = set(paper.invigilators.values_list("pk", flat=True))
     tell_invigilators(school, assessment, only=before | after, changed=True)
     return paper
@@ -256,7 +243,6 @@ def publish(assessment: Assessment, *, by=None, request=None, school=None) -> As
 
 
 def grid(assessment: Assessment, *, group: str | None = None) -> dict:
-    """Rows of date + time; a column per level of the group; who invigilates."""
     from apps.academics.models import GradeLevel
 
     levels = GradeLevel.objects.order_by("position")

@@ -1,7 +1,3 @@
-"""Pictures for image blocks: JPEG or PNG up to 5 MB, turned upright and made at most
-1200 px wide (twice the email's width, sharp on phones), kept in the documents storage
-under schools/<id>/newsletters/ or platform/newsletters/."""
-
 import io
 import uuid
 

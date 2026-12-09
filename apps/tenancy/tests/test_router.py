@@ -65,13 +65,12 @@ def test_middleware_reads_the_school_from_the_address(settings):
 
     middleware = TenantMiddleware(view)
     response = middleware(RequestFactory().get("/", HTTP_HOST="northbridge.example.test"))
-    assert response.status_code == 404  # no such school yet
+    assert response.status_code == 404
     assert json.loads(response.content)["code"] == "school_not_found"
     middleware(RequestFactory().get("/", HTTP_HOST="api.example.test"))
     assert seen["slug"] is None
 
 
 def test_a_restored_platform_database_is_migrated_like_the_platform(router):
-    # apps.backups restores platform backups through aliases with this prefix.
     assert router.allow_migrate("platform_restore_drill_7", "onboarding")
     assert not router.allow_migrate("platform_restore_drill_7", "students")

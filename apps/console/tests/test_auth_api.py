@@ -14,7 +14,7 @@ def sign_in(client, account, *, code=None, password="a-long-password-123"):
     return client.post(
         f"{BASE}/auth/sign-in/",
         {
-            "email": account.user.email.upper(),  # emails are case-insensitive
+            "email": account.user.email.upper(),
             "password": password,
             "code": code if code is not None else current_code(account.totp_secret),
         },
@@ -71,7 +71,7 @@ def test_lockout_after_five_failures(make_staff):
     statuses = [sign_in(client, account, code="000000").status_code for _ in range(5)]
     assert statuses == [400, 400, 400, 400, 403]
 
-    response = sign_in(client, account)  # even the right code is refused while locked
+    response = sign_in(client, account)
     assert response.status_code == 403
     assert response.json()["code"] == "account_locked"
     assert response.json()["retry_after_seconds"] > 0
@@ -135,13 +135,10 @@ def test_sign_in_needs_the_csrf_token(make_staff):
 
 def test_permissions_are_checked_per_role(console):
     client, _ = console("billing")
-    assert client.get(f"{BASE}/onboarding/requests/").status_code == 200  # can view
+    assert client.get(f"{BASE}/onboarding/requests/").status_code == 200
     response = client.get(f"{BASE}/audit-log/")
     assert response.status_code == 403
     assert response.json()["code"] == "permission_denied"
-
-
-# --- invitations and 2-step resets ----------------------------------------------------------
 
 
 def test_invite_then_join(console, django_capture_on_commit_callbacks):
@@ -165,7 +162,6 @@ def test_invite_then_join(console, django_capture_on_commit_callbacks):
     assert opened.json()["role_label"] == "Support"
     secret = opened.json()["authenticator"]["secret"]
     assert opened.json()["authenticator"]["otpauth_uri"].startswith("otpauth://totp/")
-    # Opening again shows the same secret (so a refresh doesn't break the scanned code).
     again = client.post(f"{BASE}/auth/setup/inspect/", {"token": token}, format="json")
     assert again.json()["authenticator"]["secret"] == secret
 
@@ -246,7 +242,7 @@ def test_reset_two_step(console, make_staff, django_capture_on_commit_callbacks)
         response = admin_client.post(f"{BASE}/team/{member.public_id}/reset-two-step/")
     assert response.status_code == 200
     assert response.json()["two_step_enabled"] is False
-    assert member_client.get(f"{BASE}/auth/me/").status_code == 403  # signed out everywhere
+    assert member_client.get(f"{BASE}/auth/me/").status_code == 403
 
     token = mail.outbox[0].body.split("setup?token=")[1].split()[0]
     client = APIClient()
@@ -267,9 +263,6 @@ def test_reset_two_step(console, make_staff, django_capture_on_commit_callbacks)
     assert done.status_code == 201
     member.refresh_from_db()
     assert member.two_step_enabled and member.totp_secret == secret
-
-
-# --- team -----------------------------------------------------------------------------------
 
 
 def test_team_list(console, make_staff):
@@ -310,7 +303,6 @@ def test_cannot_demote_the_only_active_super_admin(make_staff):
     helper = make_staff("super_admin")
     helper.is_active = False
     helper.save()
-    # `helper` is inactive, so it stands in as the caller without counting as an admin.
     with pytest.raises(team.LastSuperAdmin):
         team.change_role(only_admin, "support", by=helper)
 
@@ -321,9 +313,6 @@ def test_reactivate(console, make_staff):
     client.post(f"{BASE}/team/{member.public_id}/deactivate/")
     response = client.post(f"{BASE}/team/{member.public_id}/reactivate/")
     assert response.json()["is_active"] is True
-
-
-# --- settings -------------------------------------------------------------------------------
 
 
 def test_settings_read_and_change(console):
@@ -359,7 +348,6 @@ def test_settings_validation_and_permissions(console):
 
 
 def test_session_marker_is_required(make_staff):
-    """A session created outside console sign-in (e.g. the Django admin) isn't enough."""
     account = make_staff()
     client = APIClient()
     client.force_login(account.user)
@@ -380,4 +368,4 @@ def test_setup_links_are_not_kept_in_the_message_log(console, django_capture_on_
         )
     log = MessageLog.objects.get(purpose="console.invitation")
     assert "token" not in log.body
-    assert "setup?token=" in mail.outbox[0].body  # the email itself still has the link
+    assert "setup?token=" in mail.outbox[0].body

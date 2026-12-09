@@ -20,8 +20,6 @@ class SubscriptionInline(admin.StackedInline):
 
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
-    """Read-mostly: create and change schools in the console, where it's audited."""
-
     list_display = ["name", "slug", "status", "database_status", "schema_version", "created_at"]
     list_filter = ["status", "database_status", "database_server"]
     search_fields = ["name", "slug", "admin_email"]

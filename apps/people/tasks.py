@@ -1,5 +1,3 @@
-"""Background jobs for people: the student import."""
-
 import logging
 
 from celery import shared_task
@@ -17,7 +15,7 @@ def run_student_import(school_pk: int, import_pk: int, user_id: int | None) -> d
 
     with school_scope(school_pk):
         job = StudentImport.objects.filter(pk=import_pk, status="importing").first()
-        if job is None:  # already ran (a retried delivery)
+        if job is None:
             return None
         user = get_user_model().objects.filter(pk=user_id).first() if user_id else None
         try:
@@ -36,7 +34,6 @@ def run_student_import(school_pk: int, import_pk: int, user_id: int | None) -> d
 
 @shared_task
 def run_promotion(school_pk: int, run_pk: int) -> dict | None:
-    """Year-end promotion (05/08): one job for the whole school."""
     from .models import PromotionRun
     from .services import promotion
 

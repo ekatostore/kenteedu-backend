@@ -1,5 +1,3 @@
-"""/api/v1/billing/… on a school's address, plus the Paystack webhook (platform address)."""
-
 from django.urls import path
 
 from . import views as v

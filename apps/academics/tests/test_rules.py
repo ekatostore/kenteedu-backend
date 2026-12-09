@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 import struct
 import zlib
 from datetime import date
@@ -33,8 +31,8 @@ def test_bad_year_names(name):
 
 def test_term_problems():
     terms = _terms()
-    terms[1] = TermDates("Term 2", date(2026, 12, 1), date(2027, 4, 2))  # overlaps term 1
-    terms[2] = TermDates("Term 3", date(2027, 4, 27), date(2027, 8, 30))  # after the year
+    terms[1] = TermDates("Term 2", date(2026, 12, 1), date(2027, 4, 2))
+    terms[2] = TermDates("Term 3", date(2027, 4, 27), date(2027, 8, 30))
     problems = rules.term_problems(date(2026, 9, 8), date(2027, 7, 23), terms)
     assert problems == [
         "Term 2 must start after Term 1 ends.",
@@ -46,7 +44,7 @@ def test_term_problems():
 
 def test_week_of_term():
     assert rules.week_of_term(date(2026, 9, 8), date(2026, 9, 8)) == 1
-    assert rules.week_of_term(date(2026, 9, 8), date(2026, 9, 14)) == 2  # the next Monday
+    assert rules.week_of_term(date(2026, 9, 8), date(2026, 9, 14)) == 2
     assert rules.week_of_term(date(2026, 9, 8), date(2026, 11, 26)) == 12
     assert rules.week_of_term(date(2026, 9, 8), date(2026, 9, 1)) == 1
 
@@ -76,7 +74,7 @@ def test_weights_and_grades():
     bands = [
         BandInput(b.grade, b.low, b.high) for b in templates.GRADING_TEMPLATES["ges_basic"]["bands"]
     ]
-    assert rules.grade_for(79.5, bands) == "1"  # rounds to 80
+    assert rules.grade_for(79.5, bands) == "1"
     assert rules.grade_for(79.5, bands, "down") == "2"
     assert rules.grade_for(79.5, bands, "one_decimal") == "2"
     assert rules.grade_for(0, bands) == "6"
@@ -129,8 +127,6 @@ def test_module_catalogue():
     assert len(modules.CORE) == 18
 
 
-# --- subject templates --------------------------------------------------------------------------
-
 BASIC = ["KG 1", "KG 2", *[f"Primary {n}" for n in range(1, 7)], "JHS 1", "JHS 2", "JHS 3"]
 
 
@@ -153,14 +149,13 @@ def test_subject_levels_follow_the_curriculum():
 
 def test_subject_levels_for_a_school_without_some_levels():
     primary = [f"Primary {n}" for n in range(1, 7)]
-    assert templates.subject_levels(_subject("CTC"), primary) == []  # no JHS
+    assert templates.subject_levels(_subject("CTC"), primary) == []
     assert templates.subject_levels(_subject("OWP"), primary) == [
         "Primary 1",
         "Primary 2",
         "Primary 3",
-    ]  # no KG: starts at the first level
+    ]
     assert templates.subject_levels(_subject("MTH"), []) == []
-    # Primary 5 takes Social Studies even when the school has no "Primary 4"
     assert templates.subject_levels(_subject("SOC"), ["Primary 5", "JHS 1"]) == [
         "Primary 5",
         "JHS 1",

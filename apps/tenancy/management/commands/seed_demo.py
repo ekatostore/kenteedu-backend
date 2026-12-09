@@ -1,14 +1,3 @@
-"""Make a demo school, ready to show: python manage.py seed_demo
-
-    python manage.py seed_demo                       # "Akwaaba Demo Academy" at akwaaba-demo
-    python manage.py seed_demo --slug demo2 --students 150 --password "Demo#2026pass"
-
-Creates the school (its own database, like the console does), then fills it with made-up
-classes, staff, students, families, timetables, registers, scores, fees, payments, events
-and announcements (apps.school.demo). Nobody is invited and nothing is sent: the demo's phone
-numbers and @example.com addresses never reach Arkesel or Resend. Prints the sign-ins.
-"""
-
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -19,9 +8,6 @@ from apps.tenancy.models import DatabaseServer, Plan, School, Subscription
 from apps.tenancy.naming import database_name_for
 from apps.tenancy.scope import school_scope
 
-# On your own computer (DEBUG) the demo's password is this well-known one. Anywhere else a
-# random one is made and printed once, unless --password is given: a published password on a
-# live address would let anyone into the demo school's admin account.
 LOCAL_PASSWORD = "Akwaaba#Demo2026"  # noqa: S105
 
 
@@ -32,7 +18,6 @@ def _new_password() -> str:
 
 
 def _drop_placeholder_admin(school) -> None:
-    """Setting up made an invited admin for school.admin_email; the demo has its own."""
     from apps.access.models import SchoolAccount
 
     SchoolAccount.objects.filter(user__email=school.admin_email, status="invited").delete()

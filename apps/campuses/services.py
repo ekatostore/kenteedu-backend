@@ -1,14 +1,3 @@
-"""Campuses: which campuses a person sees, and the filters every campus-aware list uses.
-
-- A sign-in account with no campuses sees the whole school; with campuses, only those.
-- The campus switcher (a "campus" cookie the school app sets) narrows what someone sees to
-  one of the campuses they may see, for every page at once. Empty: all of them.
-- With the Multi-Campus module off, nothing is limited.
-
-`limits(account)` gives the campus ids in force (None: no limit). The helpers below apply
-them to students, classes, staff and invoices.
-"""
-
 from contextvars import ContextVar
 
 from django.db.models import Q
@@ -26,7 +15,6 @@ _chosen: ContextVar[str] = ContextVar("chosen_campus", default="")
 
 
 def choose(public_id: str):
-    """Set by SchoolViewMixin from the request's cookie; returns the token to reset."""
     return _chosen.set(public_id or "")
 
 
@@ -40,7 +28,6 @@ def on() -> bool:
 
 
 def allowed(account) -> list[int] | None:
-    """The campuses this account is limited to (None: every campus)."""
     if not on() or account is None or account.role.is_system:
         return None
     ids = list(account.campuses.values_list("pk", flat=True))
@@ -48,8 +35,6 @@ def allowed(account) -> list[int] | None:
 
 
 def limits(account) -> list[int] | None:
-    """What this request may see: the switcher's campus when it's one they may see,
-    otherwise their own limits."""
     if not on():
         return None
     mine = allowed(account)
@@ -62,7 +47,6 @@ def limits(account) -> list[int] | None:
 
 
 def choices(account) -> list[dict]:
-    """The campuses a person can pick (theirs, or every active one); [] with the module off."""
     if not on():
         return []
     mine = allowed(account)
@@ -79,9 +63,6 @@ def chosen_campus(account) -> Campus | None:
     return None
 
 
-# --- filters ------------------------------------------------------------------------------------
-
-
 def class_ids(ids: list[int]) -> list[int]:
     from apps.academics.models import SchoolClass
 
@@ -89,8 +70,6 @@ def class_ids(ids: list[int]) -> list[int]:
 
 
 def students_in(ids: list[int]):
-    """Students of these campuses: by their class this year, or (with no class this year,
-    such as a student who has left) by their latest class."""
     from apps.academics.services.years import current_year
     from apps.people.models import Enrollment, Student
 
@@ -113,7 +92,6 @@ def limit_students(account, queryset, field: str = ""):
 
 
 def limit_classes(account, queryset, field: str = ""):
-    """Classes (or rows with a class at `field`) of the campuses in force."""
     ids = limits(account)
     if ids is None:
         return queryset
@@ -122,8 +100,6 @@ def limit_classes(account, queryset, field: str = ""):
 
 
 def limit_staff(account, queryset):
-    """Staff whose sign-in is limited to these campuses, and staff who work school-wide (no
-    campus limit, or no sign-in yet)."""
     ids = limits(account)
     if ids is None:
         return queryset
@@ -135,9 +111,6 @@ def limit_staff(account, queryset):
 def limit_people(
     account, queryset, *, student: str | None = "student", staff: str | None = "staff"
 ):
-    """Rows about a student or a member of staff (a loan, a document, a stock movement): only
-    those about the campuses in force. Rows about neither (stock received) stay. G4: the
-    optional modules' office views."""
     from apps.people.models import Staff
 
     ids = limits(account)
@@ -155,7 +128,6 @@ def limit_people(
 
 
 def limit_by_campus_field(account, queryset, field: str = "campus"):
-    """Records for one campus or for every campus (a fee structure, an announcement)."""
     ids = limits(account)
     if ids is None:
         return queryset
@@ -163,8 +135,6 @@ def limit_by_campus_field(account, queryset, field: str = "campus"):
 
 
 def check_campus(account, campus: Campus | None, *, field: str = "campus") -> Campus | None:
-    """A campus a limited person picks must be one of theirs; they can't make a record for
-    every campus. Unlimited people can choose any campus or none."""
     mine = allowed(account)
     if mine is None:
         return campus
@@ -176,8 +146,6 @@ def check_campus(account, campus: Campus | None, *, field: str = "campus") -> Ca
         raise ApiError("That campus isn’t one of yours.", code="permission_denied", status=403)
     return campus
 
-
-# --- keeping the campuses -----------------------------------------------------------------------
 
 FIELDS = ("name", "code", "address", "phone", "head", "position", "active")
 
@@ -202,7 +170,6 @@ def save(account, data: dict, *, campus: Campus | None = None, request=None) -> 
         campus.code = campus.code.upper()
         campus.save()
         if new and Campus.objects.count() == 1:
-            # The first campus takes every class without one, so nothing is left out.
             from apps.academics.models import SchoolClass
 
             SchoolClass.objects.filter(campus__isnull=True).update(campus=campus)
@@ -246,7 +213,6 @@ def move_classes(account, campus: Campus, classes, *, request=None) -> int:
 
 
 def set_access(account, person, campuses, *, request=None) -> None:
-    """Limit a sign-in to these campuses (none: the whole school)."""
     if person.role.is_system and campuses:
         raise Conflict("The Super Admin always sees every campus.", code="system_role")
     if person.pk == account.pk and campuses:

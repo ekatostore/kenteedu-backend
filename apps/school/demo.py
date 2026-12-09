@@ -1,14 +1,3 @@
-"""A realistic demo school (`python manage.py seed_demo`): a Ghanaian basic school with
-classes KG 1 – JHS 3, subjects, staff with sign-ins, students and their families, published
-timetables, this term's registers and class scores, fees with payments, calendar events and
-announcements.
-
-Run inside the school's database (school_scope). Everything is made up and nothing reaches a
-real person: phone numbers start with apps.messaging.demo.DEMO_PHONE_PREFIX and email
-addresses end in @example.com, and messages to either are never sent. The same seed gives
-the same school.
-"""
-
 import random
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
@@ -125,11 +114,11 @@ SURNAMES = [
     "Sackey",
 ]
 TITLES_F, TITLES_M = ("Mrs.", "Ms.", "Madam"), ("Mr.", "Mr.", "Dr.")
-STARTING_AGE = {  # age on 1 September for each level
+STARTING_AGE = {
     "KG 1": 4, "KG 2": 5, "Primary 1": 6, "Primary 2": 7, "Primary 3": 8, "Primary 4": 9,
     "Primary 5": 10, "Primary 6": 11, "JHS 1": 12, "JHS 2": 13, "JHS 3": 14,
 }  # fmt: skip
-FEES = {  # per term, GH₵: tuition by stage, then the items every student pays
+FEES = {
     "kindergarten": 650,
     "primary": 850,
     "jhs": 1100,
@@ -141,13 +130,11 @@ STAGE_NAMES = {"kindergarten": "Kindergarten", "primary": "Primary", "jhs": "JHS
 @dataclass
 class Built:
     admin_email: str = ""
-    logins: list[tuple[str, str]] = field(default_factory=list)  # (who, email)
+    logins: list[tuple[str, str]] = field(default_factory=list)
     counts: dict = field(default_factory=dict)
 
 
 class People:
-    """Made-up names, phone numbers and email addresses, never repeated."""
-
     def __init__(self, rng: random.Random):
         self.rng = rng
         self.phone = 0
@@ -158,7 +145,6 @@ class People:
         return first, self.rng.choice(SURNAMES)
 
     def next_phone(self) -> str:
-        """+233 20 000 0001, +233 20 000 0002…: E.164, all in the demo block."""
         self.phone += 1
         return f"{DEMO_PHONE_PREFIX}{self.phone:0{13 - len(DEMO_PHONE_PREFIX)}d}"
 
@@ -173,7 +159,6 @@ class People:
 
 
 def year_dates(today: date) -> dict:
-    """The academic year `today` falls in (September to July), with three terms."""
     start = today.year if today.month >= 8 else today.year - 1
 
     def monday(year: int, month: int, day: int) -> date:
@@ -218,9 +203,6 @@ def school_days(term, until: date) -> list[date]:
 
 
 def _user(email: str, name: str, phone: str | None, password: str):
-    """A demo sign-in: email and password only. The made-up phone number stays on the staff
-    or guardian record but not on the sign-in, because codes texted to it never arrive: with
-    it, the head (two-step is required for School Admins) could never sign in."""
     from apps.accounts.models import User
 
     user = User.objects.filter(email=email).first()
@@ -253,7 +235,6 @@ def build(school, *, students: int = 420, password: str, seed: int = 2026, today
     today = today or timezone.localdate()
     built = Built()
 
-    # The school and its year ------------------------------------------------------------
     SchoolProfile.objects.filter(pk=1).update(
         name=school.name,
         short_name="AKW",
@@ -288,7 +269,6 @@ def build(school, *, students: int = 420, password: str, seed: int = 2026, today
         (t for t in reversed(terms) if t.starts_on <= today), terms[0]
     )
 
-    # Staff ----------------------------------------------------------------------------------
     head = _staff(
         people, "female", "school_admin", password, position="Head of School", title="Mrs."
     )
@@ -306,13 +286,11 @@ def build(school, *, students: int = 420, password: str, seed: int = 2026, today
     built.logins.append(("A class teacher (Teacher)", teachers[-1][1].account.user.email))
     _assign_teachers(people, rng, teachers, password)
 
-    # Students and families -------------------------------------------------------------------
     enrolled = _students(people, rng, classes, year, students)
     parent = _parent_accounts(rng, enrolled, password)
     if parent:
         built.logins.append(("A parent (Parent)", parent))
 
-    # Timetables, registers, scores, fees, news --------------------------------------------------
     built.counts["timetables"] = _timetables(classes, term)
     built.counts["registers"] = _registers(rng, teachers, term, today)
     built.counts["scores"] = _scores(rng, classes, term, head.account.user, today)
@@ -369,8 +347,6 @@ def _staff(people, gender, role_key, password, *, position="Teacher", title="", 
 
 
 def _assign_teachers(people, rng, teachers, password) -> None:
-    """Class teachers teach their own class (KG and primary); at JHS each subject has a
-    specialist who teaches it in every JHS class."""
     from apps.academics.models import ClassSubject
 
     specialists: dict[int, object] = {}
@@ -452,7 +428,6 @@ def _students(people, rng, classes, year, total: int) -> list:
 
 
 def _parent_accounts(rng, enrolled, password) -> str:
-    """Five families get the parent app; returns one parent's sign-in email."""
     from apps.people.models import Guardian
 
     chosen = ""
@@ -480,7 +455,7 @@ def _timetables(classes, term) -> int:
             timetable.publish(draft)
             published += 1
         except ApiError:
-            pass  # a clash auto-fill couldn't avoid: left as a draft to fix by hand
+            pass
     return published
 
 
@@ -605,7 +580,7 @@ def _fees(school, rng, term, today, by) -> dict:
     for invoice in Invoice.objects.filter(term=term, state=Invoice.State.ISSUED):
         roll = rng.random()
         if roll > 0.82 or invoice.total <= 0:
-            continue  # owing everything
+            continue
         amount = invoice.total if roll < 0.62 else (invoice.total / 2).quantize(Decimal("1"))
         latest = max(min(today, term.ends_on), term.starts_on)
         momo = rng.random() < 0.55

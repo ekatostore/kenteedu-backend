@@ -1,15 +1,3 @@
-"""Documents: uploads and who may see them, parents' uploads and the office's review, the
-school library and its folders, signed downloads, and expiry reminders.
-
-Who does what:
-- The office (whole-school staff whose role can edit documents: admins) keeps the library
-  and its folders, uploads and reviews student files, and sees every student file.
-- Staff files are seen by the member of staff themself and by whole-school staff who can
-  edit staff records (the people who keep personnel files); those upload them too.
-- Parents upload files for their own children (waiting for the office to accept them) and
-  see the ones shared with them. Everyone sees the library documents shared with them.
-"""
-
 import re
 import uuid
 from datetime import date, timedelta
@@ -32,7 +20,6 @@ FILE_TYPES = {
     "application/pdf": (b"%PDF-", None),
     "image/png": (b"\x89PNG\r\n\x1a\n", None),
     "image/jpeg": (b"\xff\xd8\xff", None),
-    # Office files are zip archives: the name's ending says which.
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (
         b"PK\x03\x04",
         ".docx",
@@ -52,9 +39,6 @@ def denied(message: str) -> ApiError:
 
 def invalid(message: str, field: str) -> ApiError:
     return ApiError(message, code="invalid", extra={field: [message]})
-
-
-# --- who ----------------------------------------------------------------------------------------
 
 
 def _perms(account, module: str = "documents") -> list:
@@ -108,14 +92,13 @@ def staff_file_keepers():
 
 
 def visible(account):
-    """Every document this person may see (library, student and staff files)."""
     rows = Document.objects.select_related("student", "staff", "folder", "uploaded_by")
     library = Q(owner="library") & (
         Q() if manages(account) else Q(audience__in=audiences_for(account), status="accepted")
     )
     from apps.campuses.services import limit_staff, limits, students_in
 
-    campuses = limits(account)  # Multi-Campus (G4): the office sees its campuses' files
+    campuses = limits(account)
     if sees_students(account):
         students = Q(owner="student")
         if campuses is not None:
@@ -157,11 +140,7 @@ def can_change(account, document: Document) -> bool:
         return keeps_staff_files(account) and "edit" in _perms(account)
     if manages(account):
         return True
-    # A parent can take back their own upload while it waits.
     return document.uploaded_by_id == account.user_id and document.status == "waiting"
-
-
-# --- files --------------------------------------------------------------------------------------
 
 
 def _check_file(upload) -> tuple[bytes, str, str]:
@@ -294,7 +273,6 @@ def update(account, document: Document, data: dict, *, request=None) -> Document
 
 
 def delete(account, document: Document, *, request=None) -> None:
-    """Into the Recycle bin; the file stays in storage until the bin is emptied."""
     if not can_change(account, document):
         raise denied("You can’t delete this document.")
     with atomic():
@@ -309,7 +287,6 @@ def delete(account, document: Document, *, request=None) -> None:
 
 
 def download(document: Document) -> tuple[str | None, bytes | None]:
-    """(a signed link, None) from the bucket, or (None, the file's bytes) from a folder."""
     store = storage.get_storage()
     try:
         link = store.link(
@@ -324,9 +301,6 @@ def download(document: Document) -> tuple[str | None, bytes | None]:
             code="storage_failed",
             status=503,
         ) from error
-
-
-# --- parents' uploads ---------------------------------------------------------------------------
 
 
 def _tell_office(school, document: Document) -> None:
@@ -404,9 +378,6 @@ def _tell_uploader(school, document: Document) -> None:
     )
 
 
-# --- folders ------------------------------------------------------------------------------------
-
-
 def save_folder(account, data: dict, *, folder: Folder | None = None, request=None) -> Folder:
     if not manages(account):
         raise denied("The office keeps the library.")
@@ -450,9 +421,6 @@ def delete_folder(account, folder: Folder, *, request=None) -> None:
         )
 
 
-# --- expiry -------------------------------------------------------------------------------------
-
-
 def expiring(today: date | None = None):
     today = today or timezone.localdate()
     return Document.objects.filter(
@@ -461,8 +429,6 @@ def expiring(today: date | None = None):
 
 
 def remind_expiring(school, *, today: date | None = None) -> int:
-    """30 days before and on the day: the office (or the keepers of staff files) and, for
-    their own files, the member of staff. Once at each stage."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import DOCUMENT_EXPIRING
 
@@ -512,7 +478,6 @@ def _link(document: Document) -> str:
 
 
 def summary(account=None) -> dict:
-    """Of the documents this person may see (G4: their campuses' files)."""
     today = timezone.localdate()
     rows = Document.objects.all() if account is None else visible(account)
     return {
@@ -524,7 +489,6 @@ def summary(account=None) -> dict:
 
 
 def students_choice(account):
-    """Children a parent can upload for."""
     return Student.objects.filter(pk__in=students_for(account).values("pk")).order_by("first_name")
 
 

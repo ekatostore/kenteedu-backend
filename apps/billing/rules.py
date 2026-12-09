@@ -1,21 +1,3 @@
-"""Platform billing rules with no database: money, billing periods, invoice lines, reminder
-days, statuses and the wording schools see. Pure Python, tested in tests/test_rules.py.
-
-How a subscription is billed (docs/phase-14-billing.md):
-
-- A subscription covers one period at a time: a term (Term plan) or three terms (Yearly
-  plan), taken from the school's own academic calendar. The period's last day is the
-  renewal date ("Renews 18 Dec").
-- The next period's invoice is issued 14 days before the renewal date, counting the
-  students enrolled that day. It's due on the renewal date. Reminders go 14, 7 and 1 days
-  before it (the 14-day one is the invoice itself).
-- After the due date comes the plan's grace period (14 or 30 days). When that's over and
-  the invoice still isn't paid, the policy applies: read-only (default), locked, or a
-  reminder only.
-
-Money is Decimal, rounded to the pesewa (halves up). Paystack takes pesewas.
-"""
-
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -31,10 +13,9 @@ AFTER_GRACE = {
     "lock": "Lock access completely",
     "remind": "Keep full access and only remind",
 }
-REMINDER_DAYS = (14, 7, 1)  # before the renewal (due) date
-INVOICE_LEAD_DAYS = 14  # the next period's invoice is issued this long before renewal
+REMINDER_DAYS = (14, 7, 1)
+INVOICE_LEAD_DAYS = 14
 GRACE_CHOICES = (0, 7, 14, 21, 30, 45, 60)
-# When the school hasn't set up the coming term(s) yet, the period is estimated.
 FALLBACK_TERM_DAYS = 121
 FALLBACK_YEAR_DAYS = 365
 MAX_STUDENTS = 100_000
@@ -75,20 +56,15 @@ RENEWAL_STATUSES = {
 }
 
 
-# --- money ------------------------------------------------------------------------------------
-
-
 def money(value) -> Decimal:
     return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def cedis(value) -> str:
-    """'GH₵ 9,600.00' (invoices, receipts)."""
     return f"GH₵ {money(value):,.2f}"
 
 
 def cedis_short(value) -> str:
-    """'GH₵ 31,200' — whole cedis without the pesewas, otherwise 'GH₵ 31,200.50'."""
     amount = money(value)
     if amount == amount.to_integral_value():
         return f"GH₵ {int(amount):,}"
@@ -96,7 +72,6 @@ def cedis_short(value) -> str:
 
 
 def ghs(value) -> str:
-    """'GHS 9,600.00': SMS and PDFs (the cedi sign isn't a plain SMS character)."""
     return f"GHS {money(value):,.2f}"
 
 
@@ -109,7 +84,6 @@ def from_pesewas(amount: int) -> Decimal:
 
 
 def day_month_year(day: date) -> str:
-    """'18 Dec 2026' (no %-d: Windows doesn't have it)."""
     return f"{day.day} {day:%b %Y}"
 
 
@@ -117,16 +91,11 @@ def day_month(day: date) -> str:
     return f"{day.day} {day:%b}"
 
 
-# --- periods ----------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class TermDates:
-    """One term of the school's academic calendar."""
-
-    year: str  # "2026/27"
+    year: str
     number: int
-    name: str  # "Term 1"
+    name: str
     starts_on: date
     ends_on: date
 
@@ -135,10 +104,10 @@ class TermDates:
 class Period:
     starts_on: date
     ends_on: date
-    label: str  # "Term 2 · 2026/27", "2026/27", "Trial"
-    terms: int  # terms covered: 1, 3, or 0 for a trial
-    estimated: bool = False  # the school hasn't set up these terms yet
-    includes_year_start: bool = False  # covers a Term 1 (yearly add-ons are charged then)
+    label: str
+    terms: int
+    estimated: bool = False
+    includes_year_start: bool = False
 
     @property
     def renewal_on(self) -> date:
@@ -155,7 +124,6 @@ class Period:
 
 
 def short_year(name: str) -> str:
-    """'2026/2027' → '2026/27' (names already short are kept)."""
     first, sep, second = name.partition("/")
     if sep and len(first) == 4 and len(second) == 4:
         return f"{first}/{second[2:]}"
@@ -173,13 +141,6 @@ def _label(chosen: Sequence[TermDates], per: str) -> str:
 
 
 def next_period(per: str, terms: Iterable[TermDates], *, after: date) -> Period:
-    """The billing period that starts the day after `after` (the current period's last day,
-    or the day before a new school's start).
-
-    It runs to the end of the next term (Term plan) or of the third term from there (Yearly
-    plan), including the holiday before it. A term already under way counts: a school whose
-    trial ends mid-term pays for that term.
-    """
     start = after + timedelta(days=1)
     count = 1 if per == "term" else TERMS_PER_YEAR
     upcoming = sorted((t for t in terms if t.ends_on >= start), key=lambda t: t.starts_on)
@@ -209,14 +170,10 @@ def trial_period(starts_on: date, trial_ends_on: date) -> Period:
 
 
 def issue_on(period: Period) -> date:
-    """When the invoice for `period` goes out: 14 days before its renewal date (the day
-    before it starts)."""
     return period.starts_on - timedelta(days=1 + INVOICE_LEAD_DAYS)
 
 
 def due_on(period: Period, issued_on: date) -> date:
-    """Due on the renewal date, the day before the period starts. An invoice issued later
-    than that (a new school, a late job) is due the day it's issued."""
     return max(period.starts_on - timedelta(days=1), issued_on)
 
 
@@ -227,11 +184,6 @@ def grace_ends_on(due: date, grace_days: int) -> date:
 def reminder_due(
     *, due: date, issued_on: date, today: date, sent: Iterable[int], days=REMINDER_DAYS
 ) -> int | None:
-    """Which "N days before renewal" reminder to send today, if any.
-
-    Reminders falling on or before the issue day are skipped (the invoice email covers
-    them). If the job missed a day, only the most recent one goes out.
-    """
     if today > due:
         return None
     sent = set(sent)
@@ -239,12 +191,9 @@ def reminder_due(
     return min(candidates) if candidates else None
 
 
-# --- invoice lines ----------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Line:
-    kind: str  # plan, minimum, discount, addon, credit, tax, custom
+    kind: str
     description: str
     quantity: int
     unit_price: Decimal
@@ -263,7 +212,7 @@ class Line:
 @dataclass(frozen=True)
 class Bill:
     lines: tuple[Line, ...]
-    subtotal: Decimal  # before tax and credit
+    subtotal: Decimal
     tax: Decimal
     credit: Decimal
     total: Decimal
@@ -280,13 +229,11 @@ class AddOnCharge:
 
 
 def addon_quantity(charge: str, period: Period, quantity: int) -> int:
-    """How many of a recurring add-on a period's invoice carries: per term × terms covered,
-    per year once when the period covers a Term 1 (or is estimated)."""
     if charge == "term":
         return quantity * max(period.terms, 1)
     if charge == "year":
         return quantity if period.includes_year_start else 0
-    return quantity  # "once": bought for this invoice
+    return quantity
 
 
 def build_bill(
@@ -305,8 +252,6 @@ def build_bill(
     credit_label: str = "Credit from an earlier invoice",
     tax_lines: Iterable[tuple[str, Decimal]] = (),
 ) -> Bill:
-    """A period invoice: students × price, the discount, add-ons, a top-up to the minimum
-    charge, tax lines, then any credit. Never below zero."""
     price = money(price_per_student)
     lines: list[Line] = []
     plan_amount = money(price * students)
@@ -371,7 +316,6 @@ def finish_bill(
 def custom_bill(
     items: Iterable[tuple[str, int, Decimal]], *, tax_lines: Iterable[tuple[str, Decimal]] = ()
 ) -> Bill:
-    """A hand-made invoice (add-ons, data migration...)."""
     lines = [
         Line("custom", name, quantity, money(price), money(money(price) * quantity))
         for name, quantity, price in items
@@ -381,11 +325,7 @@ def custom_bill(
     return finish_bill(lines, subtotal=subtotal, tax_lines=tax_lines)
 
 
-# --- plans as schools see them -----------------------------------------------------------------
-
-
 def savings_percent(term_price, yearly_price) -> int:
-    """'saves 13%': a year on the Yearly plan against three term invoices."""
     three_terms = money(term_price) * TERMS_PER_YEAR
     if three_terms <= 0:
         return 0
@@ -393,7 +333,6 @@ def savings_percent(term_price, yearly_price) -> int:
 
 
 def yearly_saving(term_price, yearly_price, students: int) -> Decimal:
-    """'You save GH₵ 12,480 compared with three term invoices.'"""
     return money((money(term_price) * TERMS_PER_YEAR - money(yearly_price)) * students)
 
 
@@ -423,7 +362,6 @@ def plan_features(
     term_price=None,
     price=None,
 ) -> list[str]:
-    """The ticks on the plan cards (09/07)."""
     if per == "term":
         features = ["Pay term by term", "All core modules"]
         if includes_optional:
@@ -445,7 +383,6 @@ def plan_features(
 
 
 def addon_price(price, charge: str, *, is_minimum: bool) -> str:
-    """'GH₵ 250', 'GH₵ 120 / term', 'GH₵ 300 / year', 'From GH₵ 1,500'."""
     text = cedis_short(price)
     if is_minimum:
         text = f"From {text}"
@@ -464,9 +401,6 @@ def students_problem(requested: int, counted: int) -> str | None:
     return None
 
 
-# --- statuses and wording ------------------------------------------------------------------------
-
-
 def invoice_status(
     *,
     voided: bool,
@@ -475,7 +409,7 @@ def invoice_status(
     paid,
     due: date,
     today: date,
-    school_held: str = "",  # "read_only" or "lock" when this invoice put the school there
+    school_held: str = "",
 ) -> str:
     if voided:
         return "void"
@@ -498,7 +432,6 @@ def days_overdue(due: date, today: date) -> int:
 
 
 def overdue_label(status: str, due: date, today: date) -> str:
-    """'Overdue · 28 days' on the invoice."""
     label = INVOICE_STATUSES.get(status, status)
     if status.startswith("overdue"):
         days = days_overdue(due, today)
@@ -507,7 +440,6 @@ def overdue_label(status: str, due: date, today: date) -> str:
 
 
 def renewal_status(invoice_status_key: str | None) -> str:
-    """Upcoming renewals (02/02): the next period's invoice, if there is one yet."""
     if invoice_status_key is None:
         return "due_soon"
     if invoice_status_key == "paid":
@@ -520,9 +452,9 @@ def renewal_status(invoice_status_key: str | None) -> str:
 @dataclass(frozen=True)
 class NoticeFacts:
     plan_label: str
-    school_status: str  # tenancy status: trial, active, read_only...
+    school_status: str
     trial_ends_on: date | None
-    invoice_number: str | None  # the oldest unpaid subscription invoice
+    invoice_number: str | None
     balance: Decimal | None
     due: date | None
     grace_end: date | None
@@ -530,7 +462,6 @@ class NoticeFacts:
 
 
 def notice(facts: NoticeFacts, today: date) -> dict | None:
-    """The banner at the top of the school app (09/09) and on Settings → Subscription."""
     if facts.school_status == "read_only" and facts.due is not None:
         return {
             "kind": "read_only",

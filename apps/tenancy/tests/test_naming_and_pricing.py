@@ -66,6 +66,6 @@ def test_statuses():
 
 def test_restored_database_names():
     assert restored_name("tema-hills", 3) == "tenant_tema_hills_r3"
-    assert restored_name("a" * 40, 9999).endswith("_r9999")  # still a valid name
+    assert restored_name("a" * 40, 9999).endswith("_r9999")
     with pytest.raises(InvalidName):
         restored_name("tema-hills", 0)

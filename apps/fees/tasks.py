@@ -1,5 +1,3 @@
-"""Fees background jobs: generating a term's invoices, and the daily late fees."""
-
 import logging
 
 from celery import shared_task
@@ -18,7 +16,6 @@ def generate_invoices(
     send: bool = True,
     user_pk: int | None = None,
 ) -> dict | None:
-    """Safe to run twice: students already billed for the term are skipped."""
     from django.contrib.auth import get_user_model
 
     from apps.academics.models import Term
@@ -37,7 +34,6 @@ def generate_invoices(
 
 @shared_task
 def add_late_fees() -> int:
-    """Celery beat runs this daily. Only schools with the fees module."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -53,15 +49,13 @@ def add_late_fees() -> int:
         try:
             with school_scope(pk):
                 added += invoices.add_late_fees()
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Late fees failed for school %s", pk)
     return added
 
 
 @shared_task
 def check_online_payments() -> int:
-    """Celery beat, hourly: parents' online payments nobody came back from (the browser's
-    return and Paystack's webhook usually get there first)."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -79,6 +73,6 @@ def check_online_payments() -> int:
             with school_scope(pk) as school:
                 if OnlineCheckout.objects.filter(status=OnlineCheckout.Status.PENDING).exists():
                     paid += online.reconcile(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Checking online payments failed for school %s", pk)
     return paid

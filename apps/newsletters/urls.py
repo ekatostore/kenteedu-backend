@@ -1,6 +1,3 @@
-"""/api/v1/newsletters/… — a school's newsletters, plus the public pictures, unsubscribe
-pages and Resend's webhook (on the API's own address)."""
-
 from django.urls import path
 
 from . import views as v
@@ -24,7 +21,6 @@ urlpatterns = [
         )
         for action in ACTIONS
     ],
-    # Public
     path("images/<str:scope>/<uuid:image_id>/", v.image_view, name="image"),
     path("unsubscribe/<str:token>/", v.UnsubscribeView.as_view(), name="unsubscribe"),
     path("resend/webhook/", v.ResendWebhookView.as_view(), name="resend-webhook"),

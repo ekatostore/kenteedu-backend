@@ -1,6 +1,3 @@
-"""The setup wizard (screens 03–08): its progress, the team waiting to be invited, the
-Review summary and Launch."""
-
 from django.utils import timezone
 
 from apps.audit.services import record_event
@@ -22,7 +19,6 @@ STEP_LABELS = {
     "review": ("Review", "Check and launch"),
 }
 
-# Roles the wizard can invite: staff only (parents and students come from their records).
 NOT_IN_WIZARD = {"super_admin", "parent", "student"}
 
 
@@ -58,11 +54,7 @@ def mark_done(step: str) -> None:
         progress.save(update_fields=["completed_steps", "updated_at"])
 
 
-# --- step 5: the team ---------------------------------------------------------------------------
-
-
 def team_roles(route) -> list:
-    """Roles for the team step: staff roles whose module (if any) is on."""
     from apps.access.models import Role
 
     enabled = route.enabled_modules
@@ -76,7 +68,6 @@ def team_roles(route) -> list:
 
 
 def save_team(route, rows: list[dict]) -> list[dict]:
-    """Check and keep the rows (blank rows are dropped). Nobody is invited until launch."""
     roles = {role.key: role for role in team_roles(route)}
     clean, errors = [], {}
     seen = set()
@@ -124,11 +115,7 @@ def team_rows() -> list[dict]:
     ]
 
 
-# --- step 6: review & launch -----------------------------------------------------------------
-
-
 def problems(route) -> list[dict]:
-    """What still stops the school from launching, with the step to fix it."""
     from apps.academics.models import GradingScale, SchoolClass
     from apps.academics.services.years import current_year
 
@@ -149,7 +136,6 @@ def problems(route) -> list[dict]:
 
 
 def review(route) -> dict:
-    """The six cards on screen 08."""
     from apps.academics.models import GradingScale
     from apps.academics.services import structure
     from apps.academics.services.years import current_year

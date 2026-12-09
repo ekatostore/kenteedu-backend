@@ -1,15 +1,3 @@
-"""Lesson notes: writing, submitting and reviewing a teacher's weekly notes, the reviewers'
-week overview, and the reminder on the day notes are due.
-
-Who does what:
-- A subject teacher writes notes for the subjects and classes they teach, submits them
-  before the week starts (Settings: the due day, Friday by default), and can copy a note
-  to another week. Drafts are private to them.
-- Reviewers: the head of the subject's department, and whole-school staff whose role can
-  edit lesson notes (the head teacher, other admins). Either approves or sends it back with
-  a comment. Nobody reviews their own note.
-"""
-
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -41,15 +29,11 @@ WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 
 
 def short(day: date) -> str:
-    """ "7 Dec" (strftime's %-d doesn't work on Windows)."""
     return f"{day.day} {day:%b}"
 
 
 def denied(message: str) -> ApiError:
     return ApiError(message, code="permission_denied", status=403)
-
-
-# --- weeks ------------------------------------------------------------------------------------
 
 
 def monday(day: date) -> date:
@@ -61,7 +45,6 @@ def week_number(term: Term, week_starting: date) -> int:
 
 
 def in_break(term: Term, week_starting: date) -> bool:
-    """The whole Monday–Friday is inside the mid-term break."""
     if not term.break_starts_on or not term.break_ends_on:
         return False
     return (
@@ -87,7 +70,6 @@ def weeks(term: Term) -> list[dict]:
 
 
 def term_of(week_starting: date) -> Term | None:
-    """The term this teaching week falls in (any of its Monday–Friday)."""
     return (
         Term.objects.select_related("year")
         .filter(starts_on__lte=week_starting + timedelta(days=4), ends_on__gte=week_starting)
@@ -97,12 +79,8 @@ def term_of(week_starting: date) -> Term | None:
 
 
 def due_date(week_starting: date, settings: LessonNoteSettings | None = None) -> date:
-    """The due day of the week before (Friday by default)."""
     settings = settings or LessonNoteSettings.current()
     return week_starting - timedelta(days=7) + timedelta(days=settings.due_weekday)
-
-
-# --- who sees and reviews ------------------------------------------------------------------------
 
 
 def _actions(account) -> list[str]:
@@ -124,8 +102,6 @@ def is_reviewer(account) -> bool:
 
 
 def visible(account):
-    """The notes this person may open: their own, plus (not drafts) the ones they review or,
-    for whole-school staff, every note."""
     queryset = LessonNote.objects.select_related(
         "term", "subject__department", "teacher__user", "reviewed_by"
     ).prefetch_related("classes__level")
@@ -148,7 +124,6 @@ def can_review(account, note: LessonNote) -> bool:
 
 
 def reviewers(note: LessonNote) -> list:
-    """Who's told a note is waiting: the department head, else the whole-school reviewers."""
     from apps.communication.services import notify as notifier
 
     head = note.subject.department.head if note.subject.department_id else None
@@ -161,11 +136,7 @@ def reviewers(note: LessonNote) -> list:
     ]
 
 
-# --- what a teacher teaches ---------------------------------------------------------------------
-
-
 def teaching(account) -> list[dict]:
-    """[{subject, classes}] the person teaches as subject teacher: what a note can be for."""
     rows = (
         ClassSubject.objects.filter(teacher__account=account, school_class__deleted_at__isnull=True)
         .select_related("subject", "school_class__level")
@@ -176,9 +147,6 @@ def teaching(account) -> list[dict]:
         entry = found.setdefault(row.subject_id, {"subject": row.subject, "classes": []})
         entry["classes"].append(row.school_class)
     return list(found.values())
-
-
-# --- checks --------------------------------------------------------------------------------------
 
 
 def _clean_lessons(value, week_starting: date) -> list[dict]:
@@ -212,7 +180,6 @@ def _clean_lessons(value, week_starting: date) -> list[dict]:
 
 
 def _check(account, term: Term, data: dict, *, note: LessonNote | None = None) -> dict:
-    """Validated values: the week, subject and classes the person teaches, the lessons."""
     week_starting = data.get("week_starting", note.week_starting if note else None)
     if week_starting is None:
         raise ApiError(
@@ -270,7 +237,6 @@ def _check(account, term: Term, data: dict, *, note: LessonNote | None = None) -
     if "lessons" in data:
         values["lessons"] = _clean_lessons(data["lessons"], week_starting)
     elif note is not None and week_starting != note.week_starting:
-        # Moved to another week: the old days no longer fit.
         values["lessons"] = [{**lesson, "date": ""} for lesson in note.lessons]
     return {"week_starting": week_starting, "subject": subject, "classes": classes, **values}
 
@@ -283,9 +249,6 @@ def _own_and_editable(account, note: LessonNote) -> None:
             "This note is submitted. It can be changed again if the reviewer sends it back.",
             code="note_locked",
         )
-
-
-# --- writing -------------------------------------------------------------------------------------
 
 
 def create(account, term: Term, data: dict, *, request=None) -> LessonNote:
@@ -347,7 +310,6 @@ def delete(account, note: LessonNote, *, request=None) -> None:
 
 
 def copy(account, note: LessonNote, week_starting: date, *, request=None) -> LessonNote:
-    """A new draft for another week with the same content (days cleared)."""
     if note.teacher_id != account.pk:
         raise denied("You can copy your own notes.")
     week_starting = monday(week_starting)
@@ -368,11 +330,7 @@ def copy(account, note: LessonNote, week_starting: date, *, request=None) -> Les
     return create(account, term, data, request=request)
 
 
-# --- submitting and reviewing --------------------------------------------------------------------
-
-
 def missing_for_submit(note: LessonNote) -> dict:
-    """What a note needs before it goes for review (field → message)."""
     problems = {}
     if not note.strand.strip():
         problems["strand"] = "Add the strand."
@@ -515,8 +473,6 @@ def _tell_teacher(school, note: LessonNote, *, approved: bool) -> None:
     )
 
 
-# --- the reviewers' week overview ----------------------------------------------------------------
-
 RANK = {
     LessonNote.Status.APPROVED: 4,
     LessonNote.Status.SUBMITTED: 3,
@@ -534,8 +490,6 @@ class Coverage:
 
 
 def overview(account, week_starting: date) -> list[Coverage]:
-    """Every teacher–subject the person reviews, with the week's note (or none yet). Drafts
-    count as not submitted: reviewers don't open them."""
     rows = ClassSubject.objects.filter(
         teacher__account__isnull=False, school_class__deleted_at__isnull=True
     ).select_related("teacher__account__user", "subject", "school_class__level")
@@ -558,12 +512,7 @@ def overview(account, week_starting: date) -> list[Coverage]:
     return list(groups.values())
 
 
-# --- the reminder ------------------------------------------------------------------------------
-
-
 def due_reminders(school, today: date | None = None) -> int:
-    """On the due day, remind each teacher of the subjects with no note submitted yet for
-    next week. Returns how many teachers were reminded."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import LESSON_NOTES_DUE
 
@@ -571,7 +520,7 @@ def due_reminders(school, today: date | None = None) -> int:
     today = today or timezone.localdate()
     if not settings.reminders or today.weekday() != settings.due_weekday:
         return 0
-    week = monday(today) + timedelta(days=7)  # notes are due the week before
+    week = monday(today) + timedelta(days=7)
     term = term_of(week)
     if term is None or term.closed_at is not None or in_break(term, week):
         return 0

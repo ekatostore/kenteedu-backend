@@ -1,9 +1,3 @@
-"""Platform billing (Phase 14): what KenteEdu charges schools. Platform database only.
-
-Plans and subscriptions are in apps.tenancy (they predate this app). See
-docs/phase-14-billing.md.
-"""
-
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -16,16 +10,12 @@ MONEY = {"max_digits": 12, "decimal_places": 2}
 
 
 class BillingPolicy(TimeStampedModel):
-    """One row (pk=1): what happens after the grace period, and what invoices say."""
-
     after_grace = models.CharField(
         max_length=10, choices=list(rules.AFTER_GRACE.items()), default="read_only"
     )
-    send_reminders = models.BooleanField(default=True)  # 14, 7 and 1 days before renewal
+    send_reminders = models.BooleanField(default=True)
     company_address = models.CharField(max_length=200, blank=True)
-    # Shown on invoices and when a school picks "Bank transfer (invoice)".
     bank_details = models.TextField(blank=True)
-    # [{"name": "VAT", "percent": "15.00"}]. Empty: no tax lines (not VAT-registered).
     tax_lines = models.JSONField(default=list, blank=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -48,14 +38,14 @@ class BillingPolicy(TimeStampedModel):
 
 
 class AddOn(BaseModel):
-    name = models.CharField(max_length=80)  # "Extra SMS bundle · 5,000"
+    name = models.CharField(max_length=80)
     price = models.DecimalField(**MONEY)
-    price_is_minimum = models.BooleanField(default=False)  # "From GH₵ 1,500"
+    price_is_minimum = models.BooleanField(default=False)
     charge = models.CharField(max_length=6, choices=list(rules.ADDON_CHARGES.items()))
     applies_to = models.CharField(
         max_length=6, choices=list(rules.ADDON_APPLIES.items()), default="all"
     )
-    sms_credits = models.PositiveIntegerField(default=0)  # an SMS bundle adds these
+    sms_credits = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     position = models.PositiveSmallIntegerField(default=0)
 
@@ -89,9 +79,6 @@ class AddOn(BaseModel):
 
 
 class SubscriptionAddOn(TimeStampedModel):
-    """An add-on a school has. Recurring ones go on every period invoice; a one-off goes on
-    the next invoice and is then marked billed."""
-
     school = models.ForeignKey("tenancy.School", on_delete=models.CASCADE, related_name="addons")
     addon = models.ForeignKey(AddOn, on_delete=models.PROTECT, related_name="+")
     quantity = models.PositiveSmallIntegerField(default=1)
@@ -107,26 +94,22 @@ class SubscriptionAddOn(TimeStampedModel):
 
 
 class BillingProfile(TimeStampedModel):
-    """Billing details (09/07). Empty fields fall back to the school's own contacts."""
-
     school = models.OneToOneField(
         "tenancy.School", on_delete=models.CASCADE, related_name="billing_profile"
     )
     contact_name = models.CharField(max_length=150, blank=True)
-    contact_role = models.CharField(max_length=60, blank=True)  # "Accountant"
+    contact_role = models.CharField(max_length=60, blank=True)
     email = models.EmailField(blank=True)
-    phone = models.CharField(max_length=16, blank=True)  # E.164
+    phone = models.CharField(max_length=16, blank=True)
     tax_id = models.CharField("TIN", max_length=30, blank=True)
     method = models.CharField(
         max_length=6, choices=list(rules.CHECKOUT_METHODS.items()), default="momo"
     )
     momo_network = models.CharField(max_length=10, choices=list(rules.NETWORKS.items()), blank=True)
-    momo_number = models.CharField(max_length=16, blank=True)  # E.164
+    momo_number = models.CharField(max_length=16, blank=True)
 
 
 class Invoice(BaseModel):
-    """KE-2026-0315. A subscription period, a trial (GH₵ 0), or hand-made (add-ons)."""
-
     class Kind(models.TextChoices):
         PERIOD = "period", "Subscription period"
         TRIAL = "trial", "Trial"
@@ -140,7 +123,7 @@ class Invoice(BaseModel):
     school = models.ForeignKey("tenancy.School", on_delete=models.PROTECT, related_name="invoices")
     kind = models.CharField(max_length=6, choices=Kind.choices)
     plan = models.ForeignKey("tenancy.Plan", null=True, blank=True, on_delete=models.PROTECT)
-    period_label = models.CharField(max_length=80, blank=True)  # "Term 1 · 2026/27"
+    period_label = models.CharField(max_length=80, blank=True)
     period_starts_on = models.DateField(null=True, blank=True)
     period_ends_on = models.DateField(null=True, blank=True)
     period_terms = models.PositiveSmallIntegerField(default=0)
@@ -154,17 +137,16 @@ class Invoice(BaseModel):
     tax = models.DecimalField(**MONEY, default=0)
     credit = models.DecimalField(**MONEY, default=0)
     total = models.DecimalField(**MONEY, default=0)
-    amount_paid = models.DecimalField(**MONEY, default=0)  # kept in step with payments
+    amount_paid = models.DecimalField(**MONEY, default=0)
     state = models.CharField(max_length=5, choices=State.choices, default=State.OPEN)
     void_reason = models.CharField(max_length=300, blank=True)
     voided_at = models.DateTimeField(null=True, blank=True)
     replaced_by = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replaces"
     )
-    reminders_sent = models.JSONField(default=list, blank=True)  # [7, 1]: days before
+    reminders_sent = models.JSONField(default=list, blank=True)
     last_reminded_on = models.DateField(null=True, blank=True)
-    grace_action_on = models.DateField(null=True, blank=True)  # the policy was applied
-    # Billing details as they were when it was issued.
+    grace_action_on = models.DateField(null=True, blank=True)
     billed_to = models.JSONField(default=dict, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -177,7 +159,6 @@ class Invoice(BaseModel):
             models.Index(fields=["school", "kind", "period_starts_on"]),
         ]
         constraints = [
-            # One live invoice per school and period start: issuing twice is harmless.
             models.UniqueConstraint(
                 fields=["school", "period_starts_on"],
                 condition=Q(state="open") & Q(kind="period"),
@@ -214,8 +195,6 @@ class InvoiceLine(models.Model):
 
 
 class InvoiceEvent(models.Model):
-    """The invoice's History (02/14): issued and emailed, reminders, grace ended..."""
-
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="events")
     kind = models.CharField(max_length=20)
     text = models.CharField(max_length=200)
@@ -240,7 +219,7 @@ class Payment(BaseModel):
         CONSOLE = "console", "Recorded by KenteEdu"
         PAYSTACK = "paystack", "Paystack"
 
-    receipt_number = models.CharField(max_length=20, unique=True)  # KR-2026-0042
+    receipt_number = models.CharField(max_length=20, unique=True)
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments")
     school = models.ForeignKey("tenancy.School", on_delete=models.PROTECT, related_name="+")
     amount = models.DecimalField(**MONEY)
@@ -250,8 +229,7 @@ class Payment(BaseModel):
     reference = models.CharField(max_length=80, blank=True)
     note = models.CharField(max_length=300, blank=True)
     source = models.CharField(max_length=8, choices=Source.choices, default=Source.CONSOLE)
-    provider_fee = models.DecimalField(**MONEY, null=True, blank=True)  # Paystack's fee
-    # Proof of payment (a bank slip or screenshot), kept here until a file store is chosen.
+    provider_fee = models.DecimalField(**MONEY, null=True, blank=True)
     proof_name = models.CharField(max_length=200, blank=True)
     proof_type = models.CharField(max_length=40, blank=True)
     proof = models.BinaryField(null=True, blank=True, editable=False)
@@ -259,7 +237,7 @@ class Payment(BaseModel):
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    recorded_by_label = models.CharField(max_length=150, blank=True)  # a school's admin
+    recorded_by_label = models.CharField(max_length=150, blank=True)
     reversed_at = models.DateTimeField(null=True, blank=True)
     reversed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -269,7 +247,6 @@ class Payment(BaseModel):
     class Meta:
         ordering = ["-received_on", "-created_at"]
         constraints = [
-            # A Mobile Money, bank or Paystack reference can't be recorded twice.
             models.UniqueConstraint(
                 fields=["method", "reference"],
                 condition=Q(state="recorded") & ~Q(reference=""),
@@ -282,8 +259,6 @@ class Payment(BaseModel):
 
 
 class Checkout(TimeStampedModel):
-    """One Paystack payment attempt for an invoice (Mobile Money or card)."""
-
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting for payment"
         PAID = "paid", "Paid"
@@ -294,7 +269,7 @@ class Checkout(TimeStampedModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="checkouts")
     school = models.ForeignKey("tenancy.School", on_delete=models.CASCADE, related_name="+")
     amount = models.DecimalField(**MONEY)
-    method = models.CharField(max_length=6)  # momo / card
+    method = models.CharField(max_length=6)
     email = models.EmailField()
     authorization_url = models.URLField(max_length=500, blank=True)
     access_code = models.CharField(max_length=100, blank=True)

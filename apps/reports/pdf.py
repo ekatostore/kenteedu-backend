@@ -1,6 +1,3 @@
-"""Printable class lists: one class per A4 page, in the report cards' Kente style, with
-empty Mon–Fri columns so a list doubles as a paper register."""
-
 import io
 
 from reportlab.lib.pagesizes import A4

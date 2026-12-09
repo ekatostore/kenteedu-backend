@@ -1,19 +1,14 @@
-"""Starting points for a school's structure (wizard step 4) and grading (step 2). Pure Python.
-
-Each template is only a suggestion: applying one creates ordinary rows the school can change.
-"""
-
 import re
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class LevelTemplate:
-    name: str  # "Primary 1"
-    stage: str  # "Lower Primary" (shown on screen 06)
-    group: str  # "kindergarten", "primary", "jhs", "shs" (the filters on Classes)
+    name: str
+    stage: str
+    group: str
     sections: tuple[str, ...]
-    capacity: int  # per class
+    capacity: int
 
 
 def _levels(names, stage, group, sections, capacity):
@@ -55,7 +50,6 @@ CLASS_TEMPLATES: dict[str, dict] = {
     "blank": {"label": "Blank", "levels": ()},
 }
 
-# The school types from the join form → the template the wizard suggests first.
 TEMPLATE_FOR_SCHOOL_TYPE = {
     "preschool": "pre_school",
     "basic-jhs": "ghana_basic",
@@ -147,12 +141,11 @@ class SubjectTemplate:
     code: str
     name: str
     department: str
-    from_level: str  # first grade level that takes it ("Primary 4"); "" = every level
-    kind: str = "core"  # or "elective"
-    periods: int = 4  # per week
+    from_level: str
+    kind: str = "core"
+    periods: int = 4
 
 
-# Ghana Basic (KG – JHS), following the GES/NaCCA curriculum (subjects & assignment, 06/03).
 SUBJECT_TEMPLATES: dict[str, dict] = {
     "ghana_basic": {
         "label": "Ghana Basic (KG – JHS)",
@@ -183,11 +176,9 @@ SUBJECT_TEMPLATES: dict[str, dict] = {
         ),
     },
 }
-# "Our World Our People" is taught from KG 1 to Primary 3 only.
 SUBJECT_LAST_LEVEL = {"OWP": "Primary 3"}
 
 
-# The Ghana school ladder, for comparing level names ("Basic 7" is JHS 1).
 _LADDER = [
     "creche",
     "nursery 1",
@@ -217,7 +208,6 @@ _WORDS = {
 
 
 def level_rank(name: str) -> int | None:
-    """Where a level sits on the ladder: 'Primary 4', 'P4', 'Basic 4' → the same rank."""
     key = " ".join(name.lower().replace("-", " ").split())
     if key == "creche":
         return 0
@@ -232,9 +222,6 @@ def level_rank(name: str) -> int | None:
 
 
 def subject_levels(item: SubjectTemplate, level_names: list[str]) -> list[str]:
-    """Which of the school's levels take a template subject, in their order. [] = none
-    (Career Technology in a primary-only school). Levels off the ladder ("Year 7") only get
-    subjects taught at every level."""
     last_name = SUBJECT_LAST_LEVEL.get(item.code, "")
     low = level_rank(item.from_level) if item.from_level else None
     high = level_rank(last_name) if last_name else None

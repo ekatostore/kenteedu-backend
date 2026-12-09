@@ -1,20 +1,3 @@
-"""Making and loading database snapshots, without pg_dump.
-
-Snapshot: one read-only REPEATABLE READ transaction (so every table is read at the same
-moment, like pg_dump does), each table streamed out with COPY ... TO STDOUT into a temp file,
-then everything packed (archive.py) and encrypted (crypto.py). Memory use stays flat however
-big a school gets. The migrations applied at that moment are recorded in the manifest.
-
-Load, into a new, empty database:
-1. migrate it to exactly the migrations the snapshot recorded (so its tables match);
-2. in one transaction: empty every table, COPY each table back in (Django's foreign keys are
-   DEFERRABLE INITIALLY DEFERRED, so the order doesn't matter), then check the constraints;
-3. move each id sequence past the highest id;
-4. count the rows against the manifest;
-5. migrate forward to the current code (data migrations run, as they would have live);
-6. clear sessions, so everyone signs in again.
-"""
-
 import io
 import logging
 import os
@@ -35,7 +18,7 @@ from apps.tenancy import databases, schema
 from . import archive, crypto
 
 logger = logging.getLogger(__name__)
-SKIP_TABLES = {"django_migrations"}  # recreated by migrate, from the manifest
+SKIP_TABLES = {"django_migrations"}
 COPY_BLOCK = 1024 * 1024
 
 
@@ -45,7 +28,7 @@ class RestoreError(Exception):
 
 @dataclass
 class Snapshot:
-    path: str  # the encrypted file
+    path: str
     manifest: dict
     size_bytes: int
     sha256: str
@@ -68,9 +51,6 @@ def current_key() -> bytes:
 
 def all_keys() -> dict[bytes, bytes]:
     return crypto.keyring([settings.BACKUP_ENCRYPTION_KEY, *settings.BACKUP_ENCRYPTION_OLD_KEYS])
-
-
-# --- snapshot --------------------------------------------------------------------------------
 
 
 def _tables(cursor) -> list[str]:
@@ -100,7 +80,6 @@ def snapshot(
     folder: str,
     log: Callable[[str], None] = logger.info,
 ) -> Snapshot:
-    """Read the whole database into an encrypted file in folder."""
     files: list[tuple[str, str]] = []
     entries: list[dict] = []
     counts: dict[str, int] = {}
@@ -125,7 +104,7 @@ def snapshot(
                 with open(target, "wb") as out, cursor.copy(statement) as copy:
                     for block in copy:
                         data = bytes(block)
-                        rows += data.count(b"\n")  # COPY text: one line per row
+                        rows += data.count(b"\n")
                         out.write(data)
                 files.append((name, target))
                 entries.append({"name": table, "file": name, "columns": columns, "rows": rows})
@@ -154,11 +133,7 @@ def snapshot(
     return Snapshot(sealed, manifest, size, crypto.sha256_file(sealed), total, counts)
 
 
-# --- load ------------------------------------------------------------------------------------
-
-
 def unpack(sealed: str, folder: str) -> str:
-    """Decrypt a downloaded backup; returns the inner archive's path."""
     packed = os.path.join(folder, "restore.tar.gz")
     try:
         crypto.decrypt_file(sealed, packed, all_keys())
@@ -185,7 +160,6 @@ def _migrate_to(alias: str, targets: dict[str, str], log) -> None:
 
 
 def _raw(alias: str):
-    """The psycopg connection behind a Django alias (autocommit, like Django's)."""
     connections[alias].ensure_connection()
     return connections[alias].connection
 
@@ -212,7 +186,7 @@ def _copy_in(alias: str, reader: archive.Reader, log) -> None:
                 for block in iter(lambda s=source: s.read(COPY_BLOCK), b""):
                     copy.write(block)
         try:
-            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # check the links now
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
         except Exception as error:
             raise RestoreError(f"The backup's data doesn’t fit together: {error}") from error
     log(f"Loaded {len(tables)} tables.")
@@ -258,8 +232,6 @@ def load(
     log: Callable[[str], None] = logger.info,
     migrate_forward: bool = True,
 ) -> dict:
-    """Load an unpacked backup into the (new, empty) database behind alias. Returns the
-    manifest."""
     with archive.open_archive(packed) as reader:
         manifest = reader.manifest
         _migrate_to(alias, manifest["migrations"], log)
@@ -281,6 +253,6 @@ def load(
     with raw.transaction(), raw.cursor() as cursor:
         cursor.execute("SELECT to_regclass('public.django_session')")
         if cursor.fetchone()[0]:
-            cursor.execute("TRUNCATE django_session")  # everyone signs in again
+            cursor.execute("TRUNCATE django_session")
     connections[alias].close()
     return manifest

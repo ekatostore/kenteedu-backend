@@ -1,8 +1,3 @@
-"""Page-numbered lists: {"count", "page", "page_size", "total_pages", "results"}.
-
-Fits the console's "Showing 1–6 of 14" and numbered pages. ?page=2&page_size=50
-"""
-
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 

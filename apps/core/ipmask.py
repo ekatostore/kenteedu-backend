@@ -1,5 +1,3 @@
-"""Show IP addresses without revealing them in full ('41.66.x.x'). Pure Python."""
-
 import ipaddress
 
 

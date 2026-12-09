@@ -1,6 +1,3 @@
-"""The console's other support tools for one school: its admins (and resetting a password),
-and the Usage card. Each reads the school's own database."""
-
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -52,8 +49,6 @@ def school_admins(school) -> list[dict]:
 
 
 def reset_admin_password(school, account_id, *, staff, request=None) -> list[str]:
-    """A reset link by email and SMS (whichever they have), and every session ended, so
-    whoever is using the account now is signed out. KenteEdu never sees a password."""
     from apps.access.services import reset, sessions
     from apps.access.services.common import queue_sms, school_url
     from apps.core.tokens import hash_token
@@ -110,9 +105,6 @@ def reset_admin_password(school, account_id, *, staff, request=None) -> list[str
     return sent
 
 
-# --- usage ---------------------------------------------------------------------------------------
-
-
 def _database_bytes(alias: str) -> int | None:
     try:
         with connections[alias].cursor() as cursor:
@@ -139,7 +131,7 @@ def _storage() -> dict:
         "documents": {"count": documents["n"], "bytes": documents["size"] or 0},
         "newsletter_pictures": {"count": pictures["n"], "bytes": pictures["size"] or 0},
         "attachments": {"count": attachments["n"], "bytes": attachments["size"] or 0},
-        "photos": {"count": photos, "bytes": None},  # about 40 KB each; sizes aren't kept
+        "photos": {"count": photos, "bytes": None},
     }
 
 

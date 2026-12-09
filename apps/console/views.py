@@ -1,5 +1,3 @@
-"""Console API: sign-in, team & access, platform settings (screens 01, 10, 18)."""
-
 from django.conf import settings
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -37,14 +35,10 @@ TAGS = {
 
 
 def _signed_in_response(request, account: StaffAccount, status_code=status.HTTP_200_OK):
-    """After sign-in the CSRF token rotates; return the new one so the frontend can use it."""
     return Response(
         {"staff": MeSerializer(account).data, "csrf_token": get_token(request._request)},
         status=status_code,
     )
-
-
-# --- sign-in -------------------------------------------------------------------------------
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -78,8 +72,6 @@ class SignInView(APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class SignOutView(APIView):
-    """Always succeeds, even if the session has already ended."""
-
     authentication_classes: list = []
     permission_classes = [AllowAny]
 
@@ -97,8 +89,6 @@ class MeView(ConsoleViewMixin, APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class SetupInspectView(APIView):
-    """Open an invitation or 2-step reset link: who it's for, and the authenticator to scan."""
-
     authentication_classes: list = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -144,9 +134,6 @@ class SetupCompleteView(APIView):
         data.is_valid(raise_exception=True)
         account = setup.complete(request, **data.validated_data)
         return _signed_in_response(request, account, status.HTTP_201_CREATED)
-
-
-# --- team ----------------------------------------------------------------------------------
 
 
 def _member(public_id) -> StaffAccount:
@@ -205,7 +192,7 @@ class TeamMemberView(ConsoleViewMixin, APIView):
 
 class TeamMemberActionView(ConsoleViewMixin, APIView):
     permission_required = roles.TEAM_MANAGE
-    member_action = ""  # set in urls.py: deactivate, reactivate, unlock, reset-two-step
+    member_action = ""
 
     @extend_schema(tags=TAGS["team"], request=None, responses=TeamMemberSerializer)
     def post(self, request, member_id):
@@ -272,9 +259,6 @@ class InvitationResendView(ConsoleViewMixin, APIView):
         return Response(InvitationSerializer(link).data)
 
 
-# --- settings ------------------------------------------------------------------------------
-
-
 class PlatformSettingsView(ConsoleViewMixin, APIView):
     permission_required = {"GET": roles.SETTINGS_VIEW, "PATCH": roles.SETTINGS_MANAGE}
 
@@ -301,9 +285,6 @@ class PlatformSettingsView(ConsoleViewMixin, APIView):
 
 
 class SystemHealthView(ConsoleViewMixin, APIView):
-    """Settings → System health: the deploy checks (apps/core/readiness.py). ?probe=1 also
-    asks Resend, Arkesel, Paystack and the buckets (cached for 5 minutes)."""
-
     permission_required = roles.SETTINGS_VIEW
 
     @extend_schema(tags=["Console · settings"], summary="Is the platform ready? (?probe=1)")

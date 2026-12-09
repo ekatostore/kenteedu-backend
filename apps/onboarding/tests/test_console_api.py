@@ -17,7 +17,6 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def submit(api_client, join_payload, django_capture_on_commit_callbacks):
-    """Send a join request through the public API, as the website does."""
 
     def send(**overrides):
         with django_capture_on_commit_callbacks(execute=True):
@@ -38,7 +37,7 @@ def test_new_requests_notify_everyone_who_handles_onboarding(console, submit, ma
     request_obj = submit()
 
     recipients = set(Notification.objects.values_list("recipient", flat=True))
-    assert recipients == {admin.user_id, support.user_id}  # billing doesn't handle onboarding
+    assert recipients == {admin.user_id, support.user_id}
     assert billing.user_id not in recipients
     notification = Notification.objects.filter(recipient=admin.user).get()
     assert notification.title == f"New onboarding request · {request_obj.school_name}"
@@ -46,7 +45,7 @@ def test_new_requests_notify_everyone_who_handles_onboarding(console, submit, ma
 
     addressed = [message.to for message in mail.outbox]
     assert [admin.user.email] in addressed and [support.user.email] in addressed
-    assert ["team@example.test"] in addressed  # the shared inbox from settings
+    assert ["team@example.test"] in addressed
     event = AuditEvent.objects.get(action="onboarding_request.team_notified")
     assert event.summary.startswith("In-app to 2 people · email to 2")
 
@@ -229,7 +228,7 @@ def test_a_host_cannot_be_double_booked(console, submit):
     after = client.post(
         url.format(second.public_id), _demo_body(staff, start_time="10:00"), format="json"
     )
-    assert after.status_code == 201  # straight after is fine
+    assert after.status_code == 201
 
 
 def test_demo_slot_rules(console, submit):

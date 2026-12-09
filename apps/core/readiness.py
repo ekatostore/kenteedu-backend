@@ -1,12 +1,3 @@
-"""Is this deployment ready for schools? The checks behind `python manage.py check_deploy`
-and the console's System health page.
-
-Each check says ok, warn (works, but something is off or missing) or fail (fix before going
-live), with what to do about it. The quick checks read settings and the database; with
-probe=True they also ask Resend, Arkesel, Paystack and the storage buckets whether the keys
-work (a few seconds, so the console caches the answer).
-"""
-
 import time
 from dataclasses import asdict, dataclass
 from email.utils import parseaddr
@@ -26,7 +17,7 @@ AREAS = {
     "monitoring": "Monitoring",
     "platform": "Platform",
 }
-BEAT_KEY = "health:beat"  # set every minute by the beat (apps.newsletters.tasks)
+BEAT_KEY = "health:beat"
 PROBE_SECONDS = 300
 
 
@@ -54,9 +45,6 @@ def _https(name: str, value: str) -> Check:
         value or "not set",
         "" if good else f"Set {name} to the https:// address.",
     )
-
-
-# --- the quick checks ---------------------------------------------------------------------------
 
 
 def _core() -> list[Check]:
@@ -543,9 +531,6 @@ def _platform() -> list[Check]:
     return found
 
 
-# --- probes (they call the providers) --------------------------------------------------------
-
-
 def _probe_resend() -> Check:
     import requests
 
@@ -644,7 +629,7 @@ def _probe_buckets() -> list[Check]:
         try:
             from apps.backups import storage as backup_storage
 
-            backup_storage.get_storage().exists("health/check")  # a HEAD: needs the keys
+            backup_storage.get_storage().exists("health/check")
             found.append(Check("backup_bucket", "storage", "The backups bucket answers", OK))
         except Exception as error:
             found.append(
@@ -673,15 +658,12 @@ def _probe_buckets() -> list[Check]:
     return found
 
 
-# --- putting it together ---------------------------------------------------------------------
-
-
 def run(*, probe: bool = False) -> list[Check]:
     checks: list[Check] = []
     for part in (_core, _database, _jobs, _messages, _payments, _storage, _monitoring, _platform):
         try:
             checks.extend(part())
-        except Exception as error:  # one broken check mustn't hide the others
+        except Exception as error:
             checks.append(
                 Check(
                     part.__name__.strip("_"),
@@ -700,7 +682,6 @@ def run(*, probe: bool = False) -> list[Check]:
 
 
 def report(*, probe: bool = False) -> dict:
-    """For the console: grouped by area, with totals. Probes are cached for 5 minutes."""
     key = "health:report:probe" if probe else None
     found = cache.get(key) if key else None
     if found is None:

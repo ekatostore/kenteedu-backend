@@ -1,9 +1,3 @@
-"""Validation for POST /api/v1/onboarding/requests/.
-
-The body matches the website's toApiPayload() (src/features/join-request/submit.ts) and the
-messages match its form, so an error from here reads the same as one from the browser.
-"""
-
 import re
 from datetime import timedelta
 
@@ -39,8 +33,6 @@ class WebAddressField(OptionalTextField):
 
 
 class OptionalChoiceField(serializers.ChoiceField):
-    """A select where "", null or a missing value means "not answered" (stored as "")."""
-
     def __init__(self, choices, **kwargs):
         kwargs.setdefault("required", False)
         kwargs.setdefault("allow_blank", True)
@@ -54,8 +46,6 @@ class OptionalChoiceField(serializers.ChoiceField):
 
 
 class PreferredDateField(serializers.DateField):
-    """Optional call date: a working day from today up to three months ahead (Ghana time)."""
-
     default_error_messages = {"invalid": "Choose a date from the calendar."}
 
     def __init__(self, **kwargs):
@@ -125,7 +115,6 @@ class NeedsSerializer(serializers.Serializer):
     start_term = OptionalChoiceField(options.START_TERMS)
 
     def validate_optional_modules(self, value: list[str]) -> list[str]:
-        # Like the website: unknown ids are dropped quietly, duplicates removed, order kept.
         seen: list[str] = []
         for module_id in value:
             if module_id in options.OPTIONAL_MODULE_IDS and module_id not in seen:
@@ -179,8 +168,6 @@ class OnboardingRequestSerializer(serializers.Serializer):
 
 
 class OnboardingReceiptSerializer(serializers.Serializer):
-    """What the website gets back."""
-
     reference = serializers.CharField(help_text="Shown to the school, e.g. REQ-2026-0148.")
     confirmation_channels = serializers.ListField(
         child=serializers.ChoiceField(["sms", "email"]),

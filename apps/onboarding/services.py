@@ -1,5 +1,3 @@
-"""Create a join request: save it, log it, and queue the confirmation and team alert."""
-
 import random
 from datetime import timedelta
 
@@ -12,14 +10,11 @@ from apps.core.models import format_reference, next_reference
 
 from .models import OnboardingRequest
 
-# A second identical request within this window returns the first one's reference
-# instead of creating a duplicate (people double-click, or resend after a slow network).
 DUPLICATE_WINDOW = timedelta(hours=24)
 CONFIRMATION_CHANNELS = ["sms", "email"]
 
 
 def decoy_reference() -> str:
-    """For bots: looks real, matches nothing."""
     return format_reference("REQ", timezone.localdate().year, random.randint(1000, 9999))  # noqa: S311
 
 
@@ -36,7 +31,6 @@ def find_recent_duplicate(data: dict) -> OnboardingRequest | None:
 
 
 def create_onboarding_request(data: dict, *, request: HttpRequest | None = None):
-    """Returns (onboarding_request, created)."""
     duplicate = find_recent_duplicate(data)
     if duplicate is not None:
         return duplicate, False

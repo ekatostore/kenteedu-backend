@@ -1,5 +1,3 @@
-"""Record audit events: record_event("onboarding_request.created", target=obj, request=request)."""
-
 import ipaddress
 from typing import Any
 
@@ -11,7 +9,6 @@ from .models import AuditEvent
 
 
 def client_ip(request: HttpRequest | None) -> str | None:
-    """The visitor's IP address, honouring the proxy count set for rate limits."""
     if request is None:
         return None
     proxies = settings.REST_FRAMEWORK.get("NUM_PROXIES")

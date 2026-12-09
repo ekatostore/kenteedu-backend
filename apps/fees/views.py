@@ -1,7 +1,3 @@
-"""Fees API (school addresses only, optional module "fees"): overview (08/01), recording
-payments (08/02), fee structures (08/11), invoices (08/12), discounts (08/13) and
-defaulters (08/14). Parents see their own children's invoices and receipts."""
-
 from decimal import Decimal
 
 from django.db.models import Prefetch
@@ -52,7 +48,6 @@ def _valid(serializer_class, data, **kwargs):
 
 
 def _whole_school(view) -> None:
-    """School-wide figures are for staff who see the whole school, not parents."""
     if view.account.role.data_scope != "all":
         raise PermissionDenied(
             "Only staff who see the whole school can open this.", code="permission_denied"
@@ -60,7 +55,6 @@ def _whole_school(view) -> None:
 
 
 def _main_office(view) -> None:
-    """Making the term's invoices covers every campus: staff limited to campuses can't."""
     from apps.campuses.services import allowed
 
     if allowed(view.account) is not None:
@@ -71,7 +65,6 @@ def _main_office(view) -> None:
 
 
 def _campus_students(view):
-    """Multi-Campus: the campus's students when limited (None: the whole school)."""
     from apps.campuses.services import limits, students_in
 
     ids = limits(view.account)
@@ -148,9 +141,6 @@ def _money(value) -> str:
     return s.amount(value)
 
 
-# --- overview ---------------------------------------------------------------------------------
-
-
 class OverviewView(SchoolViewMixin, APIView):
     permission_required = VIEW
 
@@ -191,13 +181,7 @@ class OverviewView(SchoolViewMixin, APIView):
         )
 
 
-# --- terms ------------------------------------------------------------------------------------
-
-
 class TermListView(SchoolViewMixin, APIView):
-    """The terms fees are set for: the current year's and a draft (next) year's. The fees
-    office often has no Academic setup access, so it can't read the years list itself."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="Terms to choose from")
@@ -231,11 +215,7 @@ class TermListView(SchoolViewMixin, APIView):
         )
 
 
-# --- structures --------------------------------------------------------------------------------
-
-
 def _structure_campus(view, data: dict, *, keep=None) -> dict:
-    """Multi-Campus: a limited person's structures are for one of their campuses."""
     from apps.campuses import services as campuses
 
     if not campuses.on():
@@ -248,7 +228,6 @@ def _structure_campus(view, data: dict, *, keep=None) -> dict:
 
 
 def _own_campus(view, structure) -> None:
-    """A limited person changes only their own campuses' structures."""
     from apps.campuses import services as campuses
 
     mine = campuses.allowed(view.account)
@@ -324,8 +303,6 @@ class StructureCopyView(SchoolViewMixin, APIView):
 
 
 class OptInView(SchoolViewMixin, APIView):
-    """Feeding, the school bus: optional items a student takes."""
-
     permission_required = EDIT
 
     @extend_schema(
@@ -340,9 +317,6 @@ class OptInView(SchoolViewMixin, APIView):
             FeeOptIn.objects.filter(student=data["student"], item_name__iexact=name).delete()
         taken = FeeOptIn.objects.filter(student=data["student"]).values_list("item_name", flat=True)
         return Response({"student": str(data["student"].public_id), "opted_in": list(taken)})
-
-
-# --- discounts --------------------------------------------------------------------------------
 
 
 class DiscountListView(SchoolViewMixin, APIView):
@@ -427,8 +401,6 @@ class DiscountApproveView(SchoolViewMixin, APIView):
         )
         return Response({"approved": count})
 
-
-# --- invoices ---------------------------------------------------------------------------------
 
 INVOICE_FILTERS = [
     TERM,
@@ -603,8 +575,6 @@ class InvoicePlanView(SchoolViewMixin, APIView):
         return Response(s.invoice_data(invoice))
 
 
-# --- payments ---------------------------------------------------------------------------------
-
 PAYMENT_FILTERS = [
     OpenApiParameter("method", enum=list(rules.METHODS)),
     OpenApiParameter("from", description="From date (YYYY-MM-DD)"),
@@ -708,8 +678,6 @@ class PaymentReverseView(SchoolViewMixin, APIView):
         return Response(s.payment_row(payment))
 
 
-# --- defaulters --------------------------------------------------------------------------------
-
 DEFAULTER_FILTERS = [
     OpenApiParameter("term", description="Term id (default: every term)"),
     OpenApiParameter("class", description="Class name"),
@@ -802,12 +770,7 @@ class DefaulterRemindView(SchoolViewMixin, APIView):
         )
 
 
-# --- parents ----------------------------------------------------------------------------------
-
-
 class ChildrenFeesView(SchoolViewMixin, APIView):
-    """The parent portal's Fees page: each child's balance, invoices and receipts."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="My children's fees")
@@ -847,17 +810,12 @@ class ChildrenFeesView(SchoolViewMixin, APIView):
         return Response(rows)
 
 
-# --- paying online (parents) ------------------------------------------------------------------
-
-
 class PayOnlineInputSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     method = serializers.ChoiceField(["momo", "card"])
 
 
 class PayOnlineView(SchoolViewMixin, APIView):
-    """A parent pays an invoice by Mobile Money or card (Paystack's checkout)."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="Paying this invoice online: what can be paid")
@@ -885,20 +843,17 @@ class PayOnlineView(SchoolViewMixin, APIView):
 
 
 class OnlineVerifyView(SchoolViewMixin, APIView):
-    """After Paystack sends the parent back (?checkout=<reference>): did it go through?"""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="Check an online payment")
     def post(self, request, reference):
         checkout = online.find(reference)
-        _invoice(self, checkout.invoice.public_id)  # 404 unless it's an invoice they can see
+        _invoice(self, checkout.invoice.public_id)
         checkout = online.confirm(self.school, reference)
         return Response(_plain(online.checkout_data(checkout)))
 
 
 def _plain(data):
-    """Decimals as "1450.00" strings, like the rest of the fees API."""
     if isinstance(data, dict):
         return {key: _plain(value) for key, value in data.items()}
     if isinstance(data, list):

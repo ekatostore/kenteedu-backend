@@ -1,10 +1,3 @@
-"""Error monitoring with Sentry (the API and the Celery worker). Off until SENTRY_DSN is set.
-
-Nothing personal is sent: no cookies, no request bodies, no IP addresses or user details, and
-one-time tokens are cut out of addresses. Each error is tagged with the school (its
-subdomain) and the service (web or worker), so the team can see who's affected.
-"""
-
 import logging
 import re
 
@@ -66,7 +59,6 @@ def init(*, dsn: str, environment: str, release: str, traces: float, service: st
 
 
 def tag_school(slug: str | None) -> None:
-    """Called for every school request and school job: errors say which school."""
     try:
         import sentry_sdk
     except ImportError:

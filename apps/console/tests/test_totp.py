@@ -4,7 +4,6 @@ import pytest
 
 from apps.console import totp
 
-# RFC 6238 appendix B: the SHA-1 secret is the ASCII string "12345678901234567890".
 RFC_SECRET = base64.b32encode(b"12345678901234567890").decode()
 
 

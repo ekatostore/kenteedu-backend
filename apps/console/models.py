@@ -1,5 +1,3 @@
-"""Platform staff, their setup links, and platform-wide settings. Platform database only."""
-
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,26 +14,21 @@ SETUP_LINK_HOURS = 72
 
 
 class StaffAccount(BaseModel):
-    """A person who works on the platform (not a school user)."""
-
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="staff_account"
     )
     role = models.CharField(max_length=20, choices=roles.ROLE_CHOICES)
     is_active = models.BooleanField(default=True)
 
-    # Authenticator app (TOTP). The secret is encrypted at rest.
     totp_secret = EncryptedTextField(blank=True, default="")
     totp_confirmed_at = models.DateTimeField(null=True, blank=True)
     totp_last_step = models.BigIntegerField(null=True, blank=True)
 
     failed_sign_ins = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
-    # Copied into the session at sign-in. Bumping it ends every session at once.
     credentials_version = models.PositiveIntegerField(default=1)
 
     last_seen_at = models.DateTimeField(null=True, blank=True)
-    # For "3 new requests since you last looked".
     requests_seen_at = models.DateTimeField(null=True, blank=True)
     invited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -82,8 +75,6 @@ def default_setup_expiry():
 
 
 class StaffSetupLink(BaseModel):
-    """An emailed one-time link: join the team (invite) or set up 2-step again (reset)."""
-
     class Purpose(models.TextChoices):
         INVITE = "invite", "Invitation"
         RESET_TWO_STEP = "reset_two_step", "2-step reset"
@@ -92,12 +83,10 @@ class StaffSetupLink(BaseModel):
     email = models.EmailField()
     full_name = models.CharField(max_length=150, blank=True)
     role = models.CharField(max_length=20, choices=roles.ROLE_CHOICES, blank=True)
-    # For resets: whose 2-step is being set up again.
     account = models.ForeignKey(
         StaffAccount, null=True, blank=True, on_delete=models.CASCADE, related_name="setup_links"
     )
     token_hash = models.CharField(max_length=64, unique=True)
-    # Generated when the link is first opened, confirmed with a code when it's completed.
     pending_totp_secret = EncryptedTextField(blank=True, default="")
     expires_at = models.DateTimeField(default=default_setup_expiry)
     used_at = models.DateTimeField(null=True, blank=True)
@@ -123,13 +112,10 @@ class StaffSetupLink(BaseModel):
 
 
 class PlatformSettings(TimeStampedModel):
-    """Screen 18. One row (id 1). Secrets and providers stay in environment variables."""
-
     company_name = models.CharField(max_length=150, blank=True)
     company_tin = models.CharField("TIN", max_length=30, blank=True)
     support_phone = models.CharField(max_length=30, blank=True)
     support_email = models.EmailField(blank=True)
-    # "Also email" on screen 13: shared inboxes that hear about every join request.
     onboarding_alert_emails = models.JSONField(default=list, blank=True)
     custom_domains_enabled = models.BooleanField(default=False)
     support_sign_in_requires_school_approval = models.BooleanField(default=True)
@@ -160,7 +146,6 @@ class PlatformSettings(TimeStampedModel):
 
     @classmethod
     def load(cls) -> "PlatformSettings":
-        """The settings row, created from environment defaults the first time."""
         instance, _ = cls.objects.get_or_create(
             pk=1,
             defaults={

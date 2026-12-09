@@ -1,13 +1,3 @@
-"""Inventory: stock items and their movements, staff requests to the store, student charges
-on the fees invoice, and the asset register.
-
-Who does what:
-- The storekeeper and admins (whole-school staff whose role can edit inventory) keep the
-  items, receive and issue stock, count it, decide requests and keep the asset register.
-- Staff whose role can create inventory records (teachers and most staff) see the stock
-  catalogue, ask the store for items and see the assets in their care.
-"""
-
 from datetime import date
 from decimal import Decimal
 
@@ -60,9 +50,6 @@ def invalid(message: str, field: str) -> ApiError:
     return ApiError(message, code="invalid", extra={field: [message]})
 
 
-# --- who ----------------------------------------------------------------------------------------
-
-
 def manages(account) -> bool:
     whole = account.role.data_scope == "all" or account.role.is_system
     return whole and "edit" in account.permission_map().get("inventory", [])
@@ -91,9 +78,6 @@ def storekeepers():
 
 def _clean(value):
     return value.strip() if isinstance(value, str) else value
-
-
-# --- items --------------------------------------------------------------------------------------
 
 
 def save_item(data: dict, *, item: Item | None = None, account, request=None) -> Item:
@@ -156,11 +140,7 @@ def categories() -> list[str]:
     return sorted(used | set(CATEGORY_SUGGESTIONS), key=str.lower)
 
 
-# --- movements ----------------------------------------------------------------------------------
-
-
 def _record(item: Item, kind: str, quantity: int, *, account, day: date, **values) -> Movement:
-    """Change the quantity on hand (the item row is locked by the caller's atomic block)."""
     item.quantity += quantity
     item.save(update_fields=["quantity", "updated_at"])
     return Movement.objects.create(
@@ -175,8 +155,6 @@ def _record(item: Item, kind: str, quantity: int, *, account, day: date, **value
 
 
 def move(account, item: Item, kind: str, data: dict, *, school=None, request=None) -> Movement:
-    """received / issued / returned / written_off take a quantity above zero; adjusted takes
-    the quantity counted on the shelf."""
     if not manages(account):
         raise denied("The storekeeper records stock.")
     day = data.get("date") or timezone.localdate()
@@ -239,8 +217,6 @@ def move(account, item: Item, kind: str, data: dict, *, school=None, request=Non
 
 
 def _charge(school, movement: Movement, amount: Decimal) -> None:
-    """Add the charge to the student's latest issued fees invoice when Fees is on; otherwise
-    (or with no invoice yet) it's kept on the movement for the office to charge later."""
     if amount <= 0:
         raise invalid("A charge is above zero.", "charge_amount")
     movement.charge = amount
@@ -270,7 +246,6 @@ def _charge(school, movement: Movement, amount: Decimal) -> None:
 
 
 def charge_now(account, movement: Movement, *, school=None) -> Movement:
-    """A charge kept on the movement (no invoice then): put it on the invoice now."""
     if not manages(account):
         raise denied("The storekeeper charges issues.")
     if movement.charge is None or movement.charged_on_invoice or movement.student_id is None:
@@ -310,15 +285,12 @@ def _check_low(school, item: Item) -> None:
     )
 
 
-# --- requests -----------------------------------------------------------------------------------
-
-
 def visible_requests(account):
     found = StockRequest.objects.select_related("staff", "requested_by", "decided_by")
     if manages(account):
         from apps.campuses.services import limit_people
 
-        return limit_people(account, found, student=None)  # Multi-Campus (G4)
+        return limit_people(account, found, student=None)
     return found.filter(requested_by=account.user)
 
 
@@ -424,7 +396,6 @@ def _tell_requester(school, found: StockRequest) -> None:
 def issue_request(
     account, found: StockRequest, quantities: dict, *, note: str = "", school=None, request=None
 ) -> StockRequest:
-    """`quantities`: line pk → how many to hand over now (up to what was asked for)."""
     if not manages(account):
         raise denied("The storekeeper issues requests.")
     if found.status != StockRequest.Status.WAITING:
@@ -518,9 +489,6 @@ def cancel_request(account, found: StockRequest, *, request=None) -> StockReques
     return found
 
 
-# --- assets -------------------------------------------------------------------------------------
-
-
 def visible_assets(account):
     assets = Asset.objects.select_related("custodian")
     if manages(account) or whole_school(account):
@@ -587,7 +555,6 @@ def save_asset(data: dict, *, asset: Asset | None = None, account, request=None)
 
 
 def delete_asset(asset: Asset, *, account, request=None) -> None:
-    """For a record added by mistake; an asset that's gone is marked disposed of instead."""
     if not manages(account):
         raise denied("The storekeeper keeps the asset register.")
     with atomic():
@@ -601,15 +568,11 @@ def delete_asset(asset: Asset, *, account, request=None) -> None:
         )
 
 
-# --- figures ------------------------------------------------------------------------------------
-
-
 def low_items():
     return Item.objects.filter(active=True, reorder_level__gt=0, quantity__lte=F("reorder_level"))
 
 
 def summary(account=None) -> dict:
-    """Stock and assets are the school's; requests the campuses in force (G4)."""
     assets = Asset.objects.exclude(status=Asset.Status.DISPOSED)
     waiting = StockRequest.objects.filter(status=StockRequest.Status.WAITING)
     if account is not None:

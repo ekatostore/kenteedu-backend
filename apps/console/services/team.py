@@ -1,5 +1,3 @@
-"""Changing roles and access on the team (screen 10). Super Admins only (team.manage)."""
-
 from django.db import transaction
 from django.utils import timezone
 

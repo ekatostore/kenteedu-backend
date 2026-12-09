@@ -1,5 +1,3 @@
-"""Emails for invitations and 2-step resets."""
-
 import logging
 
 from celery import shared_task
@@ -17,7 +15,7 @@ MAX_RETRIES = 6
 def send_setup_email(self, link_id: int, url: str, inviter_name: str) -> None:
     link = StaffSetupLink.objects.filter(pk=link_id).first()
     if link is None or not link.is_usable():
-        return  # revoked or replaced before the email went out
+        return
     is_invite = link.purpose == StaffSetupLink.Purpose.INVITE
     try:
         send_email(
@@ -30,7 +28,6 @@ def send_setup_email(self, link_id: int, url: str, inviter_name: str) -> None:
                 "hours": SETUP_LINK_HOURS,
             },
             purpose="console.invitation" if is_invite else "console.two_step_reset",
-            # One email per token: a resend creates a new token, so a new email.
             idempotency_key=f"console:setup:{link.token_hash}",
             redact_body=True,
         )

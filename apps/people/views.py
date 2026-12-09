@@ -1,9 +1,3 @@
-"""People API (school addresses only): students, guardians, staff, subjects & teaching
-assignments, the student import and CSV exports (screens 05/01–05/11, 06/03).
-
-Every list goes through apps.people.services.scope, so a teacher sees their own classes and a
-parent their own children — whatever the URL asks for."""
-
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.generics import ListAPIView
@@ -57,13 +51,7 @@ def _classes_for(student_ids) -> dict:
     }
 
 
-# --- students ---------------------------------------------------------------------------------
-
-
 def _list_figures(view, ids: list[int]) -> dict:
-    """The Students list's Attendance and Fees columns (G4), for one page: this term's
-    attendance rate (with attendance.view) and what's owing on issued invoices (whole-school
-    staff with fees.view, Fees on)."""
     from decimal import Decimal
 
     from django.db.models import F, Sum
@@ -180,8 +168,6 @@ class StudentDetailView(SchoolViewMixin, APIView):
         student = self._student(student_id)
         data = s.StudentSerializer(student, context={"show_health": _can(self, "health", "view")})
         leads = scope.leads_student(self.account, student)
-        # A subject teacher sees the profile and guardians; attendance and all results are
-        # the class teacher's (and whole-school staff's).
         return Response({**data.data, "access": {"attendance": leads, "results": leads}})
 
     @extend_schema(
@@ -320,8 +306,6 @@ class StudentExportView(SchoolViewMixin, APIView):
 
 
 class ClassOptionsView(SchoolViewMixin, APIView):
-    """Classes for the enrollment form, with free places."""
-
     permission_required = ("students", "view")
 
     @extend_schema(tags=TAGS["students"], summary="Classes with free places")
@@ -341,9 +325,6 @@ class ClassOptionsView(SchoolViewMixin, APIView):
                 }
             )
         return Response({"results": rows})
-
-
-# --- guardians --------------------------------------------------------------------------------
 
 
 def _guardian_context(view) -> dict:
@@ -460,8 +441,6 @@ class GuardianDetailView(SchoolViewMixin, APIView):
 
 
 class GuardianInviteView(SchoolViewMixin, APIView):
-    """Invite to the parent portal (SMS, and email when they have one)."""
-
     permission_required = ("guardians", "edit")
 
     @extend_schema(
@@ -505,11 +484,7 @@ class GuardianExportView(SchoolViewMixin, APIView):
         return exports.guardians(queryset, by=request.user, request=request._request)
 
 
-# --- staff ------------------------------------------------------------------------------------
-
-
 def _staff_queryset(view):
-    """Staff with "self" scope (a student or parent) see nobody; the rest see all staff."""
     from apps.campuses.services import limit_staff
 
     if view.account.role.data_scope in {"self", "own_children"}:
@@ -586,9 +561,6 @@ class StaffCountsView(SchoolViewMixin, APIView):
 
 
 def _check_tweaks(view, person) -> None:
-    """Giving or taking away single permissions (G4) is like editing a role: it needs Users
-    and Roles & permissions, never on yourself (no one widens their own access) and never on
-    the Super Admin, who can always do everything."""
     if not (_can(view, "users", "edit") and _can(view, "roles", "edit")):
         raise ApiError(
             "Changing someone’s permissions needs the Users and Roles & permissions rights.",
@@ -658,8 +630,6 @@ class StaffStatusView(StaffDetailView):
 
 
 class StaffAccountView(StaffDetailView):
-    """ "Create account" for a staff member saved without one."""
-
     permission_required = ("users", "create")
 
     @extend_schema(
@@ -716,8 +686,6 @@ class StaffExportView(SchoolViewMixin, APIView):
 
 
 class TeacherOptionsView(SchoolViewMixin, APIView):
-    """Teaching staff for assignment pickers."""
-
     permission_required = ("subjects", "view")
 
     @extend_schema(tags=TAGS["subjects"], summary="Teachers to choose from")
@@ -736,9 +704,6 @@ class TeacherOptionsView(SchoolViewMixin, APIView):
                 ]
             }
         )
-
-
-# --- subjects & assignments -------------------------------------------------------------------
 
 
 class SubjectListView(SchoolViewMixin, APIView):
@@ -832,8 +797,6 @@ class SubjectDetailView(SchoolViewMixin, APIView):
 
 
 class AssignmentListView(SchoolViewMixin, APIView):
-    """The class–subject–teacher table. PUT saves the changed rows."""
-
     permission_required = {"GET": ("subjects", "view"), "PUT": ("subjects", "edit")}
 
     @extend_schema(
@@ -880,9 +843,6 @@ class AssignmentListView(SchoolViewMixin, APIView):
         return Response({"saved": saved})
 
 
-# --- import -----------------------------------------------------------------------------------
-
-
 class ImportTemplateView(SchoolViewMixin, APIView):
     permission_required = ("students", "create")
 
@@ -922,9 +882,6 @@ class ImportUploadView(SchoolViewMixin, APIView):
 
 
 class ImportDetailView(SchoolViewMixin, APIView):
-    """2 · Match columns (PUT mapping), 3 · Review & fix (POST fixes), GET for the summary
-    (and, after 4 · Import, the result)."""
-
     permission_required = ("students", "create")
 
     def _job(self, import_id):
@@ -977,9 +934,6 @@ class ImportRunView(ImportDetailView):
         return Response(imports.summary(job), status=status.HTTP_202_ACCEPTED)
 
 
-# --- photos -------------------------------------------------------------------------------------
-
-
 def _photo_response(person):
     from django.http import HttpResponse, HttpResponseRedirect
 
@@ -993,7 +947,7 @@ def _photo_response(person):
     if content is None:
         raise NotFoundError("The photo couldn’t be found.")
     response = HttpResponse(content, content_type="image/jpeg")
-    response["Cache-Control"] = "private, max-age=86400"  # the ?v= in its address changes
+    response["Cache-Control"] = "private, max-age=86400"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 

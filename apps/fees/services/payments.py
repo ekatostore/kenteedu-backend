@@ -1,6 +1,3 @@
-"""Recording payments (screen 08/02). A payment gets a receipt number, updates its invoice,
-and the guardian gets a receipt by SMS/email. Mistakes are reversed, never deleted."""
-
 from datetime import date
 from decimal import Decimal
 
@@ -24,7 +21,6 @@ def _field(name: str, message: str) -> ApiError:
 
 
 def _early(invoice: Invoice, amount: Decimal, paid_on: date) -> tuple[Decimal, object]:
-    """The early-payment discount, if this payment clears the rest in time."""
     if invoice.lines.filter(kind="discount", discount__rule="early_payment").exists():
         return rules.ZERO, None
     discount = discounts.early_payment(invoice.term)
@@ -39,7 +35,6 @@ def _early(invoice: Invoice, amount: Decimal, paid_on: date) -> tuple[Decimal, o
 
 
 def record(school, invoice: Invoice, data: dict, *, account, request=None) -> Payment:
-    """account: who recorded it, or None for a parent's online payment (data["online"])."""
     amount = rules.money(data["amount"])
     method = data["method"]
     online = bool(data.get("online"))
@@ -49,7 +44,7 @@ def record(school, invoice: Invoice, data: dict, *, account, request=None) -> Pa
         raise Conflict("This invoice isn’t open for payments.", code="not_issued")
     if paid_on > timezone.localdate():
         raise _field("paid_on", "The payment date can’t be in the future.")
-    if method == "momo" and not data.get("network") and not online:  # Paystack may not say
+    if method == "momo" and not data.get("network") and not online:
         raise _field("network", "Choose the Mobile Money network.")
     if method in NEEDS_REFERENCE and not reference:
         raise _field("reference", "Enter the transaction ID or reference.")
@@ -106,7 +101,7 @@ def record(school, invoice: Invoice, data: dict, *, account, request=None) -> Pa
             f"A payment with reference {reference} is already recorded.", code="duplicate_reference"
         ) from error
     if data.get("send_receipt", True):
-        send_receipt(school, payment)  # its messages go out once the payment is saved
+        send_receipt(school, payment)
     _tell_staff(school, payment, account)
     return payment
 
@@ -137,7 +132,6 @@ def send_receipt(school, payment: Payment):
 
 
 def _tell_staff(school, payment: Payment, account) -> None:
-    """The bursar's in-app feed (each person's preferences decide the channels)."""
     from apps.communication.services import notify as notifier
 
     staff = [
@@ -171,7 +165,6 @@ def reverse(payment: Payment, *, reason: str, by=None, request=None) -> Payment:
         payment.save(
             update_fields=["state", "reversed_at", "reversed_by", "reverse_reason", "updated_at"]
         )
-        # An early-payment discount only stands if the invoice is still settled early.
         payment.invoice.lines.filter(kind="discount", discount__rule="early_payment").delete()
         invoices.recompute(payment.invoice)
         record_event(

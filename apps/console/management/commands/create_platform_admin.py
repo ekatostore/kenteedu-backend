@@ -1,8 +1,3 @@
-"""Create the first Platform Super Admin, with their authenticator, from the command line.
-
-python manage.py create_platform_admin
-"""
-
 import getpass
 
 from django.conf import settings
@@ -63,7 +58,7 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             user.set_password(password)
-            user.is_staff = True  # can also use the Django admin
+            user.is_staff = True
             user.is_superuser = True
             user.save()
             account = StaffAccount.objects.create(

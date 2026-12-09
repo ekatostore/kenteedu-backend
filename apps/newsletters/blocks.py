@@ -1,16 +1,3 @@
-"""A newsletter's content: a list of blocks, checked here and drawn as an email.
-
-    {"id": "b1", "type": "heading", "text": "End of term"}
-    {"id": "b2", "type": "text", "text": "Paragraphs, **bold**, [links](https://…) and - lists"}
-    {"id": "b3", "type": "image", "image": "<image id>", "alt": "", "caption": "", "link": ""}
-    {"id": "b4", "type": "button", "label": "See the calendar", "url": "https://…"}
-    {"id": "b5", "type": "divider"}
-
-Everything typed is escaped: the only formatting is what the text rules above make, so a
-newsletter can't carry scripts or break the email's layout. Images are uploaded first
-(images.py) and referred to by id. Pure Python apart from looking the images up.
-"""
-
 import re
 from dataclasses import dataclass, field
 
@@ -29,7 +16,7 @@ LIMITS = {
     "url": 1000,
     "link": 1000,
 }
-CONTENT_WIDTH = 544  # the email is 600 px wide with 28 px padding
+CONTENT_WIDTH = 544
 
 LINK = re.compile(r"\[([^\]\n]{1,200})\]\(((?:https?://|mailto:)[^\s)]{1,1000})\)")
 BOLD = re.compile(r"\*\*(\S(?:.*?\S)?)\*\*")
@@ -42,12 +29,7 @@ def good_url(url: str) -> bool:
     return bool(re.match(r"^(https?://[^\s/]+\S*|mailto:[^\s@]+@[^\s@]+)$", url or ""))
 
 
-# --- checking ------------------------------------------------------------------------------------
-
-
 def clean(raw, *, images: set[str] | None = None, sending: bool = False) -> list[dict]:
-    """The blocks as they're kept. `images`: the image ids that exist (None: don't check).
-    `sending`: empty text and buttons without an address are refused instead of kept."""
     if raw is None:
         return []
     if not isinstance(raw, list):
@@ -123,9 +105,6 @@ def has_content(blocks: list[dict]) -> bool:
     return any(b.get("type") != "divider" for b in blocks)
 
 
-# --- inline text ---------------------------------------------------------------------------------
-
-
 def _link_html(url: str, label_html: str, colour: str) -> str:
     return (
         f'<a href="{escape(url)}" style="color:{colour};text-decoration:underline;">'
@@ -171,14 +150,11 @@ def _paragraphs(value: str) -> list[list[str]]:
     return [[line.rstrip() for line in chunk.split("\n")] for chunk in chunks if chunk.strip()]
 
 
-# --- drawing -------------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Look:
-    colour: str = "#123B2A"  # headings band and buttons
-    accent: str = "#E3A72F"  # the thin stripe at the top
-    images: dict = field(default_factory=dict)  # image id → (url, width, height)
+    colour: str = "#123B2A"
+    accent: str = "#E3A72F"
+    images: dict = field(default_factory=dict)
 
 
 def colour(value: str, fallback: str) -> str:

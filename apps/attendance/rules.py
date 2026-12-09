@@ -1,13 +1,3 @@
-"""Attendance rules with no database: which dates take a register, rates, and the report's
-figures. Pure Python, tested directly (tests/test_rules.py).
-
-How a rate is counted (shown on screen as "Average attendance"):
-    rate = (present + late) / (present + late + absent)
-Excused marks (an inter-school quiz, a hospital visit the school agreed to) are left out:
-they neither help nor hurt. "Days lost" counts absences, halved when the school takes a
-morning and an afternoon register.
-"""
-
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -30,7 +20,6 @@ class TermDates:
 def date_problem(
     day: date, *, today: date, term: TermDates | None, school_days: list[int]
 ) -> str | None:
-    """Why a register can't be taken on this day (None = it can)."""
     if day > today:
         return "Registers can’t be taken for a future date."
     if term is None or not term.starts_on <= day <= term.ends_on:
@@ -43,8 +32,6 @@ def date_problem(
 
 
 def school_days_in(term: TermDates, school_days: list[int], *, until: date) -> list[date]:
-    """The dates that take a register, from the term's start to until (or the term's end),
-    leaving out the mid-term break and days that aren't school days."""
     days = []
     day, last = term.starts_on, min(term.ends_on, until)
     while day <= last:
@@ -56,13 +43,10 @@ def school_days_in(term: TermDates, school_days: list[int], *, until: date) -> l
 
 
 def can_change(submitted_on: date, today: date, *, window_days: int, whole_school: bool) -> bool:
-    """A submitted register can be corrected for a few days; after that only by someone who
-    sees the whole school (an admin)."""
     return whole_school or (today - submitted_on).days <= window_days
 
 
 def rate(counts: dict) -> float | None:
-    """Percentage (one decimal) or None when nothing counts yet."""
     attended = counts.get(PRESENT, 0) + counts.get(LATE, 0)
     possible = attended + counts.get(ABSENT, 0)
     return round(100 * attended / possible, 1) if possible else None
@@ -74,7 +58,6 @@ def days_lost(absent: int, registers_per_day: int) -> float:
 
 
 def week_of(term_start: date, day: date) -> int:
-    """W1 is the week the term starts in (Monday-based), as on the header."""
     first_monday = term_start.toordinal() - term_start.weekday()
     return (day.toordinal() - day.weekday() - first_monday) // 7 + 1
 
@@ -82,7 +65,6 @@ def week_of(term_start: date, day: date) -> int:
 def summarise(
     rows: list[tuple[date, str, int]], *, term_start: date, registers_per_day: int
 ) -> dict:
-    """rows: (register date, status, count) for the submitted registers in view."""
     totals: Counter = Counter()
     weeks: dict[int, Counter] = defaultdict(Counter)
     weekdays: dict[int, Counter] = defaultdict(Counter)

@@ -41,7 +41,7 @@ def test_sends_json_with_api_key_header():
         "recipients": ["233248135520"],
     }
     assert kwargs["headers"]["api-key"] == "key-123"
-    assert "key-123" not in session.post.call_args.args[0]  # never in the URL
+    assert "key-123" not in session.post.call_args.args[0]
 
 
 def test_splits_long_recipient_lists():

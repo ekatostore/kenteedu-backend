@@ -1,6 +1,3 @@
-"""Timetable API (school addresses only): the school day, the builder (06/04), class and
-teacher views, and today's lessons (teacher dashboard)."""
-
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
@@ -30,14 +27,13 @@ def _can_edit(view) -> bool:
 
 
 def _class_for(view, class_id) -> SchoolClass:
-    """Parents and students only see their own children's classes."""
     queryset = SchoolClass.objects.select_related("level")
     if view.account.role.data_scope in {"own_children", "self"}:
         visible = scope.students_for(view.account).values_list(
             "enrollments__school_class", flat=True
         )
         queryset = queryset.filter(pk__in=visible)
-    elif view.account.role.data_scope == "own_classes":  # teachers: classes they lead or teach
+    elif view.account.role.data_scope == "own_classes":
         queryset = queryset.filter(pk__in=scope.class_ids_for(view.account))
     found = queryset.filter(public_id=class_id).first()
     if found is None:
@@ -102,8 +98,6 @@ class SchoolDayView(SchoolViewMixin, APIView):
 
 
 class OverviewView(SchoolViewMixin, APIView):
-    """Every class with its timetable status, for the class picker."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="Classes and their timetable status", parameters=[TERM])
@@ -308,8 +302,6 @@ class DiscardView(_DraftActionView):
 
 
 class TeacherTimetableView(SchoolViewMixin, APIView):
-    """Teacher view: a teacher's week across classes."""
-
     permission_required = VIEW
 
     @extend_schema(
@@ -339,8 +331,6 @@ class TeacherTimetableView(SchoolViewMixin, APIView):
 
 
 class TodayView(SchoolViewMixin, APIView):
-    """Today's lessons for the signed-in teacher (teacher dashboard)."""
-
     permission_required = None
 
     @extend_schema(tags=TAG, summary="My lessons today")
@@ -351,9 +341,6 @@ class TodayView(SchoolViewMixin, APIView):
         data = services.today(staff)
         data["day"] = rules.DAY_NAMES[data["date"].weekday()] if data["date"] else None
         return Response(data)
-
-
-# --- printing (G2) -------------------------------------------------------------------------------
 
 
 def _school_look() -> tuple[str, str]:
@@ -391,9 +378,6 @@ def _teacher_week(staff, term):
 
 
 class PdfView(SchoolViewMixin, APIView):
-    """?class=<id> or ?teacher=<id> for one week; ?all=classes or ?all=teachers for every one
-    (whole-school staff: one per page)."""
-
     permission_required = VIEW
 
     @extend_schema(

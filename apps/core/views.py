@@ -1,5 +1,3 @@
-"""Health checks and JSON error pages."""
-
 import logging
 
 from django.db import connection
@@ -15,13 +13,11 @@ logger = logging.getLogger(__name__)
 
 @never_cache
 def health(request: HttpRequest) -> JsonResponse:
-    """Liveness: the process is up. Render's health check calls this."""
     return JsonResponse({"status": "ok"})
 
 
 @never_cache
 def readiness(request: HttpRequest) -> JsonResponse:
-    """Readiness: the platform database answers. Use for monitoring, not Render's check."""
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
@@ -50,7 +46,6 @@ def server_error(request: HttpRequest):
 
 
 def csrf_failure(request: HttpRequest, reason: str = ""):
-    """Django's CSRF check failed (missing or wrong X-CSRFToken header, or an untrusted Origin)."""
     if _is_api(request):
         return JsonResponse(
             {

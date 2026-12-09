@@ -21,13 +21,11 @@ def _billing_notice(school) -> dict | None:
 
     try:
         return notice(school)
-    except Exception:  # the banner must never stop the app from loading
+    except Exception:
         logging.getLogger(__name__).exception("Billing notice failed for %s", school.slug)
         return None
 
 
-# What everyone else sees while the school is read-only: no plan, invoice or amount, which
-# are the school's business with KenteEdu, not its teachers' or parents'.
 PAUSED_NOTICE = {
     "kind": "paused",
     "title": "Changes are paused for now",
@@ -38,15 +36,12 @@ PAUSED_NOTICE = {
 
 
 def _notice_for(school, manages_billing: bool) -> dict | None:
-    """The subscription banner is for the people who pay KenteEdu (School Admins with
-    Settings → edit). Others only hear that changes are paused, while that's so."""
     if manages_billing:
         return _billing_notice(school)
     return dict(PAUSED_NOTICE) if school.status == "read_only" else None
 
 
 def account_summary(account: SchoolAccount, school, request=None) -> dict:
-    """GET /me/ and the sign-in answer: everything the school app needs to draw itself."""
     from apps.academics.services.years import calendar
     from apps.school.models import SetupProgress
 
@@ -82,14 +77,10 @@ def account_summary(account: SchoolAccount, school, request=None) -> dict:
             "status": school.status,
             "read_only": school.status == "read_only",
         },
-        # The banner across the top (09/09): read-only, overdue, renewal coming, trial ending,
-        # for those who manage the subscription; "paused" for everyone else when read-only.
         "billing_notice": _notice_for(school, can_set_up),
-        # Until a School Admin launches the school (wizard step 6), they're sent to /setup.
         "setup": {"launched": launched, "required": not launched and can_set_up},
         "calendar": calendar(),
         "campuses": _campuses(account),
-        # KenteEdu support signed in to look (view only): the banner across the top.
         "support": _support(account, request),
     }
 
@@ -103,7 +94,6 @@ def _support(account, request) -> dict | None:
 
 
 def _campuses(account) -> dict | None:
-    """Multi-Campus: the switcher's choices, the person's limits and what's chosen now."""
     from apps.campuses import services as campuses
     from apps.campuses.models import Campus
 
@@ -115,9 +105,6 @@ def _campuses(account) -> dict | None:
         "limited": campuses.allowed(account) is not None,
         "current": str(chosen.public_id) if chosen else "",
     }
-
-
-# --- sign-in --------------------------------------------------------------------------------
 
 
 class SignInSerializer(serializers.Serializer):
@@ -170,9 +157,6 @@ class ResetCompleteSerializer(serializers.Serializer):
 class PasswordCheckSerializer(serializers.Serializer):
     password = serializers.CharField(max_length=256, trim_whitespace=False, allow_blank=True)
     token = serializers.CharField(max_length=200, required=False)
-
-
-# --- my profile -----------------------------------------------------------------------------
 
 
 class ProfileSerializer(serializers.Serializer):
@@ -228,9 +212,6 @@ class DeviceSerializer(serializers.ModelSerializer):
         return mask_ip(device.ip_address)
 
 
-# --- Settings → Users -----------------------------------------------------------------------
-
-
 class UserRowSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id")
     full_name = serializers.CharField(source="user.full_name")
@@ -266,7 +247,6 @@ class UserRowSerializer(serializers.ModelSerializer):
         return initials(account.user.full_name)
 
     def get_contact(self, account) -> str:
-        """What the list shows under the name: the email, or the phone."""
         user = account.user
         return user.email or (format_ghana_phone(user.phone) if user.phone else "")
 
@@ -315,14 +295,10 @@ class BulkActionSerializer(serializers.Serializer):
     ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=200)
 
 
-# --- Roles & permissions ---------------------------------------------------------------------
-
-
 class RoleSerializer(serializers.ModelSerializer):
     users = serializers.IntegerField(read_only=True, default=0)
     module_enabled = serializers.SerializerMethodField()
     data_scope_label = serializers.SerializerMethodField()
-    # KenteEdu requires two-step for this role at every school (G4): the switch can't be off.
     two_step_forced = serializers.SerializerMethodField()
 
     class Meta:

@@ -1,11 +1,8 @@
-"""Admission numbers (NB-2026-0416) and staff IDs (ST-085), from per-school counters."""
-
 from apps.core.models import next_number
 from apps.tenancy.context import database_alias
 
 
 def _prefix() -> str:
-    """Two letters from the school's short name ('NBA' → 'NB'), else from its name."""
     from apps.school.models import SchoolProfile
 
     profile = SchoolProfile.objects.filter(pk=1).only("short_name", "name").first()

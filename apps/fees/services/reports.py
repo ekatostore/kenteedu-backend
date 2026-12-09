@@ -1,5 +1,3 @@
-"""The fees overview (08/01) and defaulters (08/14), and their CSV exports."""
-
 from datetime import date, timedelta
 
 from django.db.models import Count, F, Max, Q, Sum
@@ -16,7 +14,6 @@ def _sum(queryset, field: str):
 
 
 def overview(term: Term, *, today: date | None = None, students=None) -> dict:
-    """`students`: only these students' invoices (Multi-Campus: a campus's figures)."""
     today = today or timezone.localdate()
     issued = Invoice.objects.filter(term=term, state=Invoice.State.ISSUED)
     if students is not None:
@@ -57,7 +54,6 @@ def overview(term: Term, *, today: date | None = None, students=None) -> dict:
 
 
 def by_stage(issued) -> list[dict]:
-    """ "Collection by level": KG / Primary / JHS, from each invoice's fee structure."""
     rows: dict[str, dict] = {}
     for invoice in issued.select_related("structure").prefetch_related("structure__levels"):
         name = invoice.structure.name if invoice.structure else "Other"
@@ -82,7 +78,6 @@ def _overdue(term: Term | None, today: date):
 
 
 def defaulters(term: Term | None, params, *, today: date | None = None, students=None):
-    """Invoices with money owing past the due date, most owed first."""
     today = today or timezone.localdate()
     queryset = _overdue(term, today).select_related("student", "term")
     if students is not None:

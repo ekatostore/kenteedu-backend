@@ -1,9 +1,3 @@
-"""Requests to join from the website ("Request to join" form).
-
-The platform team works through them in the console (Phase 2):
-New → Contacted → Demo booked → Approved → School created, or Declined.
-"""
-
 from django.conf import settings
 from django.db import models
 
@@ -23,7 +17,6 @@ class OnboardingRequest(BaseModel):
         DECLINED = stages.DECLINED, "Declined"
 
     reference = models.CharField(max_length=20, unique=True, editable=False)
-    # The pipeline stage (the console calls it "stage"). Change it with services.pipeline.
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.NEW, db_index=True
     )
@@ -42,7 +35,6 @@ class OnboardingRequest(BaseModel):
     declined_at = models.DateTimeField(null=True, blank=True)
     decline_reason = models.TextField(max_length=1000, blank=True)
 
-    # 1. About the school
     school_name = models.CharField(max_length=120)
     school_type = models.CharField(max_length=20, choices=options.SCHOOL_TYPES)
     region = models.CharField(max_length=20, choices=[(region, region) for region in REGIONS])
@@ -51,26 +43,22 @@ class OnboardingRequest(BaseModel):
     campuses = models.CharField(max_length=10, choices=options.CAMPUS_COUNTS)
     website = models.URLField(max_length=220, blank=True)
 
-    # 2. Contact person
     contact_name = models.CharField(max_length=100)
     contact_role = models.CharField(max_length=20, choices=options.CONTACT_ROLES)
     contact_phone = models.CharField(max_length=16, help_text="E.164, e.g. +233248135520")
     contact_email = models.EmailField(db_index=True)
     whatsapp_ok = models.BooleanField(default=False)
 
-    # 3. What they need
     plan = models.CharField(max_length=10, choices=options.PLAN_CHOICES)
     optional_modules = models.JSONField(default=list, blank=True)
     current_system = models.CharField(max_length=20, choices=options.CURRENT_SYSTEMS, blank=True)
     start_term = models.CharField(max_length=20, choices=options.START_TERMS, blank=True)
 
-    # 4. Call or demo
     contact_method = models.CharField(max_length=10, choices=options.CONTACT_METHODS)
     preferred_date = models.DateField(null=True, blank=True)
     preferred_time = models.CharField(max_length=10, choices=options.CALL_TIMES)
     notes = models.TextField(max_length=1000, blank=True)
 
-    # Consent and where the request came from
     consent_at = models.DateTimeField()
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=300, blank=True)
@@ -95,8 +83,6 @@ class OnboardingRequest(BaseModel):
 
 
 class OnboardingNote(BaseModel):
-    """An internal note on a request ("Notes" on screen 12). Only staff see these."""
-
     request = models.ForeignKey(
         OnboardingRequest, on_delete=models.CASCADE, related_name="internal_notes"
     )
@@ -113,8 +99,6 @@ class OnboardingNote(BaseModel):
 
 
 class Demo(BaseModel):
-    """A call, online demo or school visit booked with the school (screen 16)."""
-
     class Method(models.TextChoices):
         PHONE = "phone", "Phone call"
         ONLINE = "online", "Online (Google Meet)"

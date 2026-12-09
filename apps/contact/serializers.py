@@ -1,5 +1,3 @@
-"""Validation for POST /api/v1/contact/messages/ (src/features/contact/submit.ts)."""
-
 from rest_framework import serializers
 
 from apps.core.ghana import is_ghana_phone, to_e164_ghana_phone
@@ -34,8 +32,6 @@ class NameField(serializers.CharField):
 
 
 class ReplyToField(serializers.CharField):
-    """An email address or a Ghana phone number. Returns (channel, normalised value)."""
-
     EMPTY = "Enter an email address or phone number so we can reply."
 
     def __init__(self, **kwargs):
@@ -87,7 +83,6 @@ class MessageField(serializers.CharField):
 
 class ContactMessageSerializer(serializers.Serializer):
     full_name = NameField()
-    # The website also sends reply_channel; the API works it out from reply_to itself.
     reply_channel = serializers.CharField(required=False, allow_blank=True, write_only=True)
     reply_to = ReplyToField()
     school_name = OptionalTextField(

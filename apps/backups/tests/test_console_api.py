@@ -1,6 +1,3 @@
-"""Console backup endpoints: permissions, confirmations and guard rails (no real backups;
-those are in test_backups_db.py)."""
-
 import uuid
 
 import pytest
@@ -71,7 +68,7 @@ def test_restoring_is_for_super_admins_who_confirm(console, backup, draft_school
     wrong = admin.post(url, {"confirm_slug": "not-it"}, format="json")
     assert wrong.status_code == 400 and wrong.json()["code"] == "confirmation_mismatch"
     busy = admin.post(url, {"confirm_slug": draft_school.slug}, format="json")
-    assert busy.status_code == 409 and busy.json()["code"] == "database_busy"  # no database yet
+    assert busy.status_code == 409 and busy.json()["code"] == "database_busy"
 
 
 def test_archive_and_purge_guard_rails(console, draft_school):

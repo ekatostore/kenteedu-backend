@@ -1,7 +1,3 @@
-"""Results approval (screen 06/16). Each class × subject sheet goes Not submitted → Waiting
-→ Approved (locked), or back to the teacher with a note. Approving needs the exams edit
-permission and a whole-school data scope (the head teacher, an admin)."""
-
 from datetime import timedelta
 
 from django.db.models import Q
@@ -34,8 +30,6 @@ def check_approver(account) -> None:
 
 
 def _rows(term: Term, account=None):
-    """Every class-subject taught this year, with its sheet (or none yet); with an account,
-    only the classes of the campuses in force (Multi-Campus)."""
     sheets = {
         (s.school_class_id, s.subject_id): s
         for s in GradeSheet.objects.filter(term=term).select_related("submitted_by")
@@ -97,8 +91,6 @@ def _sheet(term, assignment) -> GradeSheet:
 
 
 def _teacher_account(sheet: GradeSheet):
-    """Who hears about a review: the person who submitted the sheet, else its subject
-    teacher (when they can sign in)."""
     from apps.access.models import SchoolAccount
 
     if sheet.submitted_by_id:
@@ -173,7 +165,6 @@ def approve(sheets: list[GradeSheet], *, account, request=None, school=None) -> 
 
 
 def send_back(sheet: GradeSheet, note: str, *, account, request=None, school=None) -> GradeSheet:
-    """Send back for correction (from Waiting), or reopen an approved sheet."""
     check_approver(account)
     ensure_open(sheet.term)
     if sheet.status not in (GradeSheet.Status.SUBMITTED, GradeSheet.Status.APPROVED):
@@ -207,8 +198,6 @@ def send_back(sheet: GradeSheet, note: str, *, account, request=None, school=Non
 
 
 def remind(school, term: Term, *, account, request=None) -> dict:
-    """ "Reminder sent": one email per teacher listing their sheets not yet submitted. A
-    teacher is reminded at most once a day."""
     from apps.access.services.common import queue_email, school_context, school_url
 
     check_approver(account)
@@ -264,7 +253,6 @@ def remind(school, term: Term, *, account, request=None) -> dict:
 
 
 def class_is_approved(term: Term, school_class) -> tuple[bool, list[str]]:
-    """Report cards need every subject of the class approved."""
     approved = set(
         GradeSheet.objects.filter(
             term=term, school_class=school_class, status=GradeSheet.Status.APPROVED

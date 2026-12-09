@@ -69,7 +69,7 @@ def test_emails_the_school_and_the_team(
     assert "Thank you, Ama Owusu!" in confirmation.body
     assert "will call you on 024 412 3456 on" in confirmation.body
     assert confirmation.reply_to == ["help@example.test"]
-    assert confirmation.alternatives  # HTML version
+    assert confirmation.alternatives
 
     alert = by_recipient[("team@example.test",)]
     assert "Northbridge International School" in alert.subject
@@ -120,9 +120,6 @@ def test_date_is_optional(api_client, join_payload, django_capture_on_commit_cal
     )
     assert response.status_code == 201
     assert OnboardingRequest.objects.get().preferred_date is None
-
-
-# --- validation ---------------------------------------------------------------------------
 
 
 def errors(response):
@@ -178,7 +175,7 @@ def test_bad_web_address(api_client, join_payload):
 )
 def test_call_date_range(api_client, join_payload, days, message):
     day = timezone.localdate() + timedelta(days=days)
-    while day.weekday() >= 5:  # keep the weekend rule out of this test
+    while day.weekday() >= 5:
         day += timedelta(days=1 if days > 0 else -1)
     body = errors(
         api_client.post(URL, join_payload(call__preferred_date=day.isoformat()), format="json")
@@ -207,9 +204,6 @@ def test_visits_only_in_greater_accra(api_client, join_payload):
 def test_consent_is_required(api_client, join_payload):
     body = errors(api_client.post(URL, join_payload(consent=False), format="json"))
     assert body["consent"] == ["Please agree so our team can contact you."]
-
-
-# --- bots and rate limits -------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("meta", [{"honeypot": "Acme"}, {"honeypot": "", "elapsed_ms": 800}])

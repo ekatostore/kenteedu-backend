@@ -1,6 +1,3 @@
-"""Year end against the test school database: closing a term (06/12) and what it locks,
-promotion (05/08) with marks, SMS and undo, and student ID cards (05/12)."""
-
 from datetime import date
 
 import pytest
@@ -39,8 +36,6 @@ def admin(member, sign_in):
 
 @pytest.fixture
 def pupils(classes, year):
-    """Primary 5A: Ama, Kojo · Primary 5B: Esi · JHS 1A: Yaw, Abena (JHS 1 is the top level
-    here, so JHS 1A graduates)."""
     made = {}
     plan = [
         ("Ama", "Primary 5A"),
@@ -71,16 +66,13 @@ def _term(year) -> Term:
     return year.terms.get(number=1)
 
 
-# --- closing a term ---------------------------------------------------------------------------
-
-
 def test_checks_then_close_the_last_term_and_start_the_new_year(admin, pupils, year):
     term = _term(year)
     url = f"{API}/academics/terms/{term.public_id}/close/"
     screen = admin.get(url).json()
     assert screen["is_last_term"] is True and screen["next_term"] is None
     checks = {c["key"]: c for c in screen["checks"]}
-    assert checks["registers"]["state"] == "warning"  # nothing taken yet
+    assert checks["registers"]["state"] == "warning"
     assert checks["report_cards"]["detail"] == "0 of 3 classes"
     assert checks["lock"]["detail"] == "Will lock when you close the term"
 
@@ -96,10 +88,9 @@ def test_checks_then_close_the_last_term_and_start_the_new_year(admin, pupils, y
     assert body["new_year"]["name"] == "2027/2028" and body["next_term"]["name"] == "Term 1"
     assert set(body["closed_with_warnings"]) >= {"registers", "report_cards"}
     year.refresh_from_db()
-    assert year.status == AcademicYear.Status.CLOSED  # read-only now
+    assert year.status == AcademicYear.Status.CLOSED
     assert AcademicYear.objects.get(name="2027/2028").status == AcademicYear.Status.CURRENT
 
-    # Locked: registers and results for the closed term.
     term.refresh_from_db()
     with pytest.raises(ApiError) as caught:
         check_date(date(2026, 11, 2), "morning", AttendanceSettings.load())
@@ -131,7 +122,7 @@ def test_close_mid_year_carries_the_timetable_and_reopens(admin, classes, year):
     bad_dates = admin.post(
         url, {"force": True, "starts_on": "2026-12-01", "ends_on": "2027-04-09"}, format="json"
     )
-    assert bad_dates.status_code == 400  # Term 2 would overlap Term 1
+    assert bad_dates.status_code == 400
     closed = admin.post(
         url, {"force": True, "starts_on": "2027-01-12", "ends_on": "2027-04-09"}, format="json"
     )
@@ -155,9 +146,6 @@ def test_teachers_cant_close_terms(member, sign_in, year):
     teacher = sign_in(member("teacher"))
     response = teacher.get(f"{API}/academics/terms/{_term(year).public_id}/close/")
     assert response.status_code == 403
-
-
-# --- promotion --------------------------------------------------------------------------------
 
 
 def _next_year():
@@ -212,7 +200,7 @@ def test_promote_with_marks_sms_and_undo(admin, pupils, classes, year, sms_outbo
             "student__first_name", "school_class__section"
         )
     )
-    assert new == {"Ama": "A", "Esi": "A", "Kojo": "A"}  # Kojo repeats Primary 5A
+    assert new == {"Ama": "A", "Esi": "A", "Kojo": "A"}
     assert (
         Enrollment.objects.get(year=to_year, student=pupils["Ama"]).school_class
         == classes["JHS 1A"]
@@ -225,8 +213,8 @@ def test_promote_with_marks_sms_and_undo(admin, pupils, classes, year, sms_outbo
     texts = [m.message for m in sms_outbox[before:]]
     assert any("Ama has been promoted to JHS 1A for 2027/28" in t for t in texts)
     assert any("Yaw has completed JHS 1A and graduated" in t for t in texts)
-    assert not any("Kojo" in t for t in texts)  # repeating: the school tells them itself
-    assert len(texts) == 3  # Ama, Esi, Yaw
+    assert not any("Kojo" in t for t in texts)
+    assert len(texts) == 3
 
     twice = admin.post(url, query, format="json")
     assert twice.status_code == 409 and twice.json()["code"] == "already_promoted"
@@ -236,9 +224,6 @@ def test_promote_with_marks_sms_and_undo(admin, pupils, classes, year, sms_outbo
     assert not Enrollment.objects.filter(year=to_year).exists()
     pupils["Yaw"].refresh_from_db()
     assert pupils["Yaw"].status == Student.Status.ACTIVE and pupils["Yaw"].left_on is None
-
-
-# --- ID cards ---------------------------------------------------------------------------------
 
 
 def test_id_cards_pdf_and_qr_check(admin, pupils, classes, year, member, sign_in, school):
@@ -259,7 +244,7 @@ def test_id_cards_pdf_and_qr_check(admin, pupils, classes, year, member, sign_in
     bad = admin.get(url, {"class": str(classes["JHS 1A"].public_id), "layout": "poster"})
     assert bad.status_code == 400
 
-    teacher = sign_in(member("teacher"))  # teaches no class
+    teacher = sign_in(member("teacher"))
     assert teacher.get(url, {"class": str(classes["JHS 1A"].public_id)}).status_code == 404
 
     [card, _] = idcards.cards(

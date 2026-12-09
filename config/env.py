@@ -1,9 +1,3 @@
-"""Small, dependency-free helpers for reading settings from environment variables.
-
-Every setting the app reads from the environment goes through these, so a typo or a
-missing production value fails loudly at start-up instead of misbehaving later.
-"""
-
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -45,7 +39,6 @@ def env_int(name: str, default: int) -> int:
 
 
 def env_list(name: str, default: list[str] | None = None) -> list[str]:
-    """Comma-separated list: "a.com, b.com" → ["a.com", "b.com"]. Blank items are dropped."""
     value = os.environ.get(name)
     if value is None:
         return list(default or [])

@@ -4,8 +4,6 @@ from .models import Backup, Restore
 
 
 class ReadOnly(admin.ModelAdmin):
-    """Records of what happened: changed only by the backup jobs."""
-
     def has_add_permission(self, request):
         return False
 

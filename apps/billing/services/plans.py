@@ -1,6 +1,3 @@
-"""Plans & pricing (02/07): the plans, what happens after the grace period, add-ons, and
-what invoices say. Changes apply to invoices issued from now on, never to issued ones."""
-
 from django.db import transaction
 
 from apps.core.errors import ApiError, Conflict, NotFoundError
@@ -39,7 +36,7 @@ def plan_row(plan: Plan, *, schools: int, term_price=None) -> dict:
         "minimum_charge": plan.minimum_charge,
         "grace_days": plan.grace_days,
         "free_sms_credits": plan.free_sms_credits,
-        "includes_core_modules": True,  # always: the core can't be sold separately
+        "includes_core_modules": True,
         "includes_optional_modules": plan.includes_optional_modules,
         "available_for_new": plan.available_for_new,
         "is_active": plan.is_active,
@@ -106,7 +103,6 @@ def _check_plan(values: dict, plan: Plan | None) -> None:
 
 
 def save_pricing(data: dict, *, by, request=None) -> dict:
-    """ "Save pricing": every plan card and the policy, in one go."""
     changed = []
     with transaction.atomic(using="default"):
         for row in data.get("plans", []):

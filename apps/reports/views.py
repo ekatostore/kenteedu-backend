@@ -1,5 +1,3 @@
-"""Reports & analytics (screen 04/06): the catalogue, downloads and scheduled reports."""
-
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
@@ -18,8 +16,6 @@ TAG = ["School · reports"]
 
 
 class CatalogueView(SchoolViewMixin, APIView):
-    """Everyone sees only the reports their role may download."""
-
     @extend_schema(tags=TAG, summary="The reports I can download")
     def get(self, request):
         return Response(
@@ -35,8 +31,6 @@ class DownloadView(SchoolViewMixin, APIView):
             OpenApiParameter("term", description="Term id (default: current)"),
             OpenApiParameter("class", description="Class id (some reports need one)"),
             OpenApiParameter("period", enum=["term", "year"]),
-            # Not "format": DRF keeps ?format= for picking its own renderer
-            # and answers 404 to any value it has no renderer for.
             OpenApiParameter("output", enum=["csv", "pdf"]),
         ],
         responses={(200, "text/csv"): bytes, (200, "application/pdf"): bytes},
@@ -56,7 +50,7 @@ class DownloadView(SchoolViewMixin, APIView):
             name = report.key.replace("_", "-")
             response["Content-Disposition"] = f'attachment; filename="{name}.pdf"'
             return response
-        if not isinstance(result, Table):  # a builder broke its contract
+        if not isinstance(result, Table):
             raise ApiError("This report couldn’t be made.", code="report_failed", status=500)
         response = HttpResponse(services.as_csv(result), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="{result.name}.csv"'
@@ -152,7 +146,7 @@ class SendNowView(SchoolViewMixin, APIView):
     @extend_schema(tags=TAG, summary="Send a scheduled report now (to check it)", request=None)
     def post(self, request, schedule_id):
         schedule = _schedule(self, schedule_id)
-        schedule.last_sent_on = None  # sending again today is the point
+        schedule.last_sent_on = None
         if not services.send(schedule, self.school):
             raise ApiError(schedule.last_error or "The report couldn’t be sent.", code="not_sent")
         return Response(schedule_data(schedule))

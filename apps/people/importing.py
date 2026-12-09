@@ -1,11 +1,3 @@
-"""The rules behind "Import students" (screen 05/07). Pure Python: no database.
-
-1. guess_mapping(): which column holds what, from the header names ("DOB" → date of birth).
-2. check_rows(): every row turned into a clean record, or the problems to fix
-   ("Class not found", "Missing date of birth", "Possible duplicate").
-The service (apps.people.services.imports) feeds in the school's classes and students.
-"""
-
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -13,7 +5,6 @@ from datetime import date, timedelta
 
 from apps.core.ghana import to_e164_ghana_phone
 
-# What a column can be imported as. "full_name" is split into first / middle / last.
 FIELDS = {
     "full_name": "Full name (split automatically)",
     "first_name": "First name",
@@ -36,7 +27,6 @@ FIELDS = {
     "": "Do not import",
 }
 
-# Header words → field (lower-case, letters and digits only).
 _GUESSES = {
     "full_name": ("name", "fullname", "studentname", "pupilname", "student", "pupil"),
     "first_name": ("firstname", "forename", "givenname", "othernames"),
@@ -87,7 +77,6 @@ def _key(text: str) -> str:
 
 
 def guess_mapping(headers: list[str]) -> list[str]:
-    """One field (or "") per column. Each field is used at most once."""
     used: set[str] = set()
     mapping = []
     for header in headers:
@@ -100,14 +89,12 @@ def guess_mapping(headers: list[str]) -> list[str]:
         if found:
             used.add(found)
         mapping.append(found)
-    # "Name" alongside first/last-name columns means the first name, not a full name.
     if "full_name" in used and "last_name" in used and "first_name" not in used:
         mapping = ["first_name" if m == "full_name" else m for m in mapping]
     return mapping
 
 
 def split_name(full: str) -> tuple[str, str, str]:
-    """'Kwame Yeboah Asante' → ('Kwame', 'Yeboah', 'Asante'); 'Asante, Kwame' too."""
     text = " ".join(full.replace(" ", " ").split())
     if "," in text:
         last, _, rest = text.partition(",")
@@ -125,8 +112,6 @@ _EXCEL_EPOCH = date(1899, 12, 30)
 
 
 def parse_date(value: str) -> date | None:
-    """Ghanaian order first (12/03/2015 is 12 March), ISO, '12 Mar 2015', or an Excel
-    serial number (42076)."""
     text = value.strip()
     if not text:
         return None
@@ -189,11 +174,7 @@ def parse_gender(value: str) -> str | None:
     return None
 
 
-# --- matching a class name ("P5 A", "Basic 5A", "JHS1B", "KG 2 B") --------------------------
-
-
 def class_key(name: str) -> str:
-    """A loose key so different ways of writing a class match: 'Primary 5A' → 'p5a'."""
     key = _key(name)
     for long, short in (
         ("primary", "p"),
@@ -210,14 +191,9 @@ def class_key(name: str) -> str:
     return key
 
 
-# --- checking rows ---------------------------------------------------------------------------
-
-
 @dataclass
 class Record:
-    """One row, cleaned."""
-
-    row: int  # 1-based, counting the header as row 1 (as Excel shows it)
+    row: int
     first_name: str = ""
     middle_name: str = ""
     last_name: str = ""
@@ -248,8 +224,6 @@ def check_rows(
     existing: dict[tuple[str, date | None], str],
     admission_numbers: set[str],
 ) -> list[Record]:
-    """rows without the header. classes: class_key → (id, name). existing: (name key,
-    date of birth) → admission number of a student already in the school."""
     records = []
     seen: dict[tuple[str, date | None], int] = {}
     numbers_in_file: set[str] = set()

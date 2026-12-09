@@ -1,6 +1,3 @@
-"""Signed-in sessions in a school: starting one, "Signed-in devices", trusted devices and
-signing out (one device, every other device, or everyone)."""
-
 from datetime import timedelta
 
 from django.conf import settings
@@ -29,18 +26,12 @@ def _ip(request) -> str | None:
 
 
 def start(request, account: SchoolAccount, *, method: str, remember: bool) -> DeviceSession:
-    """Sign the person in on this browser."""
     request_ = http(request)
     old_key = request_.session.session_key
     login(request_, account.user, backend="django.contrib.auth.backends.ModelBackend")
-    # login() keeps the session key when this browser is still signed in as the same person
-    # (signing in again from another tab, or a session brought back by a restored backup),
-    # and that key already has its device row. Always start a new key, and drop the old row.
     request_.session.cycle_key()
     if old_key:
         DeviceSession.objects.filter(session_key=old_key).delete()
-    # "Keep me signed in": 30 days. Otherwise until the browser closes (and at most
-    # SESSION_COOKIE_AGE on the server).
     request_.session.set_expiry(REMEMBER_DAYS * 86400 if remember else 0)
     request_.session[VERSION_KEY] = account.credentials_version
     request_.session.save()
@@ -101,7 +92,6 @@ def sign_out(request) -> None:
 
 
 def active_devices(user) -> list[DeviceSession]:
-    """Devices whose session still exists and hasn't expired."""
     now = timezone.now()
     devices_ = list(DeviceSession.objects.filter(user=user, expires_at__gt=now))
     alive = set(
@@ -131,8 +121,6 @@ def end_other_devices(user, *, keep_session_key: str | None) -> int:
 
 
 def end_all_sessions(account: SchoolAccount, *, keep_request=None) -> None:
-    """Every session (and trusted device) for this person stops working, except the
-    current one when keep_request is given (e.g. after changing your own password)."""
     SchoolAccount.objects.filter(pk=account.pk).update(
         credentials_version=F("credentials_version") + 1
     )
@@ -147,7 +135,6 @@ def end_all_sessions(account: SchoolAccount, *, keep_request=None) -> None:
 
 
 def touch(request, account: SchoolAccount) -> None:
-    """Keep "Last active" and the device's "last seen" roughly up to date (every 5 min)."""
     now = timezone.now()
     if account.last_active_at and now - account.last_active_at < timedelta(minutes=5):
         return
@@ -158,11 +145,7 @@ def touch(request, account: SchoolAccount) -> None:
         DeviceSession.objects.filter(pk=device_id).update(last_seen_at=now, ip_address=_ip(request))
 
 
-# --- trusted devices ("Trust this device for 30 days") ----------------------------------------
-
-
 def trust_this_device(request, account: SchoolAccount) -> str:
-    """Returns the token to put in the TRUSTED_COOKIE cookie."""
     token = new_token()
     TrustedDevice.objects.create(
         user=account.user,

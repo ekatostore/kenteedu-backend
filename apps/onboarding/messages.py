@@ -1,10 +1,3 @@
-"""Wording for the confirmation SMS and emails. Pure Python, so it's easy to test.
-
-The sentences match the website's "Request received" screen
-(src/features/join-request/components/success-panel.tsx), so people read the same promise
-on screen, by SMS and by email.
-"""
-
 from datetime import date
 from typing import Protocol
 
@@ -34,7 +27,6 @@ def _when(request: RequestLike, *, short: bool) -> str:
 
 
 def next_contact_sentence(request: RequestLike) -> str:
-    """'will call you on 024 813 5520 on Tuesday 1 December, in the morning'"""
     phone = format_ghana_phone(request.contact_phone)
     when = _when(request, short=False)
     if request.contact_method == "visit":
@@ -45,12 +37,10 @@ def next_contact_sentence(request: RequestLike) -> str:
 
 
 def time_of_day_phrase(label: str) -> str:
-    """'Morning (8am – 12pm)' → 'morning (8am – 12pm)', for the middle of a sentence."""
     return label[:1].lower() + label[1:] if label else label
 
 
 def campuses_phrase(campuses: str) -> str:
-    """'1' → '1 campus', '2' → '2 campuses', '3-plus' → '3 or more campuses'."""
     if campuses == "1":
         return "1 campus"
     if campuses == "3-plus":
@@ -62,14 +52,12 @@ def first_name(full_name: str) -> str:
     parts = full_name.split()
     if not parts:
         return ""
-    # "Mrs. Josephine Ankrah" → "Mrs. Ankrah" reads better than "Mrs.".
     if parts[0].rstrip(".").lower() in {"mr", "mrs", "ms", "miss", "dr", "rev", "prof"}:
         return f"{parts[0]} {parts[-1]}" if len(parts) > 1 else parts[0]
     return parts[0]
 
 
 def confirmation_sms(request: RequestLike, *, product_name: str) -> str:
-    """Kept in GSM-7 (straight quotes, no ₵) and, for typical school names, one SMS."""
     if request.preferred_date is None:
         when = "within 1 working day"
     else:
@@ -88,8 +76,6 @@ def confirmation_sms(request: RequestLike, *, product_name: str) -> str:
 
 
 def demo_sms(*, product_name: str, school_name: str, method: str, starts_at, host_name: str) -> str:
-    """'KenteEdu: Your online demo for Accra Grace Academy is on Thu 3 Dec at 09:30 with
-    Efua Mensah. We'll send the link by email.'"""
     when = f"{format_short_date(starts_at.date())} at {starts_at:%H:%M}"
     what = {"phone": "call", "online": "online demo", "visit": "school visit"}.get(method, "demo")
     tail = " We'll send the link by email." if method == "online" else ""

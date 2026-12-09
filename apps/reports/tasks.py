@@ -1,5 +1,3 @@
-"""Scheduled reports: each morning, every school's reports that are due go out by email."""
-
 import logging
 
 from celery import shared_task
@@ -23,6 +21,6 @@ def send_scheduled_reports() -> int:
         try:
             with school_scope(pk) as school:
                 sent += send_due(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Scheduled reports failed for school %s", pk)
     return sent

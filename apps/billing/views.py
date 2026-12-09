@@ -1,7 +1,3 @@
-"""A school's own billing (/api/v1/billing/ on its address): Settings → Subscription (09/07),
-Renew or change plan (09/08). These keep working in read-only mode (09/09), so a school can
-always renew. Also the Paystack webhook, on the platform's address only."""
-
 import logging
 
 from django.http import HttpResponse, JsonResponse
@@ -29,8 +25,6 @@ SETTINGS_EDIT = ("settings", "edit")
 
 
 def _school(route):
-    """The platform's School record for this request. self.school is a lightweight
-    SchoolRoute, which can't be used in queries on billing's foreign keys."""
     from apps.tenancy.models import School
 
     return School.objects.select_related("subscription").get(pk=route.pk)
@@ -197,8 +191,6 @@ class InvoicePdfView(SchoolViewMixin, APIView):
 @csrf_exempt
 @require_POST
 def paystack_webhook(request):
-    """POST /api/v1/billing/paystack/webhook/ — set this URL in the Paystack dashboard. It
-    answers on the platform's address only, never a school's."""
     if getattr(request, "school", None) is not None:
         return JsonResponse({"code": "not_found", "detail": "Not found."}, status=404)
     code = checkout.handle_webhook(request.body, request.headers.get("x-paystack-signature", ""))

@@ -1,21 +1,3 @@
-"""Support tools API.
-
-Console (/api/v1/console/schools/<id>/…):
-- support/                       GET the school's support sessions, POST ask to sign in
-- support/<session>/open/        POST a one-time link that signs the browser in to the school
-- support/<session>/end/         POST end it now
-- admins/                        GET the school's admins
-- admins/<account>/reset-password/  POST send a reset link (email and SMS), sign them out
-- usage/                         GET the Usage card (?fresh=1 to count again)
-
-A school's (its own address):
-- settings/support-access/                    GET requests, open sessions and history
-- settings/support-access/<session>/approve/  POST (School Admins and Super Admins)
-- settings/support-access/<session>/decline/  POST {note}
-- settings/support-access/<session>/end/      POST
-- auth/support/enter/                         POST {ticket}: the support person arrives
-"""
-
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from drf_spectacular.utils import extend_schema
@@ -141,9 +123,6 @@ class UsageView(ConsoleViewMixin, APIView):
             return Response({"available": False})
         found = tools.usage(school, fresh=request.query_params.get("fresh") == "1")
         return Response({"available": True, **found})
-
-
-# --- the school's side ---------------------------------------------------------------------------
 
 
 class SchoolSide(SchoolViewMixin):

@@ -1,5 +1,3 @@
-"""The school API (only answers on a school's address: <slug>.<TENANT_ROOT_DOMAIN>)."""
-
 from django.urls import path
 
 from . import views as v

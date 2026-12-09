@@ -1,5 +1,3 @@
-"""Health API (school addresses; the optional Health module): sick-bay visits and alerts."""
-
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema

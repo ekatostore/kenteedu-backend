@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 from datetime import time
 
 from apps.timetable import rules
@@ -42,15 +40,14 @@ def test_auto_fill_spreads_lessons_through_the_week():
     result = rules.auto_fill(needs, _week())
     assert result["left"] == {}
     days_for = {a: sorted(d for d, _, x in result["placed"] if x == a) for a in (1, 2, 3)}
-    assert days_for[1] == [0, 1, 2, 3, 4]  # Maths once a day
-    assert len(set(days_for[3])) == 4  # Science on four different days
+    assert days_for[1] == [0, 1, 2, 3, 4]
+    assert len(set(days_for[3])) == 4
     slots = [(d, p) for d, p, _ in result["placed"]]
-    assert len(slots) == len(set(slots))  # never two lessons in one slot
+    assert len(slots) == len(set(slots))
 
 
 def test_auto_fill_avoids_teacher_clashes_and_keeps_placed_lessons():
     needs = [Need(1, "Maths", 10, 2)]
-    # Mr Mensah (10) teaches another class in every period on Monday and Tuesday.
     busy = {(10, d, p) for d in (0, 1) for p in range(6)}
     week = _week(placed={(2, 0): 99}, teacher_busy=busy)
     result = rules.auto_fill(needs, week)
@@ -72,4 +69,4 @@ def test_auto_fill_doubles_up_only_when_it_must():
     per_day = [sum(1 for d, _, _ in result["placed"] if d == day) for day in (0, 1)]
     assert per_day == [2, 2] and result["left"] == {}
     many = rules.auto_fill([Need(1, "Maths", None, 5)], _week(days=2, periods=3))
-    assert len(many["placed"]) == 5  # goes past two a day when the week is too short
+    assert len(many["placed"]) == 5

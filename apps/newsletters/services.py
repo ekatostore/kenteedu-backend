@@ -1,12 +1,3 @@
-"""Writing, testing, scheduling and sending newsletters, and their stats.
-
-The same functions serve a school (school = the request's school, in its database) and
-KenteEdu (school = None, in the platform database). Sending is a background job
-(tasks.deliver_newsletter) that works through the recipients 100 at a time; it can stop
-and start again without sending anyone a second copy (each recipient is marked when it's
-handed over, and each chunk has an idempotency key at Resend).
-"""
-
 import hashlib
 import logging
 import time
@@ -42,7 +33,6 @@ def _scope_key(school) -> str:
 
 @contextmanager
 def in_scope(scope: str):
-    """Run against the database a scope names ("p", or "s<pk>"). Yields the School (or None)."""
     if scope == "p":
         with use_platform_database():
             yield None
@@ -64,9 +54,6 @@ def in_scope(scope: str):
         raise LookupError(scope)
     with school_scope(pk) as found:
         yield found
-
-
-# --- writing ----------------------------------------------------------------------------------
 
 
 def editable(newsletter: Newsletter) -> bool:
@@ -96,7 +83,6 @@ def _images() -> set[str]:
 
 
 def save(newsletter: Newsletter | None, data: dict, *, school, account=None, user, request=None):
-    """Create or change a draft (or a scheduled one: it stays scheduled, checked again)."""
     if newsletter is not None and not editable(newsletter):
         raise Conflict(
             "A newsletter that’s been sent can’t be changed. Duplicate it instead.",
@@ -232,9 +218,6 @@ def delete(newsletter: Newsletter, *, user, request=None) -> None:
     )
 
 
-# --- preview, estimate and test -----------------------------------------------------------------
-
-
 def preview(school, data: dict) -> dict:
     content = b.clean(data.get("blocks", []), images=_images())
     sender = identity.current(school)
@@ -300,9 +283,8 @@ def _clean_addresses(raw) -> list[str]:
 
 
 def send_test(newsletter: Newsletter, to, *, school, user) -> list[str]:
-    """A copy marked [Test], to a few addresses. Not counted in the stats."""
     if not transport.configured():
-        check_ready(newsletter, school)  # raises newsletters_off
+        check_ready(newsletter, school)
     addresses = _clean_addresses(to)
     if not newsletter.subject:
         raise ApiError("Add a subject line.", code="invalid", extra={"subject": ["Add a subject."]})
@@ -353,9 +335,6 @@ def send_test(newsletter: Newsletter, to, *, school, user) -> list[str]:
     return addresses
 
 
-# --- sending ------------------------------------------------------------------------------------
-
-
 def _build_recipients(newsletter: Newsletter, school) -> None:
     people = (
         aud.platform_people(newsletter.audience)
@@ -380,7 +359,6 @@ def _build_recipients(newsletter: Newsletter, school) -> None:
 
 
 def deliver(newsletter: Newsletter, school) -> int:
-    """Hand the waiting recipients to Resend. Returns how many were handed over now."""
     if newsletter.status != Newsletter.Status.SENDING:
         return 0
     if not newsletter.recipients.exists():
@@ -431,7 +409,7 @@ def deliver(newsletter: Newsletter, school) -> int:
             ids = transport.send(emails, key=key)
         except SendError as error:
             if error.retryable:
-                raise  # the job tries again later and carries on from here
+                raise
             for person in chunk:
                 person.status, person.error = R.FAILED, str(error)[:300]
             NewsletterRecipient.objects.bulk_update(chunk, ["status", "error"])
@@ -442,14 +420,13 @@ def deliver(newsletter: Newsletter, school) -> int:
         NewsletterRecipient.objects.bulk_update(chunk, ["status", "message_id", "sent_at"])
         handed += len(chunk)
         if transport.uses_resend():
-            time.sleep(settings.NEWSLETTER_BATCH_PAUSE_MS / 1000)  # Resend's requests per second
+            time.sleep(settings.NEWSLETTER_BATCH_PAUSE_MS / 1000)
     newsletter.status, newsletter.sent_at = Newsletter.Status.SENT, timezone.now()
     newsletter.save(update_fields=["status", "sent_at", "updated_at"])
     return handed
 
 
 def send_due(school, *, now=None) -> int:
-    """Scheduled newsletters whose time has come (Celery beat, every minute)."""
     now = now or timezone.now()
     due = list(
         Newsletter.objects.filter(
@@ -463,8 +440,6 @@ def send_due(school, *, now=None) -> int:
             )
             if updated:
                 _queue(school, Newsletter(pk=pk))
-    # A send whose job gave up (Resend down for a long while) carries on, at most every half
-    # hour. Copies already handed over are marked, and chunks have keys: nobody gets two.
     stuck = Newsletter.objects.filter(
         status=Newsletter.Status.SENDING, started_at__lt=now - timedelta(minutes=30)
     ).values_list("pk", flat=True)
@@ -474,11 +449,7 @@ def send_due(school, *, now=None) -> int:
     return len(due)
 
 
-# --- stats ---------------------------------------------------------------------------------------
-
-
 def counts(queryset) -> dict:
-    """Stats for each newsletter in a queryset, in one query: {pk: {...}}."""
     rows = queryset.annotate(
         n_sent=Count("recipients", filter=Q(recipients__status__in=HANDED_OVER)),
         n_delivered=Count(

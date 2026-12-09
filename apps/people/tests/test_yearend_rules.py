@@ -1,5 +1,3 @@
-"""Pure tests: promotion targets and outcomes, ID card layout and QR tokens, school days."""
-
 from datetime import date
 
 import pytest
@@ -19,12 +17,12 @@ KG2C = p.ClassInfo(7, 10, 2, "C", "KG 2C")
 
 def test_classes_move_up_the_ladder():
     targets = p.default_targets([KG2A, KG2C, P1A, P1B, P6A, JHS1, JHS3A])
-    assert targets[KG2A.id] == P1A.id  # same section
-    assert targets[KG2C.id] == P1A.id  # no "C": the first section, to be checked by staff
-    assert targets[P1B.id] == P6A.id  # the next level that has classes (levels 4–7 have none)
-    assert targets[P6A.id] == JHS1.id  # the only class on the next level
+    assert targets[KG2A.id] == P1A.id
+    assert targets[KG2C.id] == P1A.id
+    assert targets[P1B.id] == P6A.id
+    assert targets[P6A.id] == JHS1.id
     assert targets[JHS1.id] == JHS3A.id
-    assert targets[JHS3A.id] == p.GRADUATE  # the top level graduates
+    assert targets[JHS3A.id] == p.GRADUATE
 
 
 def test_outcomes():
@@ -35,9 +33,8 @@ def test_outcomes():
     by_results = {"rule": "by_results", "pass_mark": 40.0}
     assert p.outcome(mark=None, target=2, average=38.5, **by_results) == p.REPEAT
     assert p.outcome(mark=None, target=2, average=40.0, **by_results) == p.PROMOTE
-    assert p.outcome(mark=None, target=2, average=None, **by_results) == p.PROMOTE  # no results
+    assert p.outcome(mark=None, target=2, average=None, **by_results) == p.PROMOTE
     assert p.outcome(mark="promote", target=2, average=12.0, **by_results) == p.PROMOTE
-    # The ordinary rule ignores averages.
     assert p.outcome(mark=None, target=2, average=12.0, pass_mark=40.0) == p.PROMOTE
 
 
@@ -56,7 +53,7 @@ def test_a4_layout_fits_and_backs_mirror():
         assert x > 0 and x + cards.CARD_W < cards.A4_W
         assert y > 0 and y + cards.CARD_H < cards.A4_H
     backs = cards.positions("a4", back=True)
-    assert backs[0] == fronts[1] and backs[1] == fronts[0]  # mirrored left-right
+    assert backs[0] == fronts[1] and backs[1] == fronts[0]
     assert cards.positions("card") == [(0.0, 0.0)]
     assert cards.chunks(list(range(10)), 8) == [list(range(8)), [8, 9]]
     assert cards.chunks([], 8) == [[]]
@@ -88,8 +85,7 @@ def test_card_text():
     [(date(2026, 9, 18), 5), (date(2026, 12, 31), 15), (date(2026, 9, 1), 0)],
 )
 def test_school_days_in_a_term(until, expected):
-    # Mon 14 Sep – Fri 9 Oct 2026 (4 weeks), with a mid-term break 28 Sep – 2 Oct.
     term = TermDates(date(2026, 9, 14), date(2026, 10, 9), date(2026, 9, 28), date(2026, 10, 2))
     days = school_days_in(term, [0, 1, 2, 3, 4], until=until)
     assert len(days) == expected
-    assert date(2026, 9, 28) not in days and date(2026, 9, 19) not in days  # break, Saturday
+    assert date(2026, 9, 28) not in days and date(2026, 9, 19) not in days

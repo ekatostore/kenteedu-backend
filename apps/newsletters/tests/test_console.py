@@ -1,5 +1,3 @@
-"""KenteEdu's newsletters to school admins (the console, platform database)."""
-
 import pytest
 from django.core import mail
 from django.core.cache import cache
@@ -21,7 +19,6 @@ def console(make_staff):
 
     def build(role="super_admin"):
         client = ConsoleClient()
-        # Console staff live in the platform database (signing in saves their last login).
         with use_platform_database():
             account = make_staff(role)
             console_login(client, account)
@@ -60,8 +57,7 @@ def test_kenteedu_writes_to_school_admins(school, member, console):
     copy = next(m for m in mail.outbox if m.to == [admin.user.email])
     assert copy.from_email == "KenteEdu <news@news.example.test>"
     assert "you look after Northbridge Academy on KenteEdu" in copy.body
-    # The school's own newsletters are a separate list.
-    assert not Newsletter.objects.exists()  # (the school's database)
+    assert not Newsletter.objects.exists()
 
 
 def test_who_may_write(console):

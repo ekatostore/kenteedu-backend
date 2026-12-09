@@ -1,6 +1,3 @@
-"""The timetable builder (screen 06/04), the school day, and the timetables people read
-(class view, teacher view, today's lessons on the teacher dashboard)."""
-
 from datetime import date, datetime
 
 from django.db.models import Prefetch
@@ -18,9 +15,6 @@ from .models import Lesson, Period, SchoolDay, Timetable
 LIVE = (Timetable.Status.DRAFT, Timetable.Status.PUBLISHED)
 
 
-# --- the school day -----------------------------------------------------------------------------
-
-
 def school_day() -> tuple[SchoolDay, list[Period]]:
     day = SchoolDay.load()
     return day, list(Period.objects.all())
@@ -29,9 +23,6 @@ def school_day() -> tuple[SchoolDay, list[Period]]:
 def save_school_day(
     days: list[int], periods: list[dict], *, confirm: bool = False, by=None, request=None
 ) -> tuple[SchoolDay, list[Period]]:
-    """Replace the school day. periods: [{id?, starts_at, ends_at, kind, label}] in order.
-    Lessons in a removed day or period (or one that's no longer a lesson) are removed too,
-    so that needs confirm=True when there are any."""
     problems = rules.check_day(
         [
             rules.PeriodInput(
@@ -96,9 +87,6 @@ def save_school_day(
     return school_day()
 
 
-# --- which term, which timetable ---------------------------------------------------------------
-
-
 def term_for(term_id=None, today: date | None = None) -> Term:
     if term_id:
         term = Term.objects.select_related("year").filter(public_id=term_id).first()
@@ -135,7 +123,6 @@ def _with_lessons(queryset):
 
 
 def current(school_class: SchoolClass, term: Term) -> Timetable | None:
-    """The one being worked on: the draft if there is one, else the published one."""
     found = {
         t.status: t
         for t in _with_lessons(
@@ -154,8 +141,6 @@ def published(school_class: SchoolClass, term: Term) -> Timetable | None:
 
 
 def draft_for(school_class: SchoolClass, term: Term, *, by=None) -> Timetable:
-    """The draft to edit: the existing one, a copy of the published one (next version), or a
-    new empty one."""
     with atomic():
         draft = (
             Timetable.objects.select_for_update()
@@ -190,7 +175,6 @@ def draft_for(school_class: SchoolClass, term: Term, *, by=None) -> Timetable:
 
 
 def _others(timetable: Timetable) -> list[int]:
-    """The other classes' current timetables for the term (drafts before published)."""
     rows = (
         Timetable.objects.filter(term=timetable.term, status__in=LIVE)
         .exclude(school_class=timetable.school_class)
@@ -209,9 +193,6 @@ def needs(school_class: SchoolClass) -> list[ClassSubject]:
         .filter(school_class=school_class, subject__deleted_at__isnull=True)
         .order_by("subject__name")
     )
-
-
-# --- checks -------------------------------------------------------------------------------------
 
 
 def _teacher_clash(timetable, day, period, teacher_id, *, ignore=()):
@@ -276,9 +257,6 @@ def _editable(timetable: Timetable) -> None:
         )
 
 
-# --- editing ------------------------------------------------------------------------------------
-
-
 def place(
     timetable: Timetable,
     *,
@@ -313,7 +291,6 @@ def place(
 
 
 def move(lesson: Lesson, *, day: int, period: Period, room: str | None = None) -> Lesson:
-    """Drag a lesson somewhere else. Onto another lesson of the class: they swap."""
     timetable = lesson.timetable
     _editable(timetable)
     _check_slot(timetable, day, period)
@@ -329,8 +306,7 @@ def move(lesson: Lesson, *, day: int, period: Period, room: str | None = None) -
         if other is not None:
             _check_teacher(timetable, lesson.day, lesson.period, other.assignment, other.room)
             old_day, old_period = lesson.day, lesson.period
-            # Free the target slot first: (timetable, day, period) is unique.
-            Lesson.objects.filter(pk=other.pk).update(day=7)  # nowhere, for a moment
+            Lesson.objects.filter(pk=other.pk).update(day=7)
             Lesson.objects.filter(pk=lesson.pk).update(day=day, period=period, room=room)
             Lesson.objects.filter(pk=other.pk).update(day=old_day, period=old_period)
         else:
@@ -377,7 +353,6 @@ def _week(timetable: Timetable) -> tuple[rules.Week, list[rules.Need]]:
 
 
 def auto_fill(timetable: Timetable, *, by=None, request=None) -> dict:
-    """ "Auto-fill timetable": fills the free slots with the unscheduled lessons."""
     _editable(timetable)
     with atomic():
         week, class_needs = _week(timetable)
@@ -402,7 +377,6 @@ def auto_fill(timetable: Timetable, *, by=None, request=None) -> dict:
 
 
 def problems(timetable: Timetable) -> dict:
-    """The "Lessons" panel: conflicts and the unscheduled lessons."""
     lessons = list(timetable.lessons.all())
     elsewhere = {
         (teacher, day, period): class_name
@@ -467,8 +441,6 @@ def problems(timetable: Timetable) -> dict:
 
 
 def publish(timetable: Timetable, *, by=None, request=None) -> Timetable:
-    """Publishing replaces the published version. A teacher double-booked blocks it; a lesson
-    with no teacher is only a warning."""
     _editable(timetable)
     clashes = [c for c in problems(timetable)["conflicts"] if c["kind"] == "teacher_busy"]
     if clashes:
@@ -499,7 +471,6 @@ def publish(timetable: Timetable, *, by=None, request=None) -> Timetable:
 
 
 def discard(timetable: Timetable, *, by=None, request=None) -> None:
-    """Throw away a draft (the published version, if any, stays)."""
     _editable(timetable)
     with atomic():
         timetable.lessons.all().delete()
@@ -513,11 +484,7 @@ def discard(timetable: Timetable, *, by=None, request=None) -> None:
         )
 
 
-# --- reading ------------------------------------------------------------------------------------
-
-
 def teacher_lessons(staff, term: Term, *, include_drafts: bool = False):
-    """A teacher's week (teacher view). Published timetables only, unless editing."""
     if include_drafts:
         ids = []
         for school_class in SchoolClass.objects.filter(
@@ -537,7 +504,6 @@ def teacher_lessons(staff, term: Term, *, include_drafts: bool = False):
 
 
 def today(staff, *, now: datetime | None = None) -> dict:
-    """ "Today's lessons" on the teacher dashboard, with now / upcoming / done."""
     now = timezone.localtime(now) if now else timezone.localtime()
     try:
         term = term_for(today=now.date())

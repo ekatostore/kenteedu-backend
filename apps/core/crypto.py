@@ -1,11 +1,3 @@
-"""Symmetric encryption for secrets stored in the database (e.g. authenticator secrets).
-
-Fernet (AES-128-CBC with an HMAC-SHA256 tag) from the `cryptography` package. Keys are
-derived from configured strings with SHA-256, so any long random string works as a key
-(Render's generated values included). Listing old keys keeps old data readable during a
-rotation; new data is always written with the first (current) key.
-"""
-
 import base64
 import hashlib
 from collections.abc import Iterable
@@ -14,7 +6,7 @@ from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 
 class DecryptionError(Exception):
-    """The value wasn't encrypted with any configured key (or was tampered with)."""
+    pass
 
 
 def _fernet(secret: str) -> Fernet:
@@ -37,7 +29,6 @@ class FieldCipher:
             raise DecryptionError("Couldn't decrypt the value with the configured keys.") from error
 
     def rotate(self, token: str) -> str:
-        """Re-encrypt with the current key (after adding a new key in front)."""
         try:
             return self._cipher.rotate(token.encode()).decode()
         except InvalidToken as error:

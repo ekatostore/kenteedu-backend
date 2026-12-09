@@ -1,5 +1,3 @@
-"""Transport API (school addresses; the optional Transport module)."""
-
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -129,7 +127,6 @@ class RouteDetailView(SchoolViewMixin, APIView):
         if self.account.role.data_scope in {"own_children", "self"}:
             riders = riders.filter(student__in=students_for(self.account))
         elif not services.on_crew(self.account, route):
-            # Multi-Campus (G4): the office sees its campuses' riders; the crew sees the bus.
             riders = limit_students(self.account, riders, "student")
         rows = _riders(riders)
         return Response(
@@ -182,7 +179,7 @@ class RiderListView(SchoolViewMixin, APIView):
             if self.account.role.data_scope in {"own_children", "self"}:
                 riders = riders.filter(student__in=students_for(self.account))
         else:
-            riders = limit_students(self.account, riders, "student")  # Multi-Campus (G4)
+            riders = limit_students(self.account, riders, "student")
         if params.get("route"):
             riders = riders.filter(route__public_id=params["route"])
         if params.get("q"):
@@ -247,8 +244,6 @@ class RiderDetailView(SchoolViewMixin, APIView):
 
 
 class RegisterView(SchoolViewMixin, APIView):
-    """The boarding register: the driver or attendant (or the office) ticks who boarded."""
-
     permission_required = VIEW
 
     def _data(self, route, day, trip):
@@ -301,8 +296,6 @@ class RegisterView(SchoolViewMixin, APIView):
 
 
 class FamilyView(SchoolViewMixin, APIView):
-    """Parents and students: each child's ride and today's boarding."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAG, summary="My children's rides")

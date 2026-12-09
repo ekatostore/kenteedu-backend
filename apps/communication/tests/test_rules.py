@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 from apps.communication import rules
 
 
@@ -24,7 +22,7 @@ def test_the_default_absence_sms_is_one_message():
 def test_sms_length_counts_parts_and_unicode():
     assert rules.sms_info("a" * 161)["parts"] == 2
     assert rules.sms_info("a" * 161)["limit"] == 306
-    assert rules.sms_info("Ɛ" * 10)["encoding"] == "GSM-7"  # swapped for E: stays cheap
+    assert rules.sms_info("Ɛ" * 10)["encoding"] == "GSM-7"
     assert rules.sms_info("你好" * 5)["encoding"] == "UCS-2"
 
 

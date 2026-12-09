@@ -1,6 +1,3 @@
-"""People API shapes: students (05/01–03, 05/09), guardians (05/06, 05/11), staff (05/04,
-05/05, 05/10), the student import (05/07)."""
-
 from datetime import date
 
 from rest_framework import serializers
@@ -39,9 +36,6 @@ class GhanaPhoneField(serializers.CharField):
 class PublicIdField(serializers.SlugRelatedField):
     def __init__(self, queryset, **kwargs):
         super().__init__(slug_field="public_id", queryset=queryset, **kwargs)
-
-
-# --- guardians --------------------------------------------------------------------------------
 
 
 class GuardianSerializer(serializers.ModelSerializer):
@@ -104,8 +98,6 @@ class GuardianUpdateSerializer(GuardianInputSerializer):
 
 
 class LinkInputSerializer(serializers.Serializer):
-    """One guardian on the enrollment form, or "Add parent / guardian" (05/11)."""
-
     guardian = PublicIdField(Guardian.objects.all(), required=False, allow_null=True)
     new = GuardianInputSerializer(required=False)
     relationship = serializers.CharField(max_length=20, default="Guardian")
@@ -163,9 +155,6 @@ class StudentGuardianSerializer(serializers.ModelSerializer):
         }
 
 
-# --- students ---------------------------------------------------------------------------------
-
-
 def _class_of(student, year_enrollments: dict | None = None):
     if year_enrollments is not None:
         return year_enrollments.get(student.pk)
@@ -174,8 +163,6 @@ def _class_of(student, year_enrollments: dict | None = None):
 
 
 class StudentRowSerializer(serializers.ModelSerializer):
-    """A row of the Students list."""
-
     def get_photo(self, student) -> str:
         from .services.photos import url
 
@@ -232,8 +219,6 @@ HEALTH_FIELDS = ("blood_group", "allergies", "conditions", "doctor", "emergency_
 
 
 class StudentSerializer(StudentRowSerializer):
-    """The profile (05/02): Overview tab, guardians, leaving details."""
-
     guardians = serializers.SerializerMethodField()
     health = serializers.SerializerMethodField()
     leaving = serializers.SerializerMethodField()
@@ -265,7 +250,6 @@ class StudentSerializer(StudentRowSerializer):
         return StudentGuardianSerializer(student.guardian_links.all(), many=True).data
 
     def get_health(self, student) -> dict | None:
-        """Only with the Health module on and health.view (otherwise null)."""
         if not self.context.get("show_health"):
             return None
         record = getattr(student, "health", None)
@@ -306,8 +290,6 @@ def _check_birth(value: date | None) -> date | None:
 
 
 class StudentInputSerializer(serializers.Serializer):
-    """New student enrollment (05/03). Saving as a draft makes a Pending student."""
-
     first_name = serializers.CharField(max_length=60)
     middle_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=60)
@@ -368,8 +350,6 @@ class StudentUpdateSerializer(StudentInputSerializer):
 
 
 class LeaveSerializer(serializers.Serializer):
-    """Transfer / withdraw student (05/09)."""
-
     reason = serializers.ChoiceField(list(student_service.LEAVING_REASONS))
     last_day = serializers.DateField()
     new_school = serializers.CharField(max_length=150, required=False, allow_blank=True)
@@ -379,9 +359,6 @@ class LeaveSerializer(serializers.Serializer):
         if attrs["reason"] == "transfer" and not attrs.get("new_school"):
             raise serializers.ValidationError({"new_school": ["Which school are they going to?"]})
         return attrs
-
-
-# --- staff ------------------------------------------------------------------------------------
 
 
 class StaffRowSerializer(serializers.ModelSerializer):
@@ -445,8 +422,6 @@ class StaffRowSerializer(serializers.ModelSerializer):
 
 
 class StaffSerializer(StaffRowSerializer):
-    """Staff profile (05/10)."""
-
     teaching = serializers.SerializerMethodField()
     class_teacher_of = serializers.SerializerMethodField()
     load = serializers.SerializerMethodField()
@@ -524,8 +499,6 @@ class StaffSerializer(StaffRowSerializer):
         return {
             "extra": account.extra_permissions,
             "removed": account.removed_permissions,
-            # Role + tweaks, for the modules that are on. Shown for invited people too: it's
-            # what they'll be able to do once they join.
             "effective": catalogue.effective(granted, enabled) if enabled is not None else granted,
         }
 
@@ -538,8 +511,6 @@ class TeachingInputSerializer(serializers.Serializer):
 
 
 class StaffInputSerializer(serializers.Serializer):
-    """Add staff (05/05): personal, employment, role & access, assignment."""
-
     title = serializers.ChoiceField(
         ["", "Mr.", "Mrs.", "Ms.", "Miss", "Dr.", "Rev.", "Prof."], required=False
     )
@@ -615,15 +586,10 @@ class StaffStatusSerializer(serializers.Serializer):
 
 
 class AccountForStaffSerializer(serializers.Serializer):
-    """Invite an existing staff record to sign in ("Create account")."""
-
     role = serializers.SlugRelatedField(slug_field="key", queryset=Role.objects.all())
     send_email = serializers.BooleanField(default=True)
     send_sms = serializers.BooleanField(default=True)
     require_two_step = serializers.BooleanField(default=False)
-
-
-# --- subjects ---------------------------------------------------------------------------------
 
 
 class SubjectSerializer(serializers.ModelSerializer):
@@ -711,9 +677,6 @@ class AssignmentInputSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     teacher = PublicIdField(Staff.objects.exclude(status="former"), allow_null=True)
     periods_per_week = serializers.IntegerField(min_value=0, max_value=20, required=False)
-
-
-# --- import -----------------------------------------------------------------------------------
 
 
 class ImportUploadSerializer(serializers.Serializer):

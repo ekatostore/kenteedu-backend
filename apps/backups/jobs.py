@@ -1,16 +1,3 @@
-"""Backing up, restoring, drilling, archiving and purging, with their records and the
-console's alerts. Called by the background jobs (tasks.py) and management commands.
-
-Safety rules:
-- One backup or restore at a time per database.
-- A restore makes a safety backup of the current database first, loads into a new database,
-  checks it, and only then switches the school over. The replaced database is kept for
-  RESTORE_UNDO_DAYS, so the restore can be undone.
-- A database is only ever dropped if no school uses it.
-- Archiving drops a school's database only after its final backup has been restored into a
-  scratch database and checked.
-"""
-
 import logging
 import os
 from datetime import timedelta
@@ -30,10 +17,7 @@ from . import crypto, engine, retention, storage
 from .models import Backup, Restore
 
 logger = logging.getLogger(__name__)
-STALE_AFTER = timedelta(hours=6)  # a "running" job older than this is treated as dead
-
-
-# --- helpers ---------------------------------------------------------------------------------
+STALE_AFTER = timedelta(hours=6)
 
 
 def platform_database() -> str:
@@ -69,7 +53,7 @@ def _notify_failure(title: str, error: Exception | str, *, target=None, link: st
             target=target,
             sms_text=f"{settings.PRODUCT_NAME}: {title}.",
         )
-    except Exception:  # an alert failing mustn't hide the original problem
+    except Exception:
         logger.exception("Couldn't send the alert: %s", title)
 
 
@@ -93,7 +77,6 @@ def _in_use(name: str) -> bool:
 
 
 def _drop_unused(server: DatabaseServer, name: str) -> bool:
-    """Drop a database we made, unless a school (or the platform) uses it."""
     check_database_name(name)
     if _in_use(name):
         logger.error("Refused to drop %s: it's in use", name)
@@ -102,13 +85,10 @@ def _drop_unused(server: DatabaseServer, name: str) -> bool:
     return True
 
 
-# --- backups ---------------------------------------------------------------------------------
-
-
 def start_backup(
     *, school: School | None = None, kind: str = Backup.Kind.MANUAL, by=None
 ) -> Backup:
-    storage.get_storage()  # fails early (NotConfigured) when backups aren't set up
+    storage.get_storage()
     if school is not None and school.database_status not in (
         statuses.DB_HEALTHY,
         statuses.DB_MIGRATION_FAILED,
@@ -186,11 +166,7 @@ def schools_to_back_up():
     )
 
 
-# --- fetching --------------------------------------------------------------------------------
-
-
 def fetch(backup: Backup, folder: str) -> str:
-    """Download, check and decrypt a backup; returns the unpacked archive's path."""
     if backup.status != Backup.Status.SUCCEEDED or not backup.key:
         raise engine.RestoreError("That backup can’t be used (it failed or was deleted).")
     sealed = os.path.join(folder, "download.kebk")
@@ -201,8 +177,6 @@ def fetch(backup: Backup, folder: str) -> str:
 
 
 def _free_name(school: School, restore: Restore) -> str:
-    """tenant_<subdomain>_r<n>, n = this restore's number among the school's restores
-    (drills don't count). If that name is taken, the next free one."""
     server = school.database_server
     earlier = Restore.objects.filter(school=school).exclude(kind=Restore.Kind.DRILL)
     number = earlier.exclude(pk=restore.pk).count() + 1
@@ -214,8 +188,6 @@ def _free_name(school: School, restore: Restore) -> str:
 
 
 def _load_into(server: DatabaseServer, name: str, backup: Backup, *, alias: str, log) -> dict:
-    """Create the database, load the backup into it and check it. On failure the new
-    database is dropped again."""
     if not databases.create_named(server, name):
         raise engine.RestoreError(f"The database {name} already exists.")
     log(f"Created {name}.")
@@ -241,9 +213,6 @@ class _Log:
         stamp = timezone.now().strftime("%H:%M:%S")
         self.restore.log += f"{stamp} {line}\n"
         self.restore.save(update_fields=["log", "updated_at"])
-
-
-# --- restore ---------------------------------------------------------------------------------
 
 
 def start_restore(school: School, backup: Backup, *, by=None, safety: bool = True) -> Restore:
@@ -358,7 +327,7 @@ def run_restore(restore: Restore, *, safety: bool = True) -> Restore:
         School.objects.filter(pk=school.pk).update(
             database_status=statuses.DB_ARCHIVED if unarchiving else before
         )
-        School.objects.get(pk=school.pk).save(update_fields=["updated_at"])  # clears the cache
+        School.objects.get(pk=school.pk).save(update_fields=["updated_at"])
         _notify_failure(f"Restore failed for {school.name}", error, target=school)
     restore.finished_at = timezone.now()
     restore.save()
@@ -396,12 +365,7 @@ def undo(restore: Restore, *, by=None) -> Restore:
     return restore
 
 
-# --- drills ----------------------------------------------------------------------------------
-
-
 def drill(backup: Backup | None = None) -> Restore | None:
-    """Restore a backup into a scratch database, check it, drop it. Without a backup, picks
-    the school (or platform) whose latest nightly backup was checked longest ago."""
     if backup is None:
         candidates = []
         for school in [None, *schools_to_back_up()]:
@@ -448,9 +412,6 @@ def drill(backup: Backup | None = None) -> Restore | None:
     return restore
 
 
-# --- archive and purge ------------------------------------------------------------------------
-
-
 def check_archivable(school: School) -> None:
     if school.status != statuses.SUSPENDED:
         raise Conflict("Suspend the school before archiving it.", code="not_suspended")
@@ -460,7 +421,6 @@ def check_archivable(school: School) -> None:
 
 
 def archive_school(school: School, *, by=None) -> Backup:
-    """Final backup, a drill of it, then the database is dropped."""
     check_archivable(school)
     final = backup_now(school=school, kind=Backup.Kind.ARCHIVE, by=by)
     if final.status != Backup.Status.SUCCEEDED:
@@ -474,8 +434,6 @@ def archive_school(school: School, *, by=None) -> Backup:
     school.database_status = statuses.DB_ARCHIVED
     school.save(update_fields=["status", "database_status", "updated_at"])
     databases.unregister(school)
-    # The school row keeps the name, so _drop_unused would refuse: drop it directly, now
-    # that the school is archived and its final backup is verified.
     databases.drop_named(school.database_server, check_database_name(old))
     record_event(
         "backups.archived",
@@ -510,7 +468,6 @@ def archived_on(school: School):
 
 
 def purge(school: School, *, by=None) -> int:
-    """Delete an archived school's backups for good, and the school record (soft)."""
     if school.status != statuses.ARCHIVED:
         raise Conflict("Only archived schools can be purged.", code="not_archived")
     since = archived_on(school)
@@ -540,9 +497,6 @@ def purge(school: School, *, by=None) -> int:
     return removed
 
 
-# --- housekeeping -----------------------------------------------------------------------------
-
-
 def apply_retention(today=None) -> int:
     today = today or timezone.localdate()
     policy = retention.Policy(
@@ -554,7 +508,6 @@ def apply_retention(today=None) -> int:
     live = Backup.objects.filter(status=Backup.Status.SUCCEEDED)
     store = storage.get_storage()
     removed = 0
-    # A restore's safety backup is kept while the restore can still be undone.
     pinned = set(
         Restore.objects.filter(
             undo_until__gt=timezone.now(), safety_backup__isnull=False
@@ -575,7 +528,6 @@ def apply_retention(today=None) -> int:
 
 
 def clean_replaced(now=None) -> int:
-    """Drop the databases restores left behind once they can no longer be undone."""
     now = now or timezone.now()
     dropped = 0
     due = Restore.objects.select_related("school__database_server").filter(

@@ -1,5 +1,3 @@
-"""Platform audit log (screen 17)."""
-
 from datetime import datetime, time, timedelta
 
 from django.db.models import Q
@@ -56,7 +54,6 @@ class AuditEventSerializer(serializers.ModelSerializer):
         return describe(event.action).category
 
     def get_ip(self, event) -> str:
-        """Masked ('41.66.x.x') unless the viewer may see full addresses."""
         if self.context.get("full_ip"):
             return event.ip_address or ""
         return mask_ip(event.ip_address)
@@ -77,8 +74,6 @@ def _team_member(who: str):
 
 
 def filtered_events(params, *, person=_team_member, categories=CATEGORIES):
-    """`person(who)` finds the signed-in user a "who" filter names (None: nobody); a
-    school's log passes its own, and its own list of categories."""
     queryset = AuditEvent.objects.select_related("actor")
     who = params.get("who")
     if who == "system":

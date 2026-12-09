@@ -26,7 +26,6 @@ def ref(obj, name=None) -> dict | None:
 
 
 def amount(value) -> str:
-    """Money goes out as a string ("1450.00") so nothing is lost to floating point."""
     return f"{rules.money(value):.2f}"
 
 
@@ -38,9 +37,6 @@ def student_ref(student) -> dict:
     }
 
 
-# --- structures ---------------------------------------------------------------------------------
-
-
 class ItemSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=80)
     amount = serializers.DecimalField(**MONEY, min_value=0)
@@ -49,8 +45,6 @@ class ItemSerializer(serializers.Serializer):
     is_tuition = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
-        # A PATCH is partial, which skips field defaults even inside the list, but a list of
-        # items always replaces the old one whole: fill in the defaults here.
         attrs.setdefault("who_pays", "all")
         attrs.setdefault("required", True)
         if attrs["who_pays"] in ("opted_in", "transport", "boarders"):
@@ -115,9 +109,6 @@ def structure_data(structure: FeeStructure) -> dict:
     }
 
 
-# --- discounts ---------------------------------------------------------------------------------
-
-
 class DiscountInputSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=80)
     rule = serializers.ChoiceField(list(rules.DISCOUNT_RULES), default="manual")
@@ -168,9 +159,6 @@ def member_data(member) -> dict:
         "approved_at": member.approved_at,
         "approved": member.approved_at is not None,
     }
-
-
-# --- invoices ---------------------------------------------------------------------------------
 
 
 class GenerateInputSerializer(serializers.Serializer):
@@ -252,7 +240,6 @@ def invoice_data(invoice: Invoice) -> dict:
         ),
         "allow_part_payments": invoice.structure.allow_part_payments if invoice.structure else True,
         "max_instalments": invoice.structure.max_instalments if invoice.structure else None,
-        # Money paid online that couldn't go on the invoice: the fees office sorts it out.
         "online_problems": [
             {
                 "reference": c.reference,
@@ -263,9 +250,6 @@ def invoice_data(invoice: Invoice) -> dict:
             for c in invoice.checkouts.filter(status="attention")
         ],
     }
-
-
-# --- payments ---------------------------------------------------------------------------------
 
 
 class PaymentInputSerializer(serializers.Serializer):

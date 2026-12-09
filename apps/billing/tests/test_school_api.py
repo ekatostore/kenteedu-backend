@@ -1,7 +1,3 @@
-"""A school's billing API (09/07, 09/08) and the Paystack webhook, with Paystack played by
-FakeGateway. Dates come from the real calendar here, so the subscription is set up around
-today."""
-
 import hashlib
 import hmac
 import json
@@ -26,7 +22,6 @@ API = "/api/v1/billing"
 
 @pytest.fixture
 def current(school, year, students):
-    """Today is inside a 120-day term; the next one is set up too."""
     today = timezone.localdate()
     term = year.terms.get(number=1)
     term.starts_on, term.ends_on = today - timedelta(days=60), today + timedelta(days=20)
@@ -64,7 +59,7 @@ def test_subscription_page(current, admin, member, sign_in):
     assert body["subscription"]["plan"]["code"] == "term"
     assert body["subscription"]["renews_on"] == current.renews_on.isoformat()
     upcoming = body["subscription"]["next_invoice"]
-    assert upcoming["estimate"] is True and upcoming["amount"] == "31200.00"  # 1,248 × 25
+    assert upcoming["estimate"] is True and upcoming["amount"] == "31200.00"
     cards = {p["code"]: p for p in body["plans"]}
     assert cards["term"]["current"] is True and cards["term"]["price_display"] == "GH₵ 25"
     assert cards["yearly"]["saving_percent"] == 13
@@ -72,7 +67,6 @@ def test_subscription_page(current, admin, member, sign_in):
     assert body["payment"]["online"] is True
     assert body["billing_details"]["email"] == "a.owusu@northbridge.edu.gh"
     assert "Fees module" in body["footnote"]
-    # Teachers can't see it.
     teacher = sign_in(member("teacher"))
     assert teacher.get(f"{API}/").status_code == 403
 
@@ -108,7 +102,6 @@ def test_pay_by_mobile_money_through_paystack(current, admin, commits):
     assert sent["amount"] == 3_120_000 and sent["channels"] == ["mobile_money"]
     assert sent["callback_url"].endswith(f"/settings/subscription?checkout={reference}")
 
-    # Not paid yet.
     waiting = admin.post(f"{API}/checkout/{reference}/verify/").json()
     assert waiting["status"] == "pending"
 
@@ -125,7 +118,6 @@ def test_pay_by_mobile_money_through_paystack(current, admin, commits):
         Decimal("468.00"),
     )
     assert any("Receipt" in m.subject for m in mail.outbox)
-    # Asking again changes nothing.
     again = admin.post(f"{API}/checkout/{reference}/verify/").json()
     assert again["status"] == "paid" and Payment.objects.count() == 1
     page = admin.get(f"{API}/").json()
@@ -159,10 +151,8 @@ def test_paystack_webhook(current, admin, commits):
     assert ok.status_code == 200
     checkout = Checkout.objects.get(reference=reference)
     assert checkout.status == "paid" and checkout.payment.method == "card"
-    # Paystack retries: still one payment.
     platform.post(url, raw, content_type="application/json", HTTP_X_PAYSTACK_SIGNATURE=signature)
     assert Payment.objects.filter(state="recorded").count() == 1
-    # Not on a school's address.
     assert (
         admin.post(
             url, raw, content_type="application/json", HTTP_X_PAYSTACK_SIGNATURE=signature
@@ -196,13 +186,11 @@ def test_bank_transfer_sends_the_invoice(current, admin, commits):
     assert body["bank_details"].startswith("GCB Bank")
     invoice = Invoice.objects.get(number=body["invoice"])
     assert invoice.plan.code == "yearly" and invoice.students == 1300
-    assert invoice.total == Decimal("84500.00")  # 1,300 × 65
+    assert invoice.total == Decimal("84500.00")
     assert mail.outbox[-1].subject.startswith(f"Invoice {invoice.number}")
-    # It's for the next period, so the switch happens at renewal.
     sub = Subscription.objects.get(pk=current.pk)
     assert sub.plan.code == "term" and sub.next_plan.code == "yearly"
 
-    # Changing their mind: the yearly invoice is replaced by a term one.
     again = admin.post(
         f"{API}/checkout/", {"plan": "term", "students": 1248, "method": "bank"}, format="json"
     ).json()
@@ -265,8 +253,6 @@ def test_online_payments_switched_off(current, admin, settings):
 
 
 def test_only_those_who_pay_see_the_subscription_banner(current, admin, member, sign_in, school):
-    """Renewals and invoices are the School Admins' business with KenteEdu: teachers and
-    parents never see them; while read-only, they only hear that changes are paused."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 

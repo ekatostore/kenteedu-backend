@@ -1,5 +1,3 @@
-"""Console API for schools and their databases (screens 03–06, 09, 15)."""
-
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
@@ -121,8 +119,6 @@ class SubdomainCheckView(ConsoleViewMixin, APIView):
 
 
 class SchoolFormOptionsView(ConsoleViewMixin, APIView):
-    """Everything screen 04 needs to draw its choices."""
-
     permission_required = roles.SCHOOLS_VIEW
 
     @extend_schema(tags=TAGS["schools"], summary="Choices for the create-school form")
@@ -298,9 +294,6 @@ class SchoolMigrateView(ConsoleViewMixin, APIView):
         rollout = rollouts.start(schools=[school], by=self.staff.user)
         _queue_rollout(rollout)
         return Response(_rollout_body(rollout), status=status.HTTP_202_ACCEPTED)
-
-
-# --- databases (screen 09) -----------------------------------------------------------------
 
 
 def _queue_rollout(rollout: MigrationRollout) -> None:

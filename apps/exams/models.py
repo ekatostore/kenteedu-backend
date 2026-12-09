@@ -1,13 +1,3 @@
-"""Exams and results, in each school's own database (TENANT_APP_LABELS).
-
-- Assessment: an exam, test, project or homework in a term, for some classes, for every
-  subject or one. It counts toward the class score, the exam or nothing.
-- Score: one student's raw score in one assessment and subject (or absent / exempt).
-- GradeSheet: one class × subject × term, the unit teachers submit and the head approves.
-- ReportCard: one student × term: the class teacher's words and whether it's published.
-- ExamPaper: a sitting on the exam timetable.
-"""
-
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -19,8 +9,8 @@ from . import rules
 
 class Assessment(BaseModel):
     class Status(models.TextChoices):
-        DRAFT = "draft", "Draft"  # not yet in teachers' gradebooks
-        OPEN = "open", "Open"  # shown as Scheduled / Grading / Complete
+        DRAFT = "draft", "Draft"
+        OPEN = "open", "Open"
 
     name = models.CharField(max_length=80)
     kind = models.CharField(max_length=12, choices=list(rules.KINDS.items()), default="exam")
@@ -92,7 +82,7 @@ class GradeSheet(BaseModel):
         "academics.Subject", on_delete=models.PROTECT, related_name="grade_sheets"
     )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
-    remarks = models.JSONField(default=dict, blank=True)  # student public id → remark
+    remarks = models.JSONField(default=dict, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -176,11 +166,9 @@ class ExamPaper(BaseModel):
 
 
 class ReportSettings(TimeStampedModel):
-    """How report cards look (one row, pk=1)."""
-
     head_title = models.CharField(max_length=40, default="Head of school")
     head_name = models.CharField(max_length=80, blank=True)
-    show_positions = models.BooleanField(default=True)  # some schools don't rank pupils
+    show_positions = models.BooleanField(default=True)
     show_attendance = models.BooleanField(default=True)
 
     @classmethod

@@ -1,8 +1,4 @@
-"""Made-up contact details for demo schools (apps.school.demo), which must never reach a
-real person: SMS to DEMO_PHONE_PREFIX numbers and email to @example.com addresses (a domain
-reserved for examples, RFC 2606) are dropped before they reach Arkesel or Resend."""
-
-DEMO_PHONE_PREFIX = "+23320000"  # +233 20 000 0001 …
+DEMO_PHONE_PREFIX = "+23320000"
 DEMO_EMAIL_DOMAIN = "example.com"
 
 

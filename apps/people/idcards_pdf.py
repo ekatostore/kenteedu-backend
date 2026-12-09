@@ -1,10 +1,3 @@
-"""Drawing student ID cards (screen 05/12) with reportlab, from plain dicts (no database).
-
-Front: the school's band (logo or initial, name, "STUDENT ID · 2026/27"), the Kente stripe,
-an initials disc, name, admission number, class, guardian's phone, "Valid to", and a QR code
-(signed, for gate check-in) or a barcode of the admission number. Back: who to return it to.
-"""
-
 import io
 import logging
 
@@ -34,7 +27,6 @@ BAND = 15 * mm
 
 
 def _fit(c: canvas.Canvas, text: str, font: str, size: float, width: float) -> float:
-    """The largest font size up to size at which text fits width."""
     while size > 5 and c.stringWidth(text, font, size) > width:
         size -= 0.5
     return size
@@ -44,7 +36,7 @@ def _band(c: canvas.Canvas, school: dict, subtitle: str) -> None:
     primary = colors.HexColor(school.get("primary_colour") or "#123B2A")
     c.setFillColor(primary)
     c.roundRect(0, H - BAND, W, BAND, 3 * mm, stroke=0, fill=1)
-    c.rect(0, H - BAND, W, 4 * mm, stroke=0, fill=1)  # square off the band's lower corners
+    c.rect(0, H - BAND, W, 4 * mm, stroke=0, fill=1)
     stripe, x, i = 3 * mm, 0.0, 0
     while x < W:
         c.setFillColor(colors.HexColor(KENTE[i % len(KENTE)]))
@@ -65,7 +57,7 @@ def _band(c: canvas.Canvas, school: dict, subtitle: str) -> None:
                 preserveAspectRatio=True,
             )
             drawn = True
-        except Exception:  # a broken logo mustn't stop the cards
+        except Exception:
             logger.warning("School logo couldn't be drawn on an ID card", exc_info=True)
     if not drawn:
         c.setFillColor(GOLD)
@@ -85,7 +77,6 @@ def _band(c: canvas.Canvas, school: dict, subtitle: str) -> None:
 
 
 def _photo(c: canvas.Canvas, photo: bytes | None) -> bool:
-    """The student's photo in the disc (clipped to a circle). False: none, or unreadable."""
     if not photo:
         return False
     try:
@@ -98,7 +89,7 @@ def _photo(c: canvas.Canvas, photo: bytes | None) -> bool:
         )
         c.restoreState()
         return True
-    except Exception:  # a broken photo mustn't stop the cards: the initials show instead
+    except Exception:
         c.restoreState()
         logger.warning("A student photo couldn't be drawn on an ID card", exc_info=True)
         return False
@@ -119,7 +110,7 @@ def _front(c: canvas.Canvas, card: dict, school: dict, *, use_qr: bool, index: i
     left, text_w = 24 * mm, W - 24 * mm - 23 * mm
     c.setFillColor(INK)
     name = card["name"]
-    if c.stringWidth(name, "Helvetica-Bold", 7) > text_w:  # too long to read: first + last
+    if c.stringWidth(name, "Helvetica-Bold", 7) > text_w:
         name = card.get("short_name") or name
     size = _fit(c, name, "Helvetica-Bold", 9.5, text_w)
     c.setFont("Helvetica-Bold", size)
@@ -184,8 +175,6 @@ def _back(c: canvas.Canvas, school: dict) -> None:
 def render(
     cards: list[dict], school: dict, *, layout: str = "a4", side: str = "front", use_qr: bool = True
 ) -> bytes:
-    """A PDF of the cards. side "both" puts each sheet of fronts before its backs, mirrored,
-    for duplex printing (flip on the long edge)."""
     page = layout_rules.page(layout)
     buffer = io.BytesIO()
     c = canvas.Canvas(buffer, pagesize=(page.width * mm, page.height * mm))

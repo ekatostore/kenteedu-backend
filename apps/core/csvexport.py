@@ -1,10 +1,3 @@
-"""CSV exports that are safe to open in Excel or Google Sheets.
-
-A cell starting with = + - @ (or a tab / carriage return) is treated as a formula by
-spreadsheets, which an attacker could use through a school name like "=HYPERLINK(...)".
-Such cells get a leading apostrophe. Rows are streamed, so big exports don't use memory.
-"""
-
 import csv
 from collections.abc import Iterable, Iterator
 from typing import Any
@@ -25,7 +18,6 @@ class _Echo:
 
 
 def csv_rows(header: list[str], rows: Iterable[Iterable[Any]]) -> Iterator[str]:
-    """Yield CSV lines (with a BOM first, so Excel reads UTF-8 names correctly)."""
     writer = csv.writer(_Echo())
     yield "﻿"
     yield writer.writerow(header)

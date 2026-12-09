@@ -1,6 +1,3 @@
-"""The full password rules: apps.access.passwords plus the checks that need the database
-(not used before) and Django's validators (too common, too like your name or email)."""
-
 from django.contrib.auth import password_validation
 from django.contrib.auth.hashers import check_password
 from django.core.exceptions import ValidationError
@@ -27,7 +24,6 @@ def was_used_before(user, password: str) -> bool:
 
 
 def evaluate(password: str, user=None) -> dict:
-    """For the live checklist (screen 11): every rule and whether it's met."""
     met = rules.check(password)
     met["not_reused"] = bool(password) and not was_used_before(user, password)
     return {
@@ -40,7 +36,6 @@ def evaluate(password: str, user=None) -> dict:
 
 
 def validate(password: str, *, confirm: str | None = None, user=None) -> None:
-    """Raise WeakPassword with field errors (new_password / confirm_password)."""
     messages = rules.problems(password)
     if not messages:
         try:
@@ -59,7 +54,6 @@ def validate(password: str, *, confirm: str | None = None, user=None) -> None:
 
 
 def set_password(user, password: str) -> None:
-    """Save a new password and remember the old one (for "not used before")."""
     if user.has_usable_password():
         PasswordHistory.objects.create(user=user, password_hash=user.password)
     user.set_password(password)

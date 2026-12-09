@@ -1,5 +1,3 @@
-"""Payment plans ("Promised to pay", 08/14): instalments that add up to the balance."""
-
 from django.utils import timezone
 
 from apps.audit.services import record_event
@@ -23,7 +21,7 @@ def save(
     if problems:
         raise ApiError(problems[0], code="invalid", extra={"instalments": problems})
     with atomic():
-        invoice.plans.all().delete()  # one plan at a time; the old one stays in history
+        invoice.plans.all().delete()
         plan = PaymentPlan.objects.create(
             invoice=invoice,
             note=note,

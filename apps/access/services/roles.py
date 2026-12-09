@@ -1,5 +1,3 @@
-"""Settings → Roles & permissions (screen 04)."""
-
 from django.db.models import Count, Q
 from django.utils.text import slugify
 
@@ -106,7 +104,6 @@ def update(role: Role, data: dict, *, by, request=None) -> Role:
         if wanted is False:
             from ..platform_rules import two_step_forced
 
-            # Refused even if the role's own box is already off: KenteEdu's rule decides.
             if two_step_forced(locked):
                 raise ApiError(
                     f"KenteEdu requires two-step verification for {locked.name}s at every school.",
@@ -119,8 +116,6 @@ def update(role: Role, data: dict, *, by, request=None) -> Role:
         if "permissions" in data:
             permissions = _clean_permissions(data["permissions"])
             if locked.is_protected:
-                # School Admins always keep Users, Roles, Settings and the Audit log, so
-                # nobody can lock the school out of its own settings.
                 full = catalogue.full()
                 permissions.update({key: full[key] for key in catalogue.ADMIN_MODULES})
             if permissions != locked.permissions:

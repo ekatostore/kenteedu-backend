@@ -1,5 +1,3 @@
-"""What the communication services share: scopes and attachments."""
-
 import re
 
 from apps.academics.models import SchoolClass
@@ -13,12 +11,10 @@ ATTACHMENT_TYPES = {
     "image/png": b"\x89PNG\r\n\x1a\n",
     "image/jpeg": b"\xff\xd8\xff",
 }
-THUMBNAIL_SIZE = 480  # px, the longer side
+THUMBNAIL_SIZE = 480
 
 
 def voice_type(data: bytes) -> str | None:
-    """What browsers record with MediaRecorder: WebM/Opus (Chrome, Firefox, Android), Ogg/Opus,
-    or MP4/AAC (Safari, iPhone). Checked from the first bytes."""
     if data.startswith(b"\x1a\x45\xdf\xa3"):
         return "audio/webm"
     if data.startswith(b"OggS"):
@@ -33,15 +29,12 @@ def whole_school(account) -> bool:
 
 
 def own_classes(account):
-    """Classes a teacher leads or teaches (Phase 6 data scope)."""
     from apps.people.services import scope
 
     return SchoolClass.objects.filter(pk__in=scope.class_ids_for(account))
 
 
 def own_attachment(attachment, account) -> None:
-    """A file can only be attached by the person who uploaded it. Ids are random, but a
-    file's id seen elsewhere (a forwarded link) must not let someone re-send that file."""
     if attachment is not None and attachment.uploaded_by_id != account.user_id:
         raise ApiError(
             "Upload the file again to attach it.",
@@ -51,9 +44,6 @@ def own_attachment(attachment, account) -> None:
 
 
 def store_attachment(upload, *, by=None, voice: bool = False, duration=None) -> Attachment:
-    """A PDF or image up to 10 MB, or (voice=True, chat only) a voice note up to two minutes
-    and 2 MB. The type is checked from the file's first bytes, not the name the browser gives
-    it. Pictures get a small JPEG copy for the chat."""
     from .. import rules
 
     limit = rules.VOICE_MAX_BYTES if voice else MAX_ATTACHMENT
@@ -111,7 +101,6 @@ def _seconds(duration) -> int:
 
 
 def _picture(data: bytes) -> dict:
-    """Width, height and a JPEG thumbnail (checked and decoded with the 40 MP limit)."""
     import io
 
     from PIL import Image, ImageOps

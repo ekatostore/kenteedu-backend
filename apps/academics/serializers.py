@@ -20,8 +20,6 @@ def person(account: SchoolAccount | None) -> dict | None:
 
 
 class StaffField(serializers.SlugRelatedField):
-    """A staff member by their account id (or null)."""
-
     def __init__(self, **kwargs):
         kwargs.setdefault("slug_field", "public_id")
         kwargs.setdefault("allow_null", True)
@@ -30,9 +28,6 @@ class StaffField(serializers.SlugRelatedField):
 
     def get_queryset(self):
         return SchoolAccount.objects.select_related("user", "role").exclude(status="suspended")
-
-
-# --- years and terms ----------------------------------------------------------------------------
 
 
 class TermSerializer(serializers.ModelSerializer):
@@ -106,9 +101,6 @@ class YearInputSerializer(serializers.Serializer):
     make_current = serializers.BooleanField(default=False)
 
 
-# --- grading ------------------------------------------------------------------------------------
-
-
 class BandSerializer(serializers.Serializer):
     grade = serializers.CharField(max_length=6)
     low = serializers.IntegerField(min_value=0, max_value=100)
@@ -171,9 +163,6 @@ class ScaleInputSerializer(serializers.Serializer):
     levels = serializers.SlugRelatedField(
         slug_field="public_id", queryset=GradeLevel.objects.all(), many=True, required=False
     )
-
-
-# --- levels, classes, departments ----------------------------------------------------------------
 
 
 class ClassSerializer(serializers.ModelSerializer):

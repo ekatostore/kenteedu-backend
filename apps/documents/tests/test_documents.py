@@ -1,7 +1,3 @@
-"""Documents against the test school database: the library and who sees what, parents'
-uploads and the office's review, staff files and expiry reminders, downloads and the
-Recycle bin taking the file with it."""
-
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -30,8 +26,6 @@ def pdf(name="file.pdf"):
 
 @pytest.fixture
 def setup(school, classes, year, member, settings, tmp_path):
-    """Documents on, files in a temporary folder. Efua's mother has the app; Kofi is someone
-    else's child. Mr Asare and Mrs Mensah teach."""
     settings.DOCUMENTS_STORAGE = "file"
     settings.DOCUMENTS_DIR = str(tmp_path)
     school.allowed_modules = [*school.allowed_modules, "documents"]
@@ -180,11 +174,10 @@ def test_staff_files_and_expiry_reminders(setup, sign_in, school):
         bell = Notification.objects.filter(recipient=setup["accounts"][who].user).latest("pk")
         assert bell.title.startswith("Expires") and "Teaching licence" in bell.title
     later = timezone.localdate() + timedelta(days=20)
-    assert services.remind_expiring(school, today=later) == 1  # the day it expires
+    assert services.remind_expiring(school, today=later) == 1
     bell = Notification.objects.filter(recipient=setup["accounts"]["teacher"].user).latest("pk")
     assert bell.title == "Expired · Teaching licence"
 
-    # A new date starts the reminders again.
     admin.patch(
         f"{API}/{made.json()['id']}/",
         {"expires_on": (timezone.localdate() + timedelta(days=400)).isoformat()},

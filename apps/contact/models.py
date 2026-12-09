@@ -1,5 +1,3 @@
-"""Messages from the website's Contact page."""
-
 from django.db import models
 
 from apps.core.models import BaseModel
@@ -23,7 +21,6 @@ class ContactMessage(BaseModel):
     )
     full_name = models.CharField(max_length=120)
     reply_channel = models.CharField(max_length=10, choices=ReplyChannel.choices)
-    # A lowercase email address, or a phone number in E.164 (+233...).
     reply_to = models.CharField(max_length=254)
     school_name = models.CharField(max_length=160, blank=True)
     topic = models.CharField(max_length=20, choices=TOPICS)

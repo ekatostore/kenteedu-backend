@@ -1,6 +1,3 @@
-"""What the live connection does for chat (C1), in a worker thread with the school's
-database: who is typing, and who is online."""
-
 from apps.tenancy.scope import school_scope
 
 from .tickets import Holder
@@ -26,7 +23,6 @@ def seen(holder: Holder) -> None:
 
 
 def typing_targets(holder: Holder, conversation_id: str) -> list[int] | None:
-    """The others in the conversation, or None if this person isn't in it."""
     from apps.communication.services import chat
 
     with school_scope(holder.school):

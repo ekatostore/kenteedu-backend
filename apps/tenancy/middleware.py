@@ -1,15 +1,3 @@
-"""Find the school a request is for, from its address, and use that school's database.
-
-<slug>.<TENANT_ROOT_DOMAIN> → School → the whole request runs inside
-use_school_database(school_<id>). The school app's frontend forwards /api calls here, so
-the original address arrives in X-Forwarded-Host (USE_X_FORWARDED_HOST in production).
-
-Unknown → 404 school_not_found · being set up → 503 school_setting_up ·
-suspended → 403 school_suspended (with the message staff wrote) ·
-schema update failed or running → 503 school_updating ·
-read-only → changes refused with 403 school_read_only (reading and signing in still work).
-"""
-
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -22,9 +10,6 @@ from .context import use_modules, use_school_database
 from .hosts import school_slug_from_host
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-# Paths that keep working in read-only mode: signing in and out, renewing (09/09),
-# answering KenteEdu support (a read-only school may need it most), and turning phone
-# notifications on or off (they still tell people to renew).
 READ_ONLY_ALLOWED_PREFIXES = (
     "/api/v1/auth/",
     "/api/v1/billing/",
@@ -35,8 +20,6 @@ READ_ONLY_ALLOWED_PREFIXES = (
 
 @dataclass(frozen=True)
 class SchoolRoute:
-    """What the middleware needs, small enough to cache."""
-
     pk: int
     slug: str
     name: str
@@ -50,7 +33,6 @@ class SchoolRoute:
 
     @property
     def enabled_modules(self) -> frozenset[str]:
-        """Optional modules switched on for this school (fees, library, transport...)."""
         return frozenset(self.allowed_modules)
 
     @property
@@ -106,7 +88,7 @@ class TenantMiddleware:
     def __call__(self, request: HttpRequest):
         try:
             host = request.get_host()
-        except Exception:  # DisallowedHost: CommonMiddleware reports it
+        except Exception:
             host = ""
         slug = school_slug_from_host(host, settings.TENANT_ROOT_DOMAIN)
         request.school_slug = slug
@@ -115,7 +97,6 @@ class TenantMiddleware:
             return self.get_response(request)
 
         if request.path.startswith(f"/{settings.ADMIN_URL}"):
-            # The platform admin site is never served on a school's address.
             return _refuse(404, "not_found", "Not found.")
 
         route = resolve(slug)

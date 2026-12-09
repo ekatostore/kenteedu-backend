@@ -17,7 +17,6 @@ class BookSerializer(serializers.Serializer):
     subject = PublicId(Subject.objects.all(), required=False, allow_null=True)
     shelf = serializers.CharField(max_length=40, required=False, allow_blank=True)
     notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
-    # A new book: how many copies to number automatically, or the numbers on their labels.
     copies = serializers.IntegerField(min_value=0, max_value=200, required=False)
     numbers = serializers.ListField(
         child=serializers.CharField(max_length=30), required=False, max_length=200

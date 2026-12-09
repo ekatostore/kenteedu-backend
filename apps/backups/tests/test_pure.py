@@ -1,5 +1,3 @@
-"""Pure tests (no database): stream encryption, the archive format, retention, names."""
-
 import io
 import os
 from datetime import UTC, date, datetime, timedelta
@@ -38,14 +36,13 @@ def _open(blob: bytes, secrets=(SECRET,)):
 
 
 def test_tampering_truncation_and_wrong_keys_are_caught():
-    blob = _sealed(b"a" * 50)  # four chunks of up to 16 bytes
+    blob = _sealed(b"a" * 50)
     changed = bytearray(blob)
     changed[30] ^= 1
     with pytest.raises(crypto.BackupCryptoError, match="changed"):
         _open(bytes(changed))
     with pytest.raises(crypto.BackupCryptoError):
         _open(blob[:-5])
-    # Dropping whole chunks off the end: the new last chunk isn't marked last.
     chunk_size = 4 + 16 + crypto.TAG_SIZE
     with pytest.raises(crypto.BackupCryptoError, match="cut short"):
         _open(blob[: crypto.HEADER_SIZE + 2 * chunk_size])
@@ -55,7 +52,6 @@ def test_tampering_truncation_and_wrong_keys_are_caught():
         _open(blob, secrets=(OTHER,))
     with pytest.raises(crypto.BackupCryptoError, match="isn’t an encrypted backup"):
         _open(b"PK\x03\x04 not ours")
-    # Old keys still read old backups.
     _open(blob, secrets=(OTHER, SECRET))
 
 
@@ -128,12 +124,11 @@ def _nightly(days_ago: int, today: date, n: int) -> retention.Item:
 
 def test_retention_keeps_daily_weekly_monthly():
     today = date(2026, 11, 27)
-    items = [_nightly(d, today, d) for d in range(400)]  # a backup every night for 400 days
+    items = [_nightly(d, today, d) for d in range(400)]
     kept = retention.keep(items, today=today)
-    assert set(range(14)) <= kept  # the last 14 days
+    assert set(range(14)) <= kept
     assert len(kept) <= 14 + 8 + 12
-    assert 399 not in kept  # older than 12 months
-    # A week ago-ish and a few months ago are still covered.
+    assert 399 not in kept
     assert any(20 <= d < 28 for d in kept)
     assert any(150 <= d < 190 for d in kept)
 
@@ -149,7 +144,6 @@ def test_retention_other_kinds():
         retention.Item(4, old, "pre_restore"),
     ]
     assert retention.to_delete(items, today=today) == {1, 4}
-    # The newest nightly backup is always kept, however old.
     lone = [retention.Item(9, datetime(2020, 1, 1, tzinfo=UTC), retention.SCHEDULED)]
     assert retention.to_delete(lone, today=today) == set()
 

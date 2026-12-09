@@ -1,10 +1,3 @@
-"""The reports on Reports & analytics (screen 04/06). Each declares the permission it needs
-(the module's export right) and what it takes; builders follow the reader's data scope, so a
-teacher's class list only has their classes.
-
-A builder returns a Table (CSV) or, for printable reports, PDF bytes.
-"""
-
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
@@ -36,7 +29,7 @@ class Report:
     section: str
     title: str
     description: str
-    module: str  # needs <module>.export
+    module: str
     build: object
     formats: tuple[str, ...] = ("csv",)
     params: tuple[str, ...] = ("term",)
@@ -60,8 +53,6 @@ class Context:
         return scope.students_for(self.account)
 
     def classes(self, *, led: bool = False):
-        """The classes in reach: for a teacher, those they lead or teach in; with led=True
-        (attendance, and results across every subject), only those they're class teacher of."""
         from apps.campuses.services import limit_classes
         from apps.people.services import scope
 
@@ -95,9 +86,6 @@ def _roster(ctx: Context, school_class: SchoolClass):
         .distinct()
         .order_by("last_name", "first_name")
     )
-
-
-# --- students -----------------------------------------------------------------------------------
 
 
 def enrolment(ctx: Context) -> Table:
@@ -191,9 +179,6 @@ def class_lists(ctx: Context):
         return class_lists_pdf(ctx, [(c, _class_list_rows(ctx, c)) for c in classes])
     rows = [[c.name, *row] for c in classes for row in _class_list_rows(ctx, c)]
     return Table(["Class", *CLASS_LIST_HEADER], rows, "class-lists")
-
-
-# --- academics ---------------------------------------------------------------------------------
 
 
 def _results(ctx: Context, school_class: SchoolClass) -> dict:
@@ -342,9 +327,6 @@ def broadsheet(ctx: Context) -> Table:
     )
 
 
-# --- attendance ---------------------------------------------------------------------------------
-
-
 def _attendance_rows(ctx: Context, *, below: float | None = None) -> list[list]:
     from apps.attendance.services import rates_by_student, submitted_marks
 
@@ -404,9 +386,6 @@ def chronic_absence(ctx: Context) -> Table:
     line = AttendanceSettings.load().follow_up_below
     rows = sorted(_attendance_rows(ctx, below=float(line)), key=lambda r: float(r[-1] or 0))
     return Table(ATTENDANCE_HEADER, rows, f"chronic-absence-below-{line}")
-
-
-# --- finance ----------------------------------------------------------------------------------
 
 
 def fee_collection(ctx: Context) -> Table:

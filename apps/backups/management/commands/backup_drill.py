@@ -1,6 +1,3 @@
-"""Restore a backup into a scratch database, check it, drop it:
-python manage.py backup_drill (the least recently checked), or --school northbridge."""
-
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.backups import jobs

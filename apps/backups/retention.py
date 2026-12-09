@@ -1,11 +1,3 @@
-"""Which backups to keep. Pure Python.
-
-Nightly backups: the newest of each of the last 14 days, of each of the last 8 weeks and of
-each of the last 12 months (all settings), and always the newest one. Manual, pre-restore
-and drill backups: 30 days. A school's archive backup is never deleted here; only an
-explicit purge removes it.
-"""
-
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -53,7 +45,7 @@ def keep(items: list[Item], *, today: date, policy: Policy = DEFAULT) -> set[int
     if scheduled:
         kept.add(scheduled[0].id)
     seen_days, seen_weeks, seen_months = set(), set(), set()
-    for item in scheduled:  # newest first, so the first of each bucket is its newest
+    for item in scheduled:
         day = item.created_at.date()
         if (today - day).days < policy.daily and day not in seen_days:
             seen_days.add(day)

@@ -1,6 +1,3 @@
-"""Payments against platform invoices: recorded by KenteEdu staff (02/14) or confirmed from
-Paystack. Reversed, never deleted; a reference is recorded only once."""
-
 import re
 from datetime import date
 
@@ -26,7 +23,6 @@ NEEDS_REFERENCE = {"momo", "bank", "card", "cheque"}
 
 
 def read_proof(upload) -> tuple[str, str, bytes]:
-    """A bank slip or screenshot: PDF, PNG or JPEG up to 5 MB, checked from its first bytes."""
     if upload.size > MAX_PROOF:
         raise ApiError(
             "Proof of payment can be up to 5 MB.",
@@ -97,7 +93,6 @@ def record(
             if locked.state != Invoice.State.OPEN:
                 raise ApiError("That invoice is void.", code="invoice_void")
             balance = locked.balance
-            # Staff can't take more than is owed; Paystack has already taken the money.
             if source == Payment.Source.CONSOLE and amount > balance:
                 raise ApiError(
                     f"That's more than the balance of {rules.cedis(balance)}.",
@@ -154,7 +149,7 @@ def record(
                 common.after_commit(lambda: _receipt(payment_pk))
             if source == Payment.Source.PAYSTACK:
                 common.after_commit(lambda: _notify_staff(payment_pk))
-    except IntegrityError as error:  # two requests with one reference at the same moment
+    except IntegrityError as error:
         raise Conflict(
             "That reference has already been recorded.", code="reference_used"
         ) from error

@@ -1,5 +1,3 @@
-"""A school's side of support sign-in: Settings → Support access, and arriving."""
-
 from django.urls import path
 
 from . import views as v

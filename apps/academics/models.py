@@ -1,9 +1,3 @@
-"""The academic structure of a school, in its own database (TENANT_APP_LABELS):
-years and terms, grading scales, grade levels and classes, and departments.
-
-Students, subjects, timetables and results (later phases) hang off these.
-"""
-
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -20,7 +14,7 @@ class AcademicYear(BaseModel):
         CLOSED = "closed", "Closed · read-only"
         ARCHIVED = "archived", "Archived"
 
-    name = models.CharField(max_length=9)  # "2026/2027"
+    name = models.CharField(max_length=9)
     starts_on = models.DateField()
     ends_on = models.DateField()
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
@@ -33,7 +27,6 @@ class AcademicYear(BaseModel):
                 condition=Q(deleted_at__isnull=True),
                 name="academics_year_unique_live_name",
             ),
-            # At most one current year.
             models.UniqueConstraint(
                 fields=["status"],
                 condition=Q(status="current", deleted_at__isnull=True),
@@ -46,7 +39,6 @@ class AcademicYear(BaseModel):
 
     @property
     def short_name(self) -> str:
-        """'2026/2027' → '2026/27' (the header's term picker)."""
         first, _, second = self.name.partition("/")
         return f"{first}/{second[-2:]}" if second else self.name
 
@@ -58,12 +50,11 @@ class AcademicYear(BaseModel):
 class Term(BaseModel):
     year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name="terms")
     number = models.PositiveSmallIntegerField()
-    name = models.CharField(max_length=30)  # "Term 1"
+    name = models.CharField(max_length=30)
     starts_on = models.DateField()
     ends_on = models.DateField()
-    break_starts_on = models.DateField(null=True, blank=True)  # mid-term break
+    break_starts_on = models.DateField(null=True, blank=True)
     break_ends_on = models.DateField(null=True, blank=True)
-    # Closing a term (screen 06/12) locks its attendance and results. An admin can reopen it.
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -89,7 +80,7 @@ class Term(BaseModel):
 
 class GradingScale(BaseModel):
     name = models.CharField(max_length=60)
-    template = models.CharField(max_length=20, blank=True)  # the preset it started from
+    template = models.CharField(max_length=20, blank=True)
     class_score_weight = models.PositiveSmallIntegerField(default=30)
     exam_weight = models.PositiveSmallIntegerField(default=70)
     rounding = models.CharField(
@@ -112,8 +103,6 @@ class GradingScale(BaseModel):
 
 
 class GradeBand(models.Model):
-    """One row of a scale: grade '1' for 80–100, "Highest", remark "Excellent"."""
-
     scale = models.ForeignKey(GradingScale, on_delete=models.CASCADE, related_name="bands")
     grade = models.CharField(max_length=6)
     low = models.PositiveSmallIntegerField()
@@ -129,10 +118,8 @@ class GradeBand(models.Model):
 
 
 class GradeLevel(BaseModel):
-    """'Primary 1'. Students move up this order at the end of the year."""
-
     name = models.CharField(max_length=40)
-    stage = models.CharField(max_length=40, blank=True)  # "Lower Primary"
+    stage = models.CharField(max_length=40, blank=True)
     group = models.CharField(
         max_length=15, choices=list(templates.STAGE_GROUPS.items()), default="other"
     )
@@ -157,10 +144,8 @@ class GradeLevel(BaseModel):
 
 
 class SchoolClass(BaseModel):
-    """A class (section) of a grade level: 'JHS 1' + 'A' → 'JHS 1A'."""
-
     level = models.ForeignKey(GradeLevel, on_delete=models.CASCADE, related_name="classes")
-    section = models.CharField(max_length=20)  # "A", or "Science"
+    section = models.CharField(max_length=20)
     room = models.CharField(max_length=40, blank=True)
     capacity = models.PositiveSmallIntegerField(default=35)
     class_teacher = models.ForeignKey(
@@ -170,7 +155,6 @@ class SchoolClass(BaseModel):
         on_delete=models.SET_NULL,
         related_name="classes_taught",
     )
-    # Multi-Campus: the class's site; its students belong there too. Empty: one campus.
     campus = models.ForeignKey(
         "campuses.Campus", null=True, blank=True, on_delete=models.PROTECT, related_name="classes"
     )
@@ -191,7 +175,6 @@ class SchoolClass(BaseModel):
 
     @property
     def name(self) -> str:
-        """'JHS 1A' for one-letter sections, 'SHS 1 Science' for longer ones."""
         joiner = "" if len(self.section) <= 2 else " "
         return f"{self.level.name}{joiner}{self.section}"
 
@@ -222,8 +205,6 @@ class Department(BaseModel):
 
 
 class Subject(BaseModel):
-    """The subject catalogue (screen 06/03)."""
-
     class Kind(models.TextChoices):
         CORE = "core", "Core"
         ELECTIVE = "elective", "Elective"
@@ -252,8 +233,6 @@ class Subject(BaseModel):
 
 
 class ClassSubject(TimeStampedModel):
-    """Who teaches a subject in a class, and how often (the class–subject–teacher table)."""
-
     school_class = models.ForeignKey(
         SchoolClass, on_delete=models.CASCADE, related_name="subject_assignments"
     )
@@ -276,10 +255,6 @@ class ClassSubject(TimeStampedModel):
 
 
 class CalendarEvent(BaseModel):
-    """A date on the school calendar (Speech Day, PTA meeting), for the dashboards' "Coming
-    up" and "School calendar". Term dates and published exam timetables join in on their own
-    (services/calendar.py)."""
-
     class Audience(models.TextChoices):
         EVERYONE = "everyone", "Everyone"
         STAFF = "staff", "Staff"
@@ -288,7 +263,7 @@ class CalendarEvent(BaseModel):
 
     title = models.CharField(max_length=120)
     starts_on = models.DateField()
-    ends_on = models.DateField(null=True, blank=True)  # several days ("Inter-house sports week")
+    ends_on = models.DateField(null=True, blank=True)
     starts_at = models.TimeField(null=True, blank=True)
     location = models.CharField(max_length=80, blank=True)
     audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.EVERYONE)

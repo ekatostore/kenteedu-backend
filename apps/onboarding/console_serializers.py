@@ -1,5 +1,3 @@
-"""Console views of join requests (screens 11, 12, 16)."""
-
 from rest_framework import serializers
 
 from apps.console.serializers import staff_ref
@@ -15,8 +13,6 @@ def _owner(obj: OnboardingRequest):
 
 
 class RequestListItemSerializer(serializers.ModelSerializer):
-    """One row on screen 11."""
-
     id = serializers.UUIDField(source="public_id")
     stage = serializers.CharField(source="status")
     stage_label = serializers.CharField(source="get_status_display")
@@ -99,8 +95,6 @@ class NoteSerializer(serializers.ModelSerializer):
 
 
 class RequestDetailSerializer(RequestListItemSerializer):
-    """Everything on screen 12."""
-
     school_type_label = serializers.SerializerMethodField()
     campuses_label = serializers.SerializerMethodField()
     contact_phone_display = serializers.SerializerMethodField()
@@ -172,7 +166,6 @@ class RequestDetailSerializer(RequestListItemSerializer):
         return [{"stage": s, "label": stages.label(s)} for s in stages.next_stages(obj.status)]
 
     def get_pipeline(self, obj) -> list[dict]:
-        """The stepper across the top of screen 12."""
         order = [
             stages.NEW,
             stages.CONTACTED,

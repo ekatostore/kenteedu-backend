@@ -1,9 +1,3 @@
-"""Generic delivery jobs: one SMS or one templated email, retried on their own.
-
-Email contexts are rebuilt inside the job by a "context builder" (a dotted path to a
-function under apps.*), because model instances can't travel through the queue.
-"""
-
 import logging
 
 from celery import shared_task
@@ -46,7 +40,7 @@ def send_email_task(
         raise ValueError(f"Context builders must live under apps.*, not {context_builder!r}")
     context = import_string(context_builder)(**builder_kwargs)
     if context is None:
-        return  # the thing the email is about no longer exists
+        return
     try:
         send_email(
             to=to,

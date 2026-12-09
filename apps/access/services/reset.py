@@ -1,13 +1,3 @@
-"""Forgotten passwords (screens 10 and 11).
-
-- By email: a link that works once, for 60 minutes.
-- By SMS: a 6-digit code; entering it gives the same kind of link token, for 15 minutes.
-- A School Admin can also send someone a reset (Settings → Users): a link by email, or by
-  SMS for people without an email address.
-
-The request always gets the same answer, whether or not an account matches.
-"""
-
 from datetime import timedelta
 
 from django.utils import timezone
@@ -97,7 +87,6 @@ def request_reset(request, school, *, identifier: str, channel: str) -> dict:
                 _audit_requested(request, account, "SMS code")
         return {
             "channel": SMS,
-            # Only echo a number the person typed themselves.
             "sent_to": mask_ghana_phone(parsed.value) if parsed.kind == "phone" else "",
             "expires_in_seconds": codes.CODE_MINUTES * 60,
             "resend_after_seconds": codes.RESEND_SECONDS,
@@ -125,7 +114,6 @@ def _audit_requested(request, account: SchoolAccount, how: str) -> None:
 
 
 def verify_code(*, phone: str, code: str) -> str:
-    """SMS route: the right code gives a token for the "Set a new password" step."""
     parsed = parse_identifier(phone)
     account = find_account(parsed) if parsed and parsed.kind == "phone" else None
     if not _can_reset(account) or not codes.verify(
@@ -137,7 +125,6 @@ def verify_code(*, phone: str, code: str) -> str:
 
 
 def send_for_admin(school, account: SchoolAccount, *, by, request=None) -> str:
-    """Settings → Users → Reset password. Returns how it was sent."""
     if account.status != SchoolAccount.Status.ACTIVE:
         raise ApiError(
             f"{account.user.full_name} hasn’t joined yet. Resend the invitation instead.",
@@ -184,7 +171,6 @@ def find_link(token: str) -> tuple[PasswordResetLink, SchoolAccount]:
 
 
 def inspect(token: str) -> dict:
-    """ "Choose a strong password for a.owusu@northbridge.edu.gh." """
     _, account = find_link(token)
     user = account.user
     return {
@@ -211,8 +197,6 @@ def complete(
             raise InvalidResetLink()
         passwords.set_password(account.user, password)
         SchoolAccount.objects.filter(pk=account.pk).update(failed_sign_ins=0, locked_until=None)
-        # Django ties every session to the password, so they all end anyway; this also
-        # forgets trusted devices. (The checkbox on screen 11 is kept for clarity.)
         sessions.end_all_sessions(account)
         record_event(
             "access.password_reset",
@@ -226,7 +210,6 @@ def complete(
 
 
 def notify_password_changed(school, account: SchoolAccount) -> None:
-    """A heads-up by email, in case it wasn't them."""
     if not account.user.email:
         return
     queue_email(

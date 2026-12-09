@@ -1,7 +1,3 @@
-"""Report card PDFs (Print / Download PDF on screen 06/08), drawn with reportlab: A4, one card
-per page, laid out like the design (kente band, school header, details, subjects table,
-remarks, signatures, grading key)."""
-
 import io
 import logging
 
@@ -61,8 +57,6 @@ def _styles(primary: str) -> dict:
 
 
 class Kente(Flowable):
-    """The striped band across the top of the card."""
-
     def __init__(self, width: float, height: float = 3 * mm):
         super().__init__()
         self.width, self.height = width, height
@@ -98,7 +92,7 @@ def _logo(styles: dict, name: str):
             return Image(
                 ImageReader(io.BytesIO(bytes(logo.content))), width=18 * mm, height=18 * mm
             )
-        except Exception:  # a broken image mustn't stop the report card
+        except Exception:
             logger.warning("School logo couldn't be drawn on a report card", exc_info=True)
     initial = Table([[name[:1].upper() or "S"]], colWidths=[18 * mm], rowHeights=[18 * mm])
     initial.setStyle(
@@ -310,7 +304,6 @@ def _card(data: dict, styles: dict) -> list:
 
 
 def render(cards: list[dict]) -> bytes:
-    """One PDF with a card per page."""
     buffer = io.BytesIO()
     first = cards[0]["school"] if cards else {"primary_colour": "#123B2A", "name": ""}
     doc = SimpleDocTemplate(

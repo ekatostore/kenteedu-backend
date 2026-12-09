@@ -1,6 +1,3 @@
-"""Lesson notes API (school addresses only): a teacher's weekly notes, the review queue and
-the week overview for heads of department and admins, and the due-day setting."""
-
 from datetime import date
 
 from django.db.models import Q
@@ -54,8 +51,6 @@ def _full(view, note: LessonNote) -> dict:
 
 
 class OptionsView(SchoolViewMixin, APIView):
-    """What the pages choose from: the term's weeks, what the person teaches, their role."""
-
     permission_required = ("lesson_notes", "view")
 
     @extend_schema(tags=TAG, summary="Lesson note options", parameters=[OpenApiParameter("term")])
@@ -235,8 +230,6 @@ class CopyView(SchoolViewMixin, APIView):
 
 
 class OverviewView(SchoolViewMixin, APIView):
-    """For reviewers: every teacher–subject they look after, and that week's note."""
-
     permission_required = ("lesson_notes", "view")
 
     @extend_schema(

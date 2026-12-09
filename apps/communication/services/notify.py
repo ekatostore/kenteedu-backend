@@ -1,12 +1,3 @@
-"""School notifications (screen 07/03): the bell, plus SMS and email, following each person's
-"My notification settings". Uses the shared Notification model, in the school's database.
-From P1 there's a fourth channel, push (phone notifications to the installed app), which
-follows in-app unless the person chooses otherwise.
-
-    notify(school, events.RESULTS_SUBMITTED, accounts=approvers, title="…", body="…",
-           link="/exams/approval", dedupe="sheet:<id>")
-"""
-
 from dataclasses import dataclass
 
 from django.db.models import Q
@@ -52,7 +43,6 @@ def channels_for(user, event: str) -> SchoolChannels:
     )
 
 
-# Pushes that should wake the phone at once (the rest wait for a good moment).
 URGENT_EVENTS = frozenset(
     {
         "attendance.student_absent",
@@ -66,14 +56,12 @@ URGENT_EVENTS = frozenset(
         "system.support_request",
     }
 )
-PUSH_CHUNK = 100  # accounts per background job
+PUSH_CHUNK = 100
 
 
 def push_to(
     school, event: str, account_ids: list[int], *, title: str, body: str, link: str, key: str
 ) -> int:
-    """Queue phone notifications (after commit) for accounts already chosen for this event.
-    The tag makes a newer push replace an older one about the same thing (a chat)."""
     from ..tasks import send_push
     from . import push as web_push
 
@@ -88,7 +76,6 @@ def push_to(
 
 
 def wants_push(accounts, event: str) -> list[int]:
-    """The accounts whose settings say push for this event (one query)."""
     info = SCHOOL_EVENTS[event]
     if "push" in info.locked:
         return []
@@ -125,8 +112,6 @@ def notify(
     email: tuple[str, str] | None = None,
     in_app_only: bool = False,
 ) -> Delivery:
-    """email: (subject, text) for the plain school email template. in_app_only: the bell only,
-    no phone, SMS or email (chat quiet hours)."""
     from apps.access.tasks import send_school_email, send_school_sms
 
     info = SCHOOL_EVENTS[event]
@@ -208,9 +193,6 @@ def tell_family(
     sms_text: str | None = None,
     purpose: str = "family",
 ) -> int:
-    """A record shared with a student's family: every guardian with a portal account (their
-    chosen channels; `sms_text` offers the SMS). When `sms_text` is given and no guardian
-    can sign in, the primary guardian gets it by SMS anyway. Returns how many were told."""
     from apps.access.tasks import send_school_sms
     from apps.attendance.services import primary_guardians
     from apps.people.models import StudentGuardian
@@ -247,16 +229,12 @@ def tell_family(
 
 
 def staff_with(module: str, action: str, *, whole_school: bool = False):
-    """Active staff accounts whose role (with their own tweaks) allows module.action."""
     accounts = SchoolAccount.objects.select_related("role", "user").filter(
         status=SchoolAccount.Status.ACTIVE, role__kind="staff"
     )
     if whole_school:
         accounts = accounts.filter(Q(role__data_scope="all") | Q(role__is_system=True))
     return [a for a in accounts if action in a.permission_map().get(module, [])]
-
-
-# --- the centre and settings -------------------------------------------------------------------
 
 
 def events_for(account, enabled_modules) -> list[str]:
@@ -273,7 +251,6 @@ def events_for(account, enabled_modules) -> list[str]:
 
 
 def _module_key(optional: str) -> str:
-    """The catalogue module for an optional-module id ("messaging" → "messages")."""
     return next((m.key for m in catalogue.MODULES if m.optional == optional), optional)
 
 
@@ -309,7 +286,7 @@ def save_preferences(account, changes: list[dict], enabled_modules) -> None:
             "sms": change["sms"] and "sms" not in info.locked,
             "email": change["email"] and "email" not in info.locked,
         }
-        if change.get("push") is not None:  # older apps don't send it: keep what's saved
+        if change.get("push") is not None:
             values["push"] = change["push"] and "push" not in info.locked
         NotificationPreference.objects.update_or_create(
             user=account.user, event=change["event"], defaults=values

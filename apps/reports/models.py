@@ -1,6 +1,3 @@
-"""Scheduled reports (screen 04/06 "Scheduled reports"): a report emailed weekly or
-monthly as a CSV attachment. Each run checks again that whoever set it up may still see it."""
-
 import uuid
 
 from django.db import models
@@ -14,12 +11,12 @@ class ScheduledReport(TimeStampedModel):
         MONTHLY = "monthly", "Monthly"
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    report = models.CharField(max_length=40)  # a key of apps.reports.registry.REPORTS
-    params = models.JSONField(default=dict, blank=True)  # class, period; the term is "current"
+    report = models.CharField(max_length=40)
+    params = models.JSONField(default=dict, blank=True)
     frequency = models.CharField(max_length=8, choices=Frequency.choices)
-    weekday = models.PositiveSmallIntegerField(default=0)  # 0 = Monday (weekly)
-    day_of_month = models.PositiveSmallIntegerField(default=1)  # 1–28 (monthly)
-    recipients = models.JSONField(default=list)  # email addresses
+    weekday = models.PositiveSmallIntegerField(default=0)
+    day_of_month = models.PositiveSmallIntegerField(default=1)
+    recipients = models.JSONField(default=list)
     active = models.BooleanField(default=True)
     owner = models.ForeignKey(
         "access.SchoolAccount", on_delete=models.CASCADE, related_name="scheduled_reports"

@@ -1,10 +1,3 @@
-"""6-digit SMS codes: sign in (screen 02), two-step (12), password reset (10), and turning
-on SMS two-step. Each code works once, for 5 minutes, with at most 5 tries.
-
-Limits are per phone number, and apply the same whether or not the number has an account,
-so the forms can't be used to find out who is enrolled (or to run up the school's SMS bill).
-"""
-
 import hmac
 from dataclasses import dataclass
 from datetime import timedelta
@@ -36,7 +29,7 @@ _TEXTS = {
 
 @dataclass(frozen=True)
 class CodeSent:
-    sent_to: str  # "024 ••• ••20"
+    sent_to: str
     expires_in_seconds: int = CODE_MINUTES * 60
     resend_after_seconds: int = RESEND_SECONDS
 
@@ -49,8 +42,6 @@ class CodeSent:
 
 
 def check_limits(purpose: str, phone: str) -> None:
-    """Raise 429 if this number asked too recently or too often. Call for every request,
-    whether or not the number belongs to an account."""
     wait = cooldown(f"code:{purpose}:{phone}", RESEND_SECONDS)
     if wait:
         raise retry_error(wait, f"Wait {wait} seconds before asking for another code.")
@@ -60,8 +51,6 @@ def check_limits(purpose: str, phone: str) -> None:
 
 
 def issue(school, user, purpose: str, *, phone: str | None = None) -> CodeSent:
-    """Create a code and text it (after the transaction commits). Older codes for the same
-    purpose stop working. Limits must already have been checked."""
     phone = phone or user.phone
     now = timezone.now()
     OneTimeCode.objects.filter(user=user, purpose=purpose, used_at__isnull=True).update(used_at=now)
@@ -81,12 +70,10 @@ def issue(school, user, purpose: str, *, phone: str | None = None) -> CodeSent:
 
 
 def masked(phone: str) -> CodeSent:
-    """The same answer as issue(), for numbers that don't get a code."""
     return CodeSent(sent_to=mask_ghana_phone(phone))
 
 
 def verify(user, purpose: str, code: str) -> bool:
-    """True once for the right code. Each wrong try counts; after 5 the code is spent."""
     now = timezone.now()
     record = (
         OneTimeCode.objects.filter(
@@ -101,5 +88,4 @@ def verify(user, purpose: str, code: str) -> bool:
     if not hmac.compare_digest(record.code_hash, expected):
         OneTimeCode.objects.filter(pk=record.pk).update(attempts=F("attempts") + 1)
         return False
-    # Atomic: two requests with the same code can't both succeed.
     return bool(OneTimeCode.objects.filter(pk=record.pk, used_at__isnull=True).update(used_at=now))

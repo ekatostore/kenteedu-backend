@@ -1,5 +1,3 @@
-"""The report card PDF, drawn from plain data (no database)."""
-
 from datetime import date
 from types import SimpleNamespace
 

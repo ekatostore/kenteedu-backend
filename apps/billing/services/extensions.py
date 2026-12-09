@@ -1,12 +1,3 @@
-"""Giving a school more time (the console's "Extend trial / grace"): up to 30 days at a
-time, with a reason, in the invoice's history and the audit log.
-
-- Trial: a school still on its trial gets a later end date (the GH₵ 0 trial invoice and the
-  renewal date move with it).
-- Grace: every unpaid subscription invoice gets a later "pay by" date; a school that billing
-  had made read-only or locked gets full access back straight away.
-"""
-
 from datetime import timedelta
 
 from django.db import transaction
@@ -114,7 +105,6 @@ def extend_trial(
 
 
 def extend_grace(subscription: Subscription, days, reason: str, *, by, request=None) -> list[str]:
-    """Returns the invoice numbers given more time."""
     days, reason = _check(days, reason)
     today = timezone.localdate()
     school = subscription.school
@@ -139,6 +129,5 @@ def extend_grace(subscription: Subscription, days, reason: str, *, by, request=N
             summary=f"+{days} days · {', '.join(i.number for i in invoices)} · {reason}",
             request=request,
         )
-    # Read-only or locked by billing: nothing is overdue now, so access comes back.
     access.release_if_settled(school, by=by, request=request, today=today)
     return [invoice.number for invoice in invoices]

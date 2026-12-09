@@ -13,7 +13,6 @@ from .models import DatabaseServer, Plan, ProvisioningRun, School
 
 
 def slug_problem(slug: str) -> str | None:
-    """Why a subdomain can't be used, or None if it's free."""
     if not SLUG_PATTERN.match(slug):
         return "Use 2–40 lowercase letters, numbers and hyphens (not at the start or end)."
     if slug in RESERVED_SLUGS:
@@ -24,7 +23,6 @@ def slug_problem(slug: str) -> str | None:
 
 
 class SubscriptionInputSerializer(serializers.Serializer):
-    # Plans switched off, or not offered to new schools (02/07), can't be chosen here.
     plan = serializers.SlugRelatedField(
         slug_field="code", queryset=Plan.objects.filter(is_active=True, available_for_new=True)
     )
@@ -44,8 +42,6 @@ class AdminInputSerializer(serializers.Serializer):
 
 
 class SchoolCreateSerializer(serializers.Serializer):
-    """Screen 04 ("Create a school")."""
-
     name = serializers.CharField(min_length=2, max_length=150)
     school_type = serializers.ChoiceField(
         [v for v, _ in SCHOOL_TYPES], required=False, allow_blank=True
@@ -173,7 +169,6 @@ class SchoolListItemSerializer(serializers.ModelSerializer):
         return subscription.plan.label if subscription else None
 
     def get_renews(self, school) -> str | None:
-        """'18 Dec 2026', 'Trial ends 7 Dec' or None."""
         subscription = getattr(school, "subscription", None)
         if subscription is None:
             return None
@@ -234,7 +229,6 @@ class SchoolDetailSerializer(SchoolListItemSerializer):
         }
 
     def get_admins(self, school) -> list[dict]:
-        """The first admin from the platform record. Phase 4 lists the school's own admins."""
         return [
             {
                 "full_name": school.admin_name,
@@ -279,7 +273,6 @@ class ProvisioningRunSerializer(serializers.ModelSerializer):
         ]
 
     def get_progress(self, run) -> int:
-        """Percentage of steps finished (screen 05's progress bar)."""
         steps = run.steps or []
         finished = sum(1 for step in steps if step["status"] in ("done", "skipped"))
         return round(100 * finished / len(steps)) if steps else 0

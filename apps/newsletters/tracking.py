@@ -1,11 +1,3 @@
-"""Resend's webhooks: what happened to each newsletter copy after it was handed over.
-
-Resend signs each call the Svix way (svix-id, svix-timestamp and svix-signature headers;
-HMAC-SHA256 with the endpoint's whsec_ secret). Only newsletter copies carry our tags
-(kd_scope, kd_newsletter); every other email's events are ignored. kd_scope says which
-database the copy is in, and the copy is found there by Resend's email id.
-"""
-
 import base64
 import hashlib
 import hmac
@@ -52,7 +44,6 @@ def verify(body: bytes, headers) -> bool:
 
 
 def seen(event_id: str) -> bool:
-    """Resend retries with the same svix-id: each event counts once."""
     return cache.get(f"newsletters:hook:{event_id}") is not None
 
 
@@ -62,7 +53,7 @@ def mark_seen(event_id: str) -> None:
 
 def tags_of(data: dict) -> dict:
     tags = data.get("tags") or {}
-    if isinstance(tags, list):  # [{"name": ..., "value": ...}] in some payloads
+    if isinstance(tags, list):
         return {t.get("name"): t.get("value") for t in tags if isinstance(t, dict)}
     return tags if isinstance(tags, dict) else {}
 
@@ -79,7 +70,6 @@ def is_unsubscribe_link(url: str) -> bool:
 
 
 def apply(kind: str, data: dict, at=None) -> str:
-    """Update the copy (in the current database). Returns what was done, for the logs."""
     from . import services, unsubscribe
 
     email_id = data.get("email_id") or ""

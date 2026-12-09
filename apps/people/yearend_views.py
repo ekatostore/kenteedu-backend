@@ -1,5 +1,3 @@
-"""Year end: promote students (screen 05/08) and print student ID cards (05/12)."""
-
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
@@ -47,7 +45,6 @@ def _target_out(target, classes: dict) -> str | None:
 
 
 def _targets_in(raw: dict | None) -> dict:
-    """{class public id: class public id | "graduate"} → database ids."""
     if not raw:
         return {}
     ids = dict(SchoolClass.objects.values_list("public_id", "pk"))
@@ -235,8 +232,6 @@ class MarkInput(serializers.Serializer):
 
 
 class PromotionMarksView(SchoolViewMixin, APIView):
-    """Students marked repeating, leaving, or promoted despite the results rule."""
-
     permission_required = EDIT
 
     @extend_schema(
@@ -291,9 +286,6 @@ class PromotionMarksView(SchoolViewMixin, APIView):
         )
 
 
-# --- ID cards ---------------------------------------------------------------------------------
-
-
 class IdCardsView(SchoolViewMixin, APIView):
     permission_required = ("students", "export")
 
@@ -346,8 +338,6 @@ class CheckCardInput(serializers.Serializer):
 
 
 class CheckCardView(SchoolViewMixin, APIView):
-    """Gate check-in: is this scanned card genuine, and is the student here this year?"""
-
     permission_required = ("students", "view")
 
     @extend_schema(tags=TAG, summary="Check a scanned ID card", request=CheckCardInput)

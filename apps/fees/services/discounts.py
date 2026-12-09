@@ -1,10 +1,3 @@
-"""Discounts & scholarships (screen 08/13). Automatic rules (sibling, staff child, early
-payment) apply to whoever qualifies; scholarships and bursaries to chosen students.
-
-Approval: a discount the fees office (anyone but a School Admin) adds, of any kind, applies
-to nobody until a School Admin approves it; so does a change to how much it takes off, and
-each student they add to a scholarship. What a School Admin adds or changes applies at once."""
-
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
@@ -27,7 +20,6 @@ FIELDS = (
     "early_until",
     "active",
 )
-# Changing any of these on an approved discount needs approving again.
 MONEY_FIELDS = {"rule", "kind", "value", "applies_to", "from_term", "until_term", "early_until"}
 APPROVERS = {"super_admin", "school_admin"}
 
@@ -115,8 +107,6 @@ def _tell_approvers(school, discount: Discount, account, *, new: bool) -> None:
 
 
 def set_members(discount: Discount, students, *, account) -> int:
-    """Returns how many students were added (waiting for approval unless a School Admin
-    added them)."""
     approved_now = can_approve(account)
     keep = {s.pk for s in students}
     discount.members.exclude(student_id__in=keep).delete()
@@ -137,8 +127,6 @@ def set_members(discount: Discount, students, *, account) -> int:
 
 
 def approve(discount: Discount, *, account, request=None, school=None) -> int:
-    """Approve the discount and any students waiting on it. Returns how many students were
-    approved (1 for a discount without students)."""
     if not can_approve(account):
         raise ApiError(
             "Discounts are approved by the head teacher (a School Admin).",
@@ -185,7 +173,6 @@ def approve(discount: Discount, *, account, request=None, school=None) -> int:
 
 
 def describe(discount: Discount) -> str:
-    """ "10%", "50% tuition", "GH₵ 500", "5% before 15 Jan"."""
     value = (
         f"{discount.value.normalize():f}%"
         if discount.kind == "percent"
@@ -222,7 +209,6 @@ def reductions(
     active: list[Discount],
     sibling_allowed: bool,
 ) -> list[rules.Reduction]:
-    """The discounts a student gets on a term's invoice (early payment comes at payment)."""
     chosen = []
     for discount in active:
         if (discount.rule == "sibling" and sibling_allowed and student_id not in heads) or (
@@ -267,7 +253,6 @@ def overview(term: Term) -> dict:
         "scholarships": DiscountMember.objects.filter(
             discount__rule="manual", discount__deleted_at__isnull=True
         ).count(),
-        # Students waiting on a scholarship, plus discounts waiting themselves.
         "waiting_approval": DiscountMember.objects.filter(
             approved_at__isnull=True, discount__deleted_at__isnull=True
         ).count()

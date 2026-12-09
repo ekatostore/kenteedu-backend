@@ -1,6 +1,3 @@
-"""School API fixtures, plus a current year (2026/27, Term 1) with classes, and the people
-the communication tests share."""
-
 import pytest
 from django.core.cache import cache
 
@@ -10,8 +7,6 @@ from apps.people.tests.conftest import *  # noqa: F403
 
 @pytest.fixture
 def people(classes, year, member, school):
-    """JHS 1A with Efua (mother Ama has a portal account) and Yaw (father Kofi, SMS only);
-    Mr Mensah is JHS 1A's class teacher; another parent has a child in Primary 5A."""
     jhs, p5 = classes["JHS 1A"], classes["Primary 5A"]
     teacher = member("teacher", name="Kojo Mensah", phone="+233244000001")
     Staff.objects.create(

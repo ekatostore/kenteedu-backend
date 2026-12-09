@@ -1,10 +1,3 @@
-"""The backup's inner file: a gzipped tar with manifest.json first, then one file per table
-holding PostgreSQL COPY text. Pure Python.
-
-Reading never extracts to disk by the names inside the file: only the manifest and the table
-files it lists are opened, by exact name, so a crafted file can't write anywhere.
-"""
-
 import io
 import json
 import re
@@ -28,7 +21,6 @@ def table_file(index: int) -> str:
 
 
 def check_identifier(name: str) -> str:
-    """Table and column names go into SQL (quoted, but checked anyway)."""
     if not _IDENTIFIER.match(name):
         raise ArchiveError(f"Unexpected name in the backup: {name!r}")
     return name
@@ -50,7 +42,6 @@ def check_manifest(manifest: dict) -> dict:
 
 
 def write(path: str, manifest: dict, files: list[tuple[str, str]]) -> None:
-    """files: [(name in the archive, path on disk)], in the manifest's order."""
     check_manifest(manifest)
     with tarfile.open(path, "w:gz", compresslevel=6) as tar:
         body = json.dumps(manifest, indent=1, default=str).encode("utf-8")
@@ -95,7 +86,6 @@ class Reader:
 
 
 def migration_targets(applied: list[tuple[str, str]]) -> dict[str, str]:
-    """{app: its last applied migration}, from django_migrations rows in id order."""
     targets: dict[str, str] = {}
     for app, name in applied:
         targets[app] = name

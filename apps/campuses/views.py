@@ -1,6 +1,3 @@
-"""Campuses API (school addresses; the optional Multi-Campus module): Settings → Campuses,
-moving classes between campuses, and which campuses each sign-in may see."""
-
 from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import status

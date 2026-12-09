@@ -1,15 +1,3 @@
-"""Transport: vehicles, routes and their stops, riders, the boarding register, and the bus
-fee each rider pays.
-
-Who does what:
-- The transport office (whole-school staff whose role can edit transport: admins) keeps
-  vehicles, routes, stops and riders.
-- A route's driver and attendant take its boarding register each trip, and see its riders.
-- Parents see their children's ride (route, stop, times, vehicle, driver) and are told in
-  the app when their child boards; a child who doesn't board the bus home is a message
-  worth an SMS (to the primary guardian if nobody has the app).
-"""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -37,16 +25,12 @@ def short(day: date) -> str:
     return f"{day.day} {day:%b}"
 
 
-# --- who ----------------------------------------------------------------------------------------
-
-
 def manages(account) -> bool:
     whole = account.role.data_scope == "all" or account.role.is_system
     return whole and "edit" in account.permission_map().get("transport", [])
 
 
 def crew_routes(account):
-    """Routes this person drives or attends."""
     return Route.objects.filter(Q(driver__account=account) | Q(attendant__account=account))
 
 
@@ -55,8 +39,6 @@ def on_crew(account, route: Route) -> bool:
 
 
 def visible_routes(account):
-    """The office: every route. Families: their children's. Drivers and attendants: the
-    routes they work. Other whole-school staff (a head teacher looking): every route."""
     routes = Route.objects.select_related("vehicle", "driver", "attendant")
     if manages(account):
         return routes
@@ -75,9 +57,6 @@ def open_riders(*, on: date | None = None):
     return Rider.objects.filter(starts_on__lte=on).filter(
         Q(ends_on__isnull=True) | Q(ends_on__gte=on)
     )
-
-
-# --- vehicles and routes ------------------------------------------------------------------------
 
 
 def save_vehicle(data: dict, *, vehicle: Vehicle | None = None, account, request=None) -> Vehicle:
@@ -147,8 +126,6 @@ def save_route(data: dict, *, route: Route | None = None, account, request=None)
 
 
 def set_stops(route: Route, stops: list[dict]) -> None:
-    """Replace a route's stops with this ordered list ({id?, name, pickup_at, dropoff_at}).
-    Riders at a stop that's removed keep their route with no stop."""
     keep = []
     existing = {str(s.public_id): s for s in route.stops.all()}
     for position, item in enumerate(stops):
@@ -186,9 +163,6 @@ def delete_route(route: Route, *, account, request=None) -> None:
             summary=route.name,
             request=request,
         )
-
-
-# --- riders -------------------------------------------------------------------------------------
 
 
 def _check_stop(route: Route, stop: Stop | None) -> None:
@@ -252,8 +226,6 @@ def add_rider(account, student: Student, route: Route, data: dict, *, request=No
 
 
 def change_rider(account, rider: Rider, data: dict, *, request=None) -> Rider:
-    """Change the stop or direction, or move to another route (the old ride ends today and a
-    new one starts, so the history stays right)."""
     if not manages(account):
         raise denied("The transport office changes riders.")
     if rider.ends_on is not None:
@@ -273,7 +245,6 @@ def change_rider(account, rider: Rider, data: dict, *, request=None) -> Rider:
                 )
             direction = data.get("direction", rider.direction)
             if rider.starts_on >= today:
-                # It started today (or later): change it where it stands.
                 rider.route, rider.stop, rider.direction = route, stop, direction
                 rider.save()
             else:
@@ -321,15 +292,12 @@ def end_ride(account, rider: Rider, *, on: date | None = None, request=None) -> 
 
 
 def fare_for(rider: Rider) -> Decimal | None:
-    """A rider's termly fare: the one-way fare for one-way riders when the route has one."""
     if rider.direction != Rider.Direction.BOTH and rider.route.one_way_fare is not None:
         return rider.route.one_way_fare
     return rider.route.fare
 
 
 def riders_in_term(term, student_ids) -> dict:
-    """student id → their fare (None: the fee structure's bus amount) for students riding at
-    any time in the term. Used by fees invoices."""
     found = {}
     rides = (
         Rider.objects.select_related("route")
@@ -338,11 +306,8 @@ def riders_in_term(term, student_ids) -> dict:
         .order_by("starts_on")
     )
     for rider in rides:
-        found[rider.student_id] = fare_for(rider)  # the latest ride in the term wins
+        found[rider.student_id] = fare_for(rider)
     return found
-
-
-# --- the boarding register ----------------------------------------------------------------------
 
 
 def _expected(route: Route, day: date, trip: str):
@@ -368,7 +333,6 @@ def _check_register(account, route: Route, day: date) -> None:
 
 
 def register(account, route: Route, day: date, trip: str) -> dict:
-    """The riders expected on this trip, with their marks if it's been taken."""
     _check_register(account, route, day)
     found = BoardingRegister.objects.filter(route=route, date=day, trip=trip).first()
     marks = {m.student_id: m.boarded for m in found.marks.all()} if found else {}
@@ -378,7 +342,6 @@ def register(account, route: Route, day: date, trip: str) -> dict:
 def save_register(
     account, route: Route, day: date, trip: str, marks: dict, *, submit: bool, school=None
 ) -> BoardingRegister:
-    """`marks`: student pk → boarded. Submitting tells the families (once per child and trip)."""
     _check_register(account, route, day)
     riders = {r.student_id: r for r in _expected(route, day, trip)}
     unknown = set(marks) - set(riders)
@@ -423,7 +386,7 @@ def _tell_families(school, sheet: BoardingRegister, riders: dict) -> None:
         sms = None
         if sheet.trip == BoardingRegister.Trip.MORNING:
             if not mark.boarded:
-                continue  # a child not on the morning bus is usually at home: no message
+                continue
             title = f"{student.first_name} boarded the bus to school"
             body = f"{route.name}{stop}, {timezone.localtime(sheet.submitted_at):%H:%M}."
         elif mark.boarded:
@@ -454,7 +417,6 @@ def _tell_families(school, sheet: BoardingRegister, riders: dict) -> None:
 
 
 def summary(account=None) -> dict:
-    """Routes and buses are the school's; riders the campuses in force (G4)."""
     riding = open_riders()
     if account is not None:
         from apps.campuses.services import limit_students
@@ -476,5 +438,4 @@ def rider_counts(routes) -> dict:
 
 
 def crew_staff():
-    """Who can be a driver or attendant: active staff."""
     return Staff.objects.filter(status=Staff.Status.ACTIVE).order_by("last_name", "first_name")

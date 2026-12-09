@@ -1,12 +1,3 @@
-"""A school renews or changes plan (09/08) and pays: Mobile Money or card through
-Paystack's checkout, or "Bank transfer (invoice)" which just sends the invoice.
-
-What the school pays for (the "target"):
-- the oldest unpaid subscription invoice, if any (a read-only school renewing, 09/09);
-- otherwise the next period, invoiced now if it isn't yet ("Pay next term early").
-Choosing another plan replaces that invoice; anything already paid on it is credited.
-"""
-
 import logging
 import secrets
 from dataclasses import dataclass
@@ -24,15 +15,15 @@ from . import common, invoicing, payments
 
 logger = logging.getLogger(__name__)
 
-STALE_AFTER = timedelta(hours=48)  # an unpaid checkout is abandoned after this
-CHECK_AFTER = timedelta(minutes=10)  # the reconcile job leaves fresh ones to the browser
+STALE_AFTER = timedelta(hours=48)
+CHECK_AFTER = timedelta(minutes=10)
 
 
 @dataclass
 class Target:
     invoice: Invoice | None
-    period: rules.Period  # on the subscription's renewal plan
-    current: bool  # the period has already started (paying late)
+    period: rules.Period
+    current: bool
 
 
 def subscription_for(school) -> Subscription:
@@ -89,7 +80,6 @@ def _term_price():
 def quote(
     school, *, plan_code: str, students: int | None = None, today: date | None = None
 ) -> dict:
-    """The order summary (09/08), without saving anything."""
     today = today or timezone.localdate()
     subscription = subscription_for(school)
     plan = _plan(plan_code, subscription)
@@ -212,7 +202,6 @@ def _current_label(subscription: Subscription) -> str:
 def prepare_invoice(
     school, *, plan_code: str, students: int, by_label: str, send: bool, today: date | None = None
 ) -> Invoice:
-    """The invoice the school is about to pay: kept, issued now, or replaced."""
     today = today or timezone.localdate()
     subscription = subscription_for(school)
     plan = _plan(plan_code, subscription)
@@ -244,14 +233,12 @@ def prepare_invoice(
             locked.renews_on is None and invoice.period_starts_on <= today
         )
         if under_way:
-            # Paying for the period under way (late, or a new school): it changes now.
             locked.plan_id = invoice.plan_id
             locked.period_starts_on = invoice.period_starts_on
             locked.renews_on = invoice.period_ends_on
             locked.students_billed = invoice.students
             locked.next_plan = None
         else:
-            # The next period: "Switch at renewal".
             locked.next_plan_id = None if plan.pk == locked.plan_id else plan.pk
         locked.save()
     return invoice
@@ -260,8 +247,6 @@ def prepare_invoice(
 def switch_at_renewal(
     subscription: Subscription, plan: Plan | None, *, by=None, by_label: str = ""
 ) -> Subscription:
-    """ "Switch at renewal" (09/07), or cancel it with plan=None. An invoice already issued
-    for the next period is re-issued on the chosen plan (anything paid is credited)."""
     subscription.next_plan = None if plan is None or plan.pk == subscription.plan_id else plan
     subscription.save(update_fields=["next_plan", "updated_at"])
     if subscription.renews_on:
@@ -313,7 +298,7 @@ def start(
         today=today,
     )
     _remember_method(school, method, network, phone)
-    if invoice.balance <= 0:  # a credit from the replaced invoice covers it
+    if invoice.balance <= 0:
         return {
             "method": method,
             "invoice": invoice.number,
@@ -400,7 +385,6 @@ def _remember_method(school, method: str, network: str, phone: str) -> None:
 
 
 def _live(invoice: Invoice) -> Invoice:
-    """A checkout's invoice may have been replaced since: pay the one that replaced it."""
     seen = 0
     while invoice.state == Invoice.State.VOID and invoice.replaced_by_id and seen < 5:
         invoice = invoice.replaced_by
@@ -409,7 +393,6 @@ def _live(invoice: Invoice) -> Invoice:
 
 
 def confirm(reference: str, *, school=None) -> Checkout:
-    """Ask Paystack how a checkout went; record the payment once if it succeeded."""
     query = Checkout.objects.select_related("invoice", "school")
     if school is not None:
         query = query.filter(school_id=school.pk)
@@ -447,7 +430,7 @@ def confirm(reference: str, *, school=None) -> Checkout:
             return locked
         locked.checked_at = now
         locked.gateway_response = (result.gateway_response or result.status)[:200]
-        if result.status == "success":  # wrong currency or no amount: never counted
+        if result.status == "success":
             logger.error(
                 "Paystack %s: success with %s %s", locked.reference, result.amount, result.currency
             )
@@ -480,13 +463,10 @@ def _paid(checkout: Checkout, result: paystack.Verification) -> Checkout:
                 provider_fee=rules.from_pesewas(result.fees) if result.fees is not None else None,
             )
         except Conflict:
-            # Recorded a moment ago (the webhook and the browser both asked).
             payment = Payment.objects.filter(
                 reference=locked.reference, state=Payment.State.RECORDED
             ).first()
         except ApiError:
-            # Money was taken but the invoice can't take it (voided by staff): staff must
-            # sort it out by hand. The checkout stays pending so it's visible.
             logger.exception("Paystack payment %s couldn't be recorded", locked.reference)
             locked.gateway_response = "Paid, but the invoice is void: record it by hand"
             locked.checked_at = timezone.now()
@@ -501,8 +481,6 @@ def _paid(checkout: Checkout, result: paystack.Verification) -> Checkout:
 
 
 def handle_webhook(body: bytes, signature: str) -> int:
-    """The HTTP status to answer Paystack with: 200 when done (or nothing to do), 400 for
-    a bad signature, 503 to have Paystack try again later."""
     import json
 
     if not paystack.signature_ok(paystack.webhook_secret(), body, signature):
@@ -527,12 +505,11 @@ def handle_webhook(body: bytes, signature: str) -> int:
 
 
 def _fee_payment(reference: str) -> int:
-    """A parent's fee payment (KF-<school>-…): checked in that school's database."""
     from apps.fees.services import online
     from apps.tenancy.models import School
 
     if online.school_pk(reference) is None:
-        return 200  # not one of ours
+        return 200
     try:
         online.confirm_from_webhook(reference)
     except School.DoesNotExist:
@@ -547,7 +524,6 @@ def _fee_payment(reference: str) -> int:
 
 
 def reconcile(now=None) -> int:
-    """Every 15 minutes: check checkouts nobody came back from."""
     now = now or timezone.now()
     paid = 0
     pending = Checkout.objects.filter(

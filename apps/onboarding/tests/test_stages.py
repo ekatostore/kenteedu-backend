@@ -5,7 +5,7 @@ def test_forward_moves():
     assert stages.can_move(stages.NEW, stages.CONTACTED)
     assert stages.can_move(stages.CONTACTED, stages.DEMO_BOOKED)
     assert stages.can_move(stages.DEMO_BOOKED, stages.APPROVED)
-    assert stages.can_move(stages.NEW, stages.APPROVED)  # straight to approved is fine
+    assert stages.can_move(stages.NEW, stages.APPROVED)
 
 
 def test_school_created_is_for_the_system_only():

@@ -1,5 +1,3 @@
-"""The deploy checks (check_deploy, Settings → System health) and Sentry's scrubbing."""
-
 import pytest
 from django.core.management import call_command
 
@@ -23,10 +21,9 @@ def test_every_check_runs_and_says_what_to_do():
         "super_admin",
     } <= keys
     assert all(c.status in (readiness.OK, readiness.WARN, readiness.FAIL) for c in checks)
-    assert not [c for c in checks if c.label == "This check ran"]  # none crashed
+    assert not [c for c in checks if c.label == "This check ran"]
     failing = [c for c in checks if c.status == readiness.FAIL]
     assert failing and all(c.fix for c in failing if c.key not in ("migrations", "database"))
-    # The test settings use the terminal and memory backends: not ready for schools.
     assert {c.key: c.status for c in checks}["sms"] == readiness.FAIL
 
 

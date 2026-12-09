@@ -1,5 +1,3 @@
-"""Public school lookup for step 1 of the website's sign-in (src/features/auth/api.ts)."""
-
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import AllowAny

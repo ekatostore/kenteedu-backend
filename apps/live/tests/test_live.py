@@ -1,6 +1,3 @@
-"""Live updates: tickets (one school, one person, one use, one minute) and the pushes a new
-chat message and a notification send to open browsers."""
-
 import asyncio
 
 import pytest
@@ -27,7 +24,6 @@ def _listen(school, account) -> str:
 
 
 def _drain(channel) -> list[dict]:
-    """Everything sent to the channel so far (waits a moment for each)."""
 
     async def go():
         layer, found = get_channel_layer(), []
@@ -48,10 +44,9 @@ def test_tickets(school, member, sign_in):
     ticket = answer["url"].split("?ticket=")[1]
     holder = tickets.redeem(ticket)
     assert holder == tickets.Holder(school.pk, admin.pk)
-    assert tickets.redeem(ticket) is None  # once only
+    assert tickets.redeem(ticket) is None
     forged = signing.dumps({"s": school.pk, "a": admin.pk, "v": 1, "n": "x"}, salt="other")
     assert tickets.redeem(forged) is None
-    # A password change (new credentials version) stops older tickets.
     stale = signing.dumps(
         {"s": school.pk, "a": admin.pk, "v": admin.credentials_version + 1, "n": "y"}, salt=SALT
     )
@@ -71,8 +66,6 @@ def test_a_new_message_reaches_open_browsers(school, member):
 
 
 def test_the_redis_layer_waits_longer_than_channels_redis_blocks(settings, monkeypatch):
-    """Live connections dropped every ~5 s on redis-py 8: its default read timeout (5 s)
-    equals channels_redis's BZPOPMIN wait (5 s). The settings give the layer a longer one."""
     import importlib
 
     from channels_redis.core import RedisChannelLayer

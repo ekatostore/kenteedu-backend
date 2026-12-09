@@ -1,8 +1,3 @@
-"""Where document files are kept: a folder (local development) or a private S3-compatible
-bucket (Cloudflare R2), separate from backups. Each school's files are under its own
-prefix. Downloads from the bucket are short-lived signed links; from the folder, the API
-sends the file itself."""
-
 import os
 import re
 from pathlib import Path
@@ -52,7 +47,7 @@ class FileStorage:
         self._path(key).unlink(missing_ok=True)
 
     def link(self, key: str, *, filename: str, content_type: str) -> str | None:
-        return None  # the API sends the file itself
+        return None
 
 
 class S3Storage:

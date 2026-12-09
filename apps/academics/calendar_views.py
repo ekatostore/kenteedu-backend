@@ -1,6 +1,3 @@
-"""The school calendar: everyone sees what's for them; staff who post announcements manage
-events."""
-
 from datetime import date
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -43,8 +40,6 @@ def event_data(event: CalendarEvent) -> dict:
 
 
 def _whole_school(view) -> None:
-    """Teachers may post announcements to their own classes, but the school calendar is the
-    whole school's: only staff who see the whole school manage it."""
     if view.account.role.data_scope != "all":
         raise PermissionDenied("Only staff who see the whole school can change the calendar.")
 

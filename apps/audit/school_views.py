@@ -1,7 +1,3 @@
-"""A school's own audit log (Settings → Audit log, 09/05). Its events live in the school's
-database; addresses are always masked ('102.176.x.x'). Rows are kept for
-AUDIT_RETENTION_YEARS (apps.backups.audit_retention)."""
-
 import uuid
 
 from django.conf import settings
@@ -28,7 +24,6 @@ VIEW, EXPORT = ("audit_log", "view"), ("audit_log", "export")
 
 
 def _person(who: str):
-    """A "who" filter names a SchoolAccount (its public id)."""
     from apps.access.models import SchoolAccount
 
     try:
@@ -114,8 +109,6 @@ class SchoolAuditLogView(SchoolViewMixin, ListAPIView):
 
 
 class SchoolAuditPeopleView(SchoolViewMixin, APIView):
-    """The "User" filter: everyone who appears in the log, by name."""
-
     permission_required = VIEW
 
     @extend_schema(tags=TAGS, summary="People who appear in the audit log")
@@ -180,7 +173,6 @@ class SchoolAuditExportView(SchoolViewMixin, APIView):
             for e in queryset.iterator(chunk_size=1000)
         )
         stamp = timezone.localtime().strftime("%Y-%m-%d")
-        # Built while the school's database is in use (a streamed body would be read after).
         response = HttpResponse(
             "".join(csv_rows(header, rows)), content_type="text/csv; charset=utf-8"
         )

@@ -1,20 +1,10 @@
-"""Student ID cards (screen 05/12): layout and the signed QR code. Pure Python.
-
-Cards are CR80 (85.6 × 54 mm, bank-card size). Layouts:
-- "a4": 8 cards per A4 sheet (2 × 4), with cutting room between them;
-- "card": one card per page, for a card printer.
-
-The QR code holds a signed token for gate check-in: the school, admission number and year,
-with an HMAC so a photocopied or typed-up code can be told apart from a real one.
-"""
-
 import base64
 import hashlib
 import hmac
 from dataclasses import dataclass
 from datetime import date
 
-CARD_W, CARD_H = 85.6, 54.0  # mm
+CARD_W, CARD_H = 85.6, 54.0
 A4_W, A4_H = 210.0, 297.0
 GAP = 6.0
 LAYOUTS = {"a4": "8 per A4 sheet", "card": "1 per page (card printer)"}
@@ -41,9 +31,6 @@ def page(layout: str) -> Page:
 
 
 def positions(layout: str, *, back: bool = False) -> list[tuple[float, float]]:
-    """Each card's bottom-left corner in mm, in reading order (left to right, top to bottom).
-    Backs are mirrored left-right, so after a long-edge duplex flip each back lands behind its
-    own front."""
     p = page(layout)
     if layout == "card":
         return [(0.0, 0.0)]
@@ -76,7 +63,6 @@ def card_token(secret: str, *, school: str, admission_number: str, year: str) ->
 
 
 def read_token(secret: str, token: str) -> dict | None:
-    """{school, admission_number, year} if the token is genuine, else None."""
     parts = token.strip().split(":")
     if len(parts) != 5 or parts[0] != TOKEN_PREFIX:
         return None

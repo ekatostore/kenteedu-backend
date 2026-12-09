@@ -1,10 +1,3 @@
-"""Who is calling the console API, and are they allowed to?
-
-ConsoleSessionAuthentication: a Django session (with CSRF on unsafe requests) that also
-belongs to an active staff account whose credentials haven't changed since sign-in.
-ConsolePermission: the view declares the permission it needs per HTTP method.
-"""
-
 from datetime import timedelta
 
 from django.contrib.auth import logout
@@ -32,7 +25,7 @@ def staff_account_for(user) -> StaffAccount | None:
 
 class ConsoleSessionAuthentication(SessionAuthentication):
     def authenticate(self, request):
-        result = super().authenticate(request)  # also enforces CSRF for signed-in calls
+        result = super().authenticate(request)
         if result is None:
             return None
         user, _ = result
@@ -51,24 +44,19 @@ class ConsoleSessionAuthentication(SessionAuthentication):
 
 
 class ConsolePermission(BasePermission):
-    """Views set `permission_required` (one string, or a dict of HTTP method → string)."""
-
     message = "You don’t have permission to do that."
 
     def has_permission(self, request, view) -> bool:
         account = request.auth
         if not isinstance(account, StaffAccount):
             return False
-        # A method the view doesn't list answers 405 (never "any staff member").
         required = required_for(view, request.method)
         if required is None:
-            return True  # any signed-in staff member
+            return True
         return account.has_permission(required)
 
 
 class ConsoleViewMixin:
-    """Every console view: session auth + staff check + per-method permission."""
-
     authentication_classes = [ConsoleSessionAuthentication]
     permission_classes = [ConsolePermission]
     permission_required: str | dict[str, str] | None = None
@@ -78,7 +66,6 @@ class ConsoleViewMixin:
         return self.request.auth
 
     def initial(self, request, *args, **kwargs):
-        # The console is never served on a school's address.
         if getattr(request._request, "school", None) is not None:
             raise exceptions.NotFound()
         super().initial(request, *args, **kwargs)

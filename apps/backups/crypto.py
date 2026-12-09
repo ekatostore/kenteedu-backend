@@ -1,20 +1,3 @@
-"""Encrypting backup files: AES-256-GCM in 1 MiB chunks (the STREAM construction). Pure
-Python, with the cryptography package only.
-
-A file is a header, then chunks. Each chunk is sealed with a nonce made of a random prefix
-(the same for the whole file), the chunk's number and a "last chunk" flag, and the header is
-authenticated with every chunk. So a reader detects any change to a chunk, chunks in the
-wrong order, a file cut short, or extra bytes after the end, without holding the whole file
-in memory.
-
-    header = b"KEBK" | version (1) | key id (8) | nonce prefix (7)      (20 bytes)
-    chunk  = length of the sealed chunk (4, big-endian) | sealed chunk
-    nonce  = nonce prefix (7) | chunk number (4, big-endian) | last (1)
-
-Keys come from a secret string (BACKUP_ENCRYPTION_KEY) through HKDF-SHA256. The key id is
-the start of the key's SHA-256, so old keys can still read old backups after a rotation.
-"""
-
 import hashlib
 import os
 import struct
@@ -35,7 +18,7 @@ MIN_SECRET_LENGTH = 32
 
 
 class BackupCryptoError(Exception):
-    """The file can't be read: wrong key, changed, cut short, or not a backup."""
+    pass
 
 
 def derive_key(secret: str) -> bytes:
@@ -54,7 +37,6 @@ def key_id(key: bytes) -> bytes:
 
 
 def keyring(secrets: Iterable[str]) -> dict[bytes, bytes]:
-    """{key id: key} for the current key and any old ones."""
     keys = [derive_key(s) for s in secrets if s]
     return {key_id(k): k for k in keys}
 
@@ -74,7 +56,6 @@ def _read_exact(reader: BinaryIO, size: int) -> bytes:
 
 
 def encrypt_stream(reader: BinaryIO, writer: BinaryIO, key: bytes, *, chunk: int = CHUNK) -> int:
-    """Encrypt everything from reader into writer. Returns the bytes written."""
     prefix = os.urandom(7)
     header = MAGIC + bytes([VERSION]) + key_id(key) + prefix
     writer.write(header)
@@ -97,7 +78,6 @@ def encrypt_stream(reader: BinaryIO, writer: BinaryIO, key: bytes, *, chunk: int
 
 
 def decrypt_stream(reader: BinaryIO, writer: BinaryIO, keys: dict[bytes, bytes]) -> int:
-    """Decrypt into writer, checking every chunk. Returns the bytes written."""
     header = _read_exact(reader, HEADER_SIZE)
     if len(header) != HEADER_SIZE or header[:4] != MAGIC:
         raise BackupCryptoError("This isn’t an encrypted backup file.")

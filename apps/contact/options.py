@@ -1,5 +1,3 @@
-"""Contact form topics. Mirrors the frontend's src/features/contact/schema.ts."""
-
 TOPICS = [
     ("new-school", "Bringing my school on board"),
     ("pricing", "Pricing and billing"),

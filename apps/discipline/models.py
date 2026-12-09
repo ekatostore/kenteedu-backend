@@ -1,11 +1,3 @@
-"""Discipline records, in each school's own database (the optional Discipline module).
-
-An incident is one student's: what happened (its type, when, where), who reported it, the
-action taken and whether it's resolved. Recording the same incident for several students
-makes one record each, sharing a `batch`. Parents see a record only once it's shared with
-them; a suspension or exclusion is always shared and their family told (SMS too).
-"""
-
 from django.db import models
 
 from apps.core.models import BaseModel

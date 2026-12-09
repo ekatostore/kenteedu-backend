@@ -1,10 +1,3 @@
-"""Errors with a stable code (and optional extra fields) that views and services raise.
-
-    raise ApiError("Someone else moved this request.", code="stage_changed", status=409,
-                   extra={"current_stage": "contacted"})
-→ 409 {"code": "stage_changed", "detail": "...", "current_stage": "contacted"}
-"""
-
 from typing import Any
 
 from rest_framework import status as http

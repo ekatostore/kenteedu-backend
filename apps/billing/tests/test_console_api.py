@@ -1,7 +1,3 @@
-"""Console billing (02/07, 02/08, 02/14): pricing, invoices and their cards, recording a
-payment with proof, reminders, voiding, reversing, subscriptions, renewals, the overview,
-and who may do what."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -24,7 +20,6 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 @pytest.fixture
 def issued(term_subscription, students, school):
-    """Term 2's invoice for 384 students (GH₵ 9,600), as on 02/14."""
     students(384)
     lifecycle.run(today=date(2026, 12, 4))
     return Invoice.objects.get(school=school, kind=Invoice.Kind.PERIOD)
@@ -70,7 +65,6 @@ def test_plans_and_pricing(billing_console, term_subscription):
     assert policy.after_grace == "lock" and policy.tax_lines == [
         {"name": "VAT", "percent": "15.00"}
     ]
-    # Switching every plan off isn't allowed.
     client.put(
         f"{BASE}/pricing/", {"plans": [{"code": "yearly", "is_active": False}]}, format="json"
     )
@@ -180,9 +174,8 @@ def test_invoice_detail_record_payment_with_proof(billing_console, issued, commi
         {"amount": "1", "received_on": today, "method": "bank", "reference": "GCB-TRF-88120917"},
         format="multipart",
     )
-    assert again.status_code == 400  # nothing left to pay; same reference anyway
+    assert again.status_code == 400
 
-    # Reversing, then voiding.
     void = client.post(
         f"{BASE}/invoices/{issued.number}/void/", {"reason": "Wrong count"}, format="json"
     )
@@ -257,7 +250,6 @@ def test_subscriptions_renewals_and_overview(billing_console, issued, school):
     assert changed.json()["next_plan"]["code"] == "yearly"
     assert Subscription.objects.get(school=school).discount == "early_adopter"
 
-    # The unpaid Term 2 invoice was re-issued on the Yearly plan.
     replacement = Invoice.objects.get(pk=issued.pk).replaced_by
     assert replacement.plan.code == "yearly" and replacement.students == 384
     assert replacement.period_label == "Term 2 2026/27 – Term 1 2027/28"

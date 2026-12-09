@@ -13,15 +13,11 @@ pytestmark = pytest.mark.django_db(databases=["default", ALIAS])
 NEW_PASSWORD = "Akwaaba!2026-term"
 
 
-# --- My profile & security ---------------------------------------------------------------------
-
-
 def test_profile(member, sign_in):
     teacher = member("teacher", name="Kojo Mensah")
     client = sign_in(teacher)
     response = client.patch("/api/v1/me/profile/", {"display_title": "Mr Mensah"}, format="json")
     assert response.json()["display_title"] == "Mr Mensah"
-    # Changing the email needs the current password.
     response = client.patch(
         "/api/v1/me/profile/", {"email": "kojo@northbridge.edu.gh"}, format="json"
     )
@@ -62,7 +58,6 @@ def test_turn_on_sms_two_step(member, sign_in, sms_outbox):
         "/api/v1/me/two-step/sms/confirm/", {"code": last_code(sms_outbox)}, format="json"
     ).json()
     assert state["enabled"] is True and state["method"] == "sms"
-    # From now on, signing in asks for a code.
     body = (
         SchoolClient()
         .post(
@@ -108,9 +103,6 @@ def test_signed_in_devices(member, sign_in):
     assert len(client.get("/api/v1/me/devices/").json()) == 1
 
 
-# --- Settings → Users ----------------------------------------------------------------------------
-
-
 @pytest.fixture
 def admin(member):
     return member("school_admin", email="a.owusu@northbridge.edu.gh", name="Ama Owusu")
@@ -134,8 +126,8 @@ def test_user_list_and_figures(admin, member, sign_in):
     assert client.get("/api/v1/settings/users/", {"role": "teacher"}).json()["count"] == 2
     assert client.get("/api/v1/settings/users/", {"q": "0244102209"}).json()["count"] == 1
     figures = client.get("/api/v1/settings/users/stats/").json()
-    assert figures["users"] == 3  # suspended people don't count
-    assert figures["active_this_week"] == 1  # only the admin has signed in
+    assert figures["users"] == 3
+    assert figures["active_this_week"] == 1
 
 
 def test_suspend_signs_them_out(admin, member, sign_in):
@@ -205,16 +197,13 @@ def test_bulk_actions(admin, member, sign_in):
     assert [r["ok"] for r in response["results"]] == [True, True, False]
 
 
-# --- Roles & permissions -------------------------------------------------------------------------
-
-
 def test_roles_list(admin, sign_in):
     client = sign_in(admin)
     roles = {r["key"]: r for r in client.get("/api/v1/settings/roles/").json()}
     assert roles["super_admin"]["is_system"] is True
     assert roles["school_admin"]["users"] == 1
     assert roles["accountant"]["module"] == "fees" and roles["accountant"]["module_enabled"]
-    assert roles["driver"]["module_enabled"] is False  # transport is off
+    assert roles["driver"]["module_enabled"] is False
     catalogue = client.get("/api/v1/settings/roles/catalogue/").json()
     transport = next(m for m in catalogue["modules"] if m["key"] == "transport")
     assert transport["enabled"] is False
@@ -257,7 +246,7 @@ def test_system_and_admin_roles_are_protected(admin, sign_in):
         format="json",
     ).json()
     assert "users" in response["permissions"] and "roles" in response["permissions"]
-    assert client.delete("/api/v1/settings/roles/teacher/").status_code == 204  # nobody has it
+    assert client.delete("/api/v1/settings/roles/teacher/").status_code == 204
     assert client.delete("/api/v1/settings/roles/school_admin/").status_code == 403
 
 
@@ -268,8 +257,6 @@ def test_a_role_in_use_cant_be_deleted(admin, member, sign_in):
 
 
 def test_turned_off_modules(member, school):
-    """SchoolPermission: a module that's off answers module_off (screen 15); a missing
-    permission answers permission_denied (screen 14)."""
     from types import SimpleNamespace
 
     from rest_framework.exceptions import PermissionDenied
@@ -288,7 +275,7 @@ def test_turned_off_modules(member, school):
         )
 
     with pytest.raises(ModuleOff):
-        check(("transport", "view"))  # transport is off at this school
+        check(("transport", "view"))
     with pytest.raises(PermissionDenied) as denied:
         check(("fees", "view"))
     assert denied.value.get_codes() == "permission_denied"

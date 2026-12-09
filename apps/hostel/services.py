@@ -1,16 +1,3 @@
-"""Hostel: boarding houses and their rooms, boarders and beds, exeats, the nightly roll call,
-and the boarding fee each boarder pays.
-
-Who does what:
-- The hostel office (whole-school staff whose role can edit the hostel: admins, the senior
-  housemaster) keeps the hostels, rooms and boarders, and can do anything house staff do.
-- A hostel's housemaster or housemistress and its other house staff see its boarders, grant
-  exeats, mark boarders out and back, and take its roll call each night.
-- Parents see their children's hostel, room and house staff, and their exeats; they're told
-  when an exeat is granted, when their child leaves and when they're back, and if a return
-  is late.
-"""
-
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -39,12 +26,8 @@ def short(day: date) -> str:
 
 
 def when(moment: datetime) -> str:
-    """ "Fri 5 Dec, 15:00" in the school's time."""
     local = timezone.localtime(moment)
     return f"{local:%a} {local.day} {local:%b}, {local:%H:%M}"
-
-
-# --- who ----------------------------------------------------------------------------------------
 
 
 def manages(account) -> bool:
@@ -53,7 +36,6 @@ def manages(account) -> bool:
 
 
 def staff_hostels(account):
-    """Hostels this person is housemaster or house staff of."""
     return Hostel.objects.filter(Q(master__account=account) | Q(staff__account=account)).distinct()
 
 
@@ -62,13 +44,10 @@ def on_staff(account, hostel: Hostel) -> bool:
 
 
 def runs(account, hostel: Hostel) -> bool:
-    """May grant exeats, mark boarders out and back and take the roll call."""
     return manages(account) or on_staff(account, hostel)
 
 
 def visible_hostels(account):
-    """The office: every hostel. Families: their children's. House staff: theirs. Other
-    whole-school staff (a head teacher looking): every hostel."""
     hostels = Hostel.objects.select_related("master")
     if manages(account):
         return hostels
@@ -83,7 +62,6 @@ def visible_hostels(account):
 
 
 def open_boarders(*, on: date | None = None):
-    """Boarders with a bed on a day (today by default)."""
     on = on or timezone.localdate()
     return (
         Boarder.objects.filter(starts_on__lte=on)
@@ -109,9 +87,6 @@ def house_accounts(hostel: Hostel) -> list:
 def _staff_and_office(hostel: Hostel) -> list:
     found = {a.pk: a for a in [*house_accounts(hostel), *office_accounts()]}
     return list(found.values())
-
-
-# --- hostels and rooms --------------------------------------------------------------------------
 
 
 def save_hostel(data: dict, *, hostel: Hostel | None = None, account, request=None) -> Hostel:
@@ -155,8 +130,6 @@ def save_hostel(data: dict, *, hostel: Hostel | None = None, account, request=No
 
 
 def set_rooms(hostel: Hostel, rooms: list[dict]) -> None:
-    """Replace a hostel's rooms with this ordered list ({id?, name, beds}). Boarders in a room
-    that's removed keep their hostel with no room."""
     keep = []
     existing = {str(r.public_id): r for r in hostel.rooms.all()}
     names = set()
@@ -222,9 +195,6 @@ def beds_in(hostels) -> dict:
     for room in Room.objects.filter(hostel__in=hostels):
         found[room.hostel_id] = found.get(room.hostel_id, 0) + room.beds
     return found
-
-
-# --- boarders -----------------------------------------------------------------------------------
 
 
 def _check_room(hostel: Hostel, room: Room | None) -> None:
@@ -314,8 +284,6 @@ def add_boarder(account, student: Student, hostel: Hostel, data: dict, *, reques
 
 
 def change_boarder(account, boarder: Boarder, data: dict, *, request=None) -> Boarder:
-    """Change the room or bed, or move to another hostel (the old stay ends last night and a
-    new one starts today, so the history and the fees stay right)."""
     if not manages(account):
         raise denied("The hostel office moves boarders.")
     if boarder.ends_on is not None:
@@ -375,8 +343,6 @@ def end_boarding(account, boarder: Boarder, *, on: date | None = None, request=N
 
 
 def boarders_in_term(term, student_ids) -> dict:
-    """student id → their hostel's fee (None: the fee structure's amount) for students
-    boarding at any time in the term. Used by fees invoices; the latest stay wins."""
     found: dict[int, Decimal | None] = {}
     stays = (
         Boarder.objects.select_related("hostel")
@@ -390,7 +356,6 @@ def boarders_in_term(term, student_ids) -> dict:
 
 
 def current_stays(student_ids) -> dict:
-    """student id → their open Boarder row."""
     return {
         b.student_id: b
         for b in open_boarders()
@@ -399,13 +364,10 @@ def current_stays(student_ids) -> dict:
     }
 
 
-# --- exeats -------------------------------------------------------------------------------------
-
-
 def visible_exeats(account):
     exeats = Exeat.objects.select_related("student", "hostel")
     if manages(account):
-        return limit_students(account, exeats, "student")  # Multi-Campus (G4)
+        return limit_students(account, exeats, "student")
     if account.role.data_scope in {"own_children", "self"}:
         return exeats.filter(student__in=students_for(account))
     return exeats.filter(hostel__in=visible_hostels(account))
@@ -463,8 +425,6 @@ def grant_exeat(account, student: Student, data: dict, *, school=None, request=N
 
 
 def change_exeat(account, exeat: Exeat, data: dict, *, request=None) -> Exeat:
-    """Before they leave: the times, reason or who collects them. While out: the time due
-    back (an extension)."""
     if not runs(account, exeat.hostel):
         raise denied("The student’s house staff change exeats.")
     if exeat.status in {"cancelled", "back"}:
@@ -496,7 +456,6 @@ def change_exeat(account, exeat: Exeat, data: dict, *, request=None) -> Exeat:
 
 
 def exeat_action(account, exeat: Exeat, action: str, *, school=None, request=None) -> Exeat:
-    """left (they've gone), back (they've returned), cancel (before they go)."""
     if not runs(account, exeat.hostel):
         raise denied("The student’s house staff mark exeats.")
     now = timezone.now()
@@ -556,7 +515,7 @@ def _tell(school, exeat: Exeat, what: str) -> None:
         title = f"{first} is back at school"
         body = f"Back at {exeat.hostel.name}, {when(exeat.returned_at)}."
         sms = f"{school.name}: {first} {student.last_name} is back in the hostel."
-    else:  # late
+    else:
         title = f"{first} hasn’t returned from exeat"
         body = (
             f"{first} was due back at {exeat.hostel.name} by {when(exeat.due_back_at)}. "
@@ -580,8 +539,6 @@ def _tell(school, exeat: Exeat, what: str) -> None:
 
 
 def flag_late(school) -> int:
-    """Exeats past their time with the student still out: the family, the house staff and
-    the office are told once (again if the time is extended and missed)."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import HOSTEL_LATE
 
@@ -611,8 +568,6 @@ def flag_late(school) -> int:
 
 
 def out_tonight(hostel: Hostel, day: date) -> set[int]:
-    """Students of this hostel away on exeat on the night of `day`: they left by the end of
-    that day and weren't back by 9 pm."""
     start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
     night, end = start + timedelta(hours=21), start + timedelta(days=1)
     return set(
@@ -625,9 +580,6 @@ def out_tonight(hostel: Hostel, day: date) -> set[int]:
         .filter(Q(returned_at__isnull=True) | Q(returned_at__gt=night))
         .values_list("student_id", flat=True)
     )
-
-
-# --- the roll call ------------------------------------------------------------------------------
 
 
 def _expected(hostel: Hostel, day: date):
@@ -652,8 +604,6 @@ def _check_roll(account, hostel: Hostel, day: date) -> None:
 
 
 def roll_call(account, hostel: Hostel, day: date) -> dict:
-    """The boarders expected that night, with their marks if it's been taken (and who is out
-    on exeat, suggested as such)."""
     _check_roll(account, hostel, day)
     found = RollCall.objects.filter(hostel=hostel, date=day).first()
     marks = {m.student_id: m.status for m in found.marks.all()} if found else {}
@@ -668,8 +618,6 @@ def roll_call(account, hostel: Hostel, day: date) -> dict:
 def save_roll_call(
     account, hostel: Hostel, day: date, marks: dict, *, submit: bool, school=None
 ) -> RollCall:
-    """`marks`: student pk → status. Submitting tells the house staff and the office about
-    anyone absent (once)."""
     _check_roll(account, hostel, day)
     boarders = {b.student_id: b for b in _expected(hostel, day)}
     if set(marks) - set(boarders):
@@ -729,11 +677,7 @@ def _tell_absent(school, sheet: RollCall, boarders: dict) -> None:
     )
 
 
-# --- figures ------------------------------------------------------------------------------------
-
-
 def summary(account=None) -> dict:
-    """Hostels are the school's; boarders and exeats the campuses in force (G4)."""
     hostels = Hostel.objects.filter(active=True)
     now = timezone.now()
     out = Exeat.objects.filter(
@@ -753,5 +697,4 @@ def summary(account=None) -> dict:
 
 
 def house_staff():
-    """Who can be a housemaster or house staff: active staff."""
     return Staff.objects.filter(status=Staff.Status.ACTIVE).order_by("last_name", "first_name")

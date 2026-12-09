@@ -1,6 +1,3 @@
-"""Class teachers and subject teachers (Ghana's practice): a teacher sees only the classes
-they lead or teach in; the class page says what they may do there."""
-
 import pytest
 
 from apps.academics.models import ClassSubject, Subject
@@ -15,8 +12,6 @@ API = "/api/v1/academics/classes"
 
 @pytest.fixture
 def kofi(member, classes):
-    """Class teacher of Primary 5A (and, short of staff, of Primary 5B too); teaches Maths in
-    JHS 1A."""
     account = member("teacher", name="Kofi Mensah")
     staff = Staff.objects.create(
         staff_id="ST-010",
@@ -53,7 +48,6 @@ def test_teachers_see_only_their_classes(kofi, classes, member, sign_in):
         "results": False,
     }
 
-    # A teacher with no classes sees none; the admin sees every class.
     stranger = sign_in(member("teacher", name="Esi Badu"))
     assert stranger.get(f"{API}/").json()["results"] == []
     assert stranger.get(f"{API}/{classes['JHS 1A'].public_id}/").status_code == 404
@@ -63,7 +57,6 @@ def test_teachers_see_only_their_classes(kofi, classes, member, sign_in):
 
 
 def test_my_classes_lists_only_a_teachers_classes_and_levels(kofi, classes, member, sign_in):
-    """A class teacher of Primary 5 isn't shown KG 2 or other levels on "My classes"."""
     from apps.academics.models import GradeLevel
 
     GradeLevel.objects.create(name="KG 2", group="kindergarten", position=2)

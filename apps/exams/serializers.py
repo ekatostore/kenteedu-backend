@@ -23,11 +23,7 @@ def number(value):
     return None if value is None else float(value)
 
 
-# --- assessments --------------------------------------------------------------------------------
-
-
 def assessment_data(row: dict, *, account=None) -> dict:
-    """`can_change`: admins change any assessment; a teacher only the ones they set."""
     a = row["assessment"]
     can_change = account is None or (
         account.role.data_scope == "all" or a.created_by_id == account.user_id
@@ -88,9 +84,6 @@ class AssessmentUpdateSerializer(AssessmentInputSerializer):
     term = None
 
 
-# --- gradebook ----------------------------------------------------------------------------------
-
-
 class SheetQuerySerializer(serializers.Serializer):
     school_class = PublicId(SchoolClass.objects.all())
     subject = PublicId(Subject.objects.all())
@@ -102,8 +95,6 @@ class ScoreInputSerializer(serializers.Serializer):
     assessment = PublicId(Assessment.objects.all())
     value = serializers.FloatField(allow_null=True, required=False, min_value=0)
     mark = serializers.ChoiceField(["", *rules.MARKS], default="", allow_blank=True)
-    # Offline sync (P1): the cell as the app last saw it. If someone else has changed it since,
-    # this cell isn't saved and comes back in "conflicts". Leave both out to just save.
     base_value = serializers.FloatField(allow_null=True, required=False, min_value=0)
     base_mark = serializers.ChoiceField(["", *rules.MARKS], required=False, allow_blank=True)
 
@@ -196,9 +187,6 @@ def gradebook_data(data: dict, *, can_edit: bool) -> dict:
     }
 
 
-# --- approval -----------------------------------------------------------------------------------
-
-
 class ApproveSerializer(serializers.Serializer):
     sheets = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=500)
 
@@ -235,9 +223,6 @@ def approval_row(row: dict) -> dict:
         "average": figures["average"] if figures else None,
         "flags": flags,
     }
-
-
-# --- report cards -------------------------------------------------------------------------------
 
 
 class ReportCardInputSerializer(serializers.Serializer):
@@ -301,9 +286,6 @@ class ReportSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = ReportSettings
         fields = ["head_title", "head_name", "show_positions", "show_attendance"]
-
-
-# --- exam timetable -----------------------------------------------------------------------------
 
 
 class PaperInputSerializer(serializers.Serializer):

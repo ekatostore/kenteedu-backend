@@ -1,6 +1,3 @@
-"""What the billing services share: who to bill, the invoice history, audit events, and
-sending messages from the platform (never a school's message log)."""
-
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -12,7 +9,6 @@ from ..models import BillingProfile, Invoice, InvoiceEvent
 
 
 def as_school(school):
-    """The platform School record, given it or a request's SchoolRoute."""
     from apps.tenancy.models import School
 
     if isinstance(school, School):
@@ -21,14 +17,12 @@ def as_school(school):
 
 
 def profile(school) -> BillingProfile:
-    """The school's billing details (unsaved defaults if it has none yet)."""
     school = as_school(school)
     found = BillingProfile.objects.filter(school_id=school.pk).first()
     return found or BillingProfile(school=school)
 
 
 def contact(school) -> dict:
-    """Where invoices, reminders and receipts go: the billing contact, or the school."""
     school = as_school(school)
     details = profile(school)
     return {
@@ -68,7 +62,6 @@ def audit(
     request=None,
     metadata=None,
 ) -> None:
-    """Platform audit log (screen 02/17), even from a school's request."""
     from apps.audit.services import record_event
 
     with use_platform_database():
@@ -97,5 +90,4 @@ def amount_text(value) -> str:
 
 
 def after_commit(func) -> None:
-    """Platform-database on_commit."""
     transaction.on_commit(func, using="default")

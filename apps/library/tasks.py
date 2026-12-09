@@ -1,5 +1,3 @@
-"""Library background job: overdue reminders."""
-
 import logging
 
 from celery import shared_task
@@ -11,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def remind_overdue_books() -> int:
-    """Celery beat, every morning, for schools with the Library on."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -27,6 +24,6 @@ def remind_overdue_books() -> int:
         try:
             with school_scope(pk) as school:
                 told += services.remind_overdue(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Library reminders failed for school %s", pk)
     return told

@@ -1,11 +1,3 @@
-"""Keeping the audit log for AUDIT_RETENTION_YEARS (7), as the console promises.
-
-Once a month, each database's events older than that are written out, a calendar month per
-file (JSON lines, gzipped, encrypted like backups) to backup storage under
-audit/<database>/<YYYY-MM>.jsonl.gz.kebk, and only then deleted. Nothing is deleted unless
-its file is safely stored first.
-"""
-
 import gzip
 import json
 import logging
@@ -43,7 +35,7 @@ def cutoff(now: datetime | None = None) -> datetime:
     years = settings.AUDIT_RETENTION_YEARS
     try:
         return now.replace(year=now.year - years)
-    except ValueError:  # 29 February
+    except ValueError:
         return now.replace(year=now.year - years, day=28)
 
 
@@ -52,7 +44,6 @@ def _key(database: str, month: datetime) -> str:
 
 
 def archive_old_events(database: str, *, now: datetime | None = None) -> int:
-    """For the database currently in use (platform, or a school in school_scope)."""
     old = AuditEvent.objects.filter(occurred_at__lt=cutoff(now))
     months = sorted(
         {m for m in old.annotate(month=TruncMonth("occurred_at")).values_list("month", flat=True)}
@@ -76,7 +67,6 @@ def archive_old_events(database: str, *, now: datetime | None = None) -> int:
             store.put(key, sealed)
             if store.size(key) != os.path.getsize(sealed):
                 raise storage.StorageError(f"{key} didn’t store correctly; nothing deleted.")
-        # QuerySet.delete skips AuditEvent.delete (which refuses single deletes on purpose).
         for start in range(0, len(ids), 5000):
             AuditEvent.objects.filter(id__in=ids[start : start + 5000]).delete()
         removed += len(ids)

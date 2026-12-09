@@ -1,16 +1,3 @@
-"""Disaster recovery: load a backup file into a new database, without needing the console
-or even the platform database.
-
-    python manage.py restore_backup --platform --into platform_restored ^
-        --key platform/2026/11/27/20261127T020000Z-scheduled-ab12cd34.kebk
-    python manage.py restore_backup --file C:\\Downloads\\backup.kebk --into tenant_northbridge_r9
-
-It creates the database on the primary server, loads the backup, checks it and brings it up
-to date, then tells you how to switch over. It never changes or drops an existing database.
-For an ordinary school restore, use the console instead (it switches the school over and
-can be undone).
-"""
-
 import re
 import shutil
 from types import SimpleNamespace
@@ -55,8 +42,6 @@ class Command(BaseCommand):
                 check_database_name(into)
             except InvalidName as error:
                 raise CommandError(f"{error} Use tenant_ then letters, digits or _.") from error
-        # Only the server's URL is needed, so this works even when the platform database is
-        # gone (point DATABASE_URL at any database on the server, e.g. "postgres").
         server = SimpleNamespace(url_env=server_env, __str__=lambda: server_env)
         if databases.exists_named(server, into):
             raise CommandError(f"The database {into} already exists. Choose another name.")

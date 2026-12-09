@@ -1,11 +1,3 @@
-"""Unsubscribe links and the list of addresses that don't get newsletters.
-
-Each copy carries a signed token naming the database ("s" school pk, or 0 for KenteEdu)
-and the recipient row, so the link works without signing in and can't be guessed. The link
-is on the API's own address, so it works whatever state the school's app is in, and it
-answers the one-click POST that Gmail and Yahoo send (RFC 8058).
-"""
-
 from django.core import signing
 from django.utils import timezone
 

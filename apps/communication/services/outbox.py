@@ -1,8 +1,3 @@
-"""Telling a student's primary guardian something with a template: a guardian with a portal
-account gets the channels they chose (and an in-app notice when there's an event for it);
-others get the SMS and, if they have an address, the email. Each message has a key, so the
-same thing is never sent twice."""
-
 from dataclasses import dataclass
 
 from apps.tenancy.context import on_commit

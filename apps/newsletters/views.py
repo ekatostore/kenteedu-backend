@@ -1,14 +1,3 @@
-"""Newsletters API.
-
-- /api/v1/newsletters/…          a school's newsletters (school addresses, `newsletters` permission)
-- /api/v1/console/newsletters/…  KenteEdu's newsletters to school admins (the console)
-- /api/v1/newsletters/images/<scope>/<id>/, unsubscribe/<token>/, resend/webhook/: public,
-  on the API's own address (emails link there).
-
-The two sets of views share the handlers below; they differ only in who may call them
-and which database (and sender) they work in.
-"""
-
 import json
 import logging
 
@@ -38,9 +27,6 @@ from .models import Newsletter, NewsletterImage, NewsletterRecipient, Unsubscrib
 logger = logging.getLogger(__name__)
 TAG = ["Newsletters"]
 STATUSES = [s for s, _ in Newsletter.Status.choices]
-
-
-# --- shared ----------------------------------------------------------------------------------
 
 
 def _iso(value):
@@ -91,8 +77,6 @@ def newsletter_data(newsletter: Newsletter, school, stats: dict | None, *, full:
 
 
 class NewsletterBase:
-    """What the school's and the console's views share. Subclasses say who's calling."""
-
     def sender_school(self):
         raise NotImplementedError
 
@@ -100,7 +84,7 @@ class NewsletterBase:
         return None
 
     def check_may_send(self) -> None:
-        """Whole-school staff only, for a school (the console's permission covers it)."""
+        pass
 
     def _newsletter(self, newsletter_id) -> Newsletter:
         found = (
@@ -343,8 +327,6 @@ class OptionsBase(NewsletterBase, APIView):
         )
 
 
-# --- a school's ----------------------------------------------------------------------------------
-
 VIEW, CREATE, EDIT, DELETE = (("newsletters", a) for a in ("view", "create", "edit", "delete"))
 BY_METHOD = {"GET": VIEW, "POST": CREATE, "PUT": EDIT, "DELETE": DELETE}
 
@@ -419,9 +401,6 @@ class SchoolOptions(SchoolSide, OptionsBase):
         }
 
 
-# --- KenteEdu's (the console) ------------------------------------------------------------------
-
-
 class ConsoleSide(ConsoleViewMixin):
     permission_required = {
         "GET": roles.NEWSLETTERS_VIEW,
@@ -489,12 +468,7 @@ class ConsoleOptions(ConsoleSide, OptionsBase):
         }
 
 
-# --- public: pictures, unsubscribing, Resend's webhook -----------------------------------------
-
-
 def image_view(request, scope: str, image_id):
-    """A picture in a sent email. Public: the id is random. Kept a year by browsers and mail
-    services (a picture never changes; a new upload gets a new id)."""
     try:
         with services.in_scope(scope):
             image = NewsletterImage.objects.filter(public_id=image_id).first()
@@ -511,14 +485,9 @@ def image_view(request, scope: str, image_id):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class UnsubscribeView(View):
-    """GET: a page asking to confirm (link checkers open links: they mustn't unsubscribe
-    anyone). POST: the button on that page, or the mail app's one-click unsubscribe."""
-
     def _page(self, request, context: dict, status_code: int = 200):
         context = {"product_name": settings.PRODUCT_NAME, **context}
         response = render(request, "newsletters/unsubscribe.html", context, status=status_code)
-        # The page is plain HTML with its own styles and two forms: nothing else may load or
-        # run, it can't be framed, and the signed link in its address is never sent on.
         response["Content-Security-Policy"] = (
             "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
             "frame-ancestors 'none'; base-uri 'none'"
@@ -552,7 +521,7 @@ class UnsubscribeView(View):
         try:
             with services.in_scope(scope) as school:
                 sender = services.identity.current(school)
-                if "t" in found:  # a test copy
+                if "t" in found:
                     if one_click:
                         return HttpResponse("This was a test.", content_type="text/plain")
                     return self._page(request, {"state": "test", "sender": sender.name})
@@ -586,8 +555,6 @@ class UnsubscribeView(View):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class ResendWebhookView(View):
-    """Resend → POST here for each event (sent, delivered, opened, clicked, bounced…)."""
-
     def post(self, request):
         if getattr(request, "school", None) is not None or not tracking.configured():
             return JsonResponse({"detail": "Not found."}, status=404)
@@ -604,6 +571,6 @@ class ResendWebhookView(View):
             result = tracking.handle(payload if isinstance(payload, dict) else {})
         except Exception:
             logger.exception("Newsletter webhook failed")
-            raise  # Resend tries again later
+            raise
         tracking.mark_seen(event_id)
         return JsonResponse({"ok": True, "result": result})

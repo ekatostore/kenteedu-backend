@@ -1,6 +1,3 @@
-"""Exams API against the test school database: assessments, the gradebook and its checks,
-approval, report cards (positions, publishing, PDFs, parents) and the exam timetable."""
-
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -28,8 +25,6 @@ GES = [
 
 @pytest.fixture
 def setup(classes, year, member):
-    """JHS 1A: Efua, Nii and Yaw; Maths (Mr Mensah, who is also class teacher) and English
-    (Ms Ofori); the GES scale (class 30, exam 70)."""
     scale = GradingScale.objects.create(
         name="GES Basic", class_score_weight=30, exam_weight=70, is_default=True
     )
@@ -148,16 +143,13 @@ def _submit(client, setup, assessments, table=FULL, code="MTH"):
     return submitted.json()
 
 
-# --- assessments --------------------------------------------------------------------------------
-
-
 def test_assessments_and_progress(admin, setup, assessments):
     listed = admin.get(f"{API}/assessments/").json()
     assert listed["weights"] == {"class": 30, "exam": 70}
     rows = {r["name"]: r for r in listed["results"]}
-    assert rows["Test 1"]["progress"] == {"scored": 0, "expected": 6}  # 3 students × 2 subjects
+    assert rows["Test 1"]["progress"] == {"scored": 0, "expected": 6}
     assert rows["Exam"]["status"] == "grading"
-    assert rows["Exam"]["classes_label"] == "All JHS"  # JHS 1A is the only JHS class
+    assert rows["Exam"]["classes_label"] == "All JHS"
     one = admin.post(
         f"{API}/assessments/",
         {
@@ -168,7 +160,7 @@ def test_assessments_and_progress(admin, setup, assessments):
         },
         format="json",
     )
-    assert one.status_code == 400  # "doesn't count" can't have a weight
+    assert one.status_code == 400
 
 
 def test_teachers_only_set_assessments_for_their_classes(setup, classes, sign_in):
@@ -202,8 +194,6 @@ def test_teachers_only_set_assessments_for_their_classes(setup, classes, sign_in
 
 
 def test_teachers_set_class_work_for_the_subjects_they_teach(admin, setup, sign_in):
-    """Ms Ofori teaches English in JHS 1A; Mr Mensah teaches Maths there and is its class
-    teacher. Exams stay with admins; nobody sets work for a subject they don't teach."""
     jhs = str(setup["class"].public_id)
     english = str(setup["subjects"]["ENG"].public_id)
     maths = str(setup["subjects"]["MTH"].public_id)
@@ -231,9 +221,8 @@ def test_teachers_set_class_work_for_the_subjects_they_teach(admin, setup, sign_
         "class_work_only"
     )
     assert post(ofori, component="exam", subject=english).status_code == 403
-    assert post(ofori).status_code == 400  # every subject: no
-    assert post(ofori, subject=maths).status_code == 403  # Maths isn't hers
-    # The class teacher doesn't set English work either: only its subject teacher does.
+    assert post(ofori).status_code == 400
+    assert post(ofori, subject=maths).status_code == 403
     assert post(sign_in(setup["accounts"]["Mensah"]), subject=english).status_code == 403
 
     made = post(ofori, subject=english, max_score=20)
@@ -251,11 +240,9 @@ def test_teachers_set_class_work_for_the_subjects_they_teach(admin, setup, sign_
     sheet = ofori.get(f"{API}/gradebook/", {"school_class": jhs, "subject": english}).json()
     assert test["id"] in [c["id"] for c in sheet["columns"]]
     assert sheet["can_edit"] is True
-    # Not her exam to change into one.
     changed = ofori.patch(f"{API}/assessments/{test['id']}/", {"component": "exam"}, format="json")
     assert changed.status_code == 403
 
-    # Once English is submitted, she can't add or reshape work for it (a new name is fine).
     GradeSheet.objects.create(
         term=term_for(),
         school_class=setup["class"],
@@ -277,12 +264,8 @@ def test_teachers_set_class_work_for_the_subjects_they_teach(admin, setup, sign_
         ).status_code
         == 200
     )
-    # She removes her own (no scores yet), never the exams office's.
     assert ofori.delete(f"{API}/assessments/{exam['id']}/").status_code == 403
     assert ofori.delete(f"{API}/assessments/{test['id']}/").status_code == 204
-
-
-# --- gradebook ----------------------------------------------------------------------------------
 
 
 def test_the_gradebook_works_out_totals_grades_and_warnings(setup, assessments, sign_in):
@@ -323,7 +306,7 @@ def test_the_gradebook_works_out_totals_grades_and_warnings(setup, assessments, 
         f"{API}/gradebook/", _scores(setup, assessments, fixed), format="json"
     ).json()
     yaw = next(r for r in body["rows"] if r["student"]["full_name"] == "Yaw Darko")
-    assert yaw["total"] == 20.0 and yaw["grade"] == "6"  # absent from the exam: 0
+    assert yaw["total"] == 20.0 and yaw["grade"] == "6"
     submitted = teacher.post(f"{API}/gradebook/submit/", _sheet(setup), format="json").json()
     assert submitted["sheet"]["status"] == "submitted" and submitted["can_edit"] is False
     locked = teacher.put(f"{API}/gradebook/", _scores(setup, assessments, FULL), format="json")
@@ -331,21 +314,17 @@ def test_the_gradebook_works_out_totals_grades_and_warnings(setup, assessments, 
 
 
 def test_only_the_subject_teacher_enters_scores(setup, assessments, sign_in):
-    """Ofori teaches English in JHS 1A; Mensah is its class teacher and teaches Maths."""
     ofori = sign_in(setup["accounts"]["Ofori"])
-    # Another subject's gradebook isn't hers to see, let alone change.
     assert ofori.get(f"{API}/gradebook/", _sheet(setup)).status_code == 403
     response = ofori.put(f"{API}/gradebook/", _scores(setup, assessments, FULL), format="json")
     assert response.status_code == 403
     assert ofori.get(f"{API}/gradebook/", _sheet(setup, "ENG")).json()["can_edit"] is True
     mine = ofori.get(f"{API}/gradebook/classes/").json()["results"]
     assert [r["subject"]["name"] for r in mine] == ["English Language"]
-    # The class teacher sees every subject of the class, and changes only their own.
     mensah = sign_in(setup["accounts"]["Mensah"])
     assert mensah.get(f"{API}/gradebook/", _sheet(setup, "ENG")).json()["can_edit"] is False
     theirs = mensah.get(f"{API}/gradebook/classes/").json()["results"]
     assert sorted(r["subject"]["name"] for r in theirs) == ["English Language", "Mathematics"]
-    # Report cards are the class teacher's: Ofori can't open the class's or a student's.
     jhs = str(setup["class"].public_id)
     listed = ofori.get(f"{API}/report-cards/", {"school_class": jhs})
     assert listed.status_code == 403 and listed.json()["code"] == "not_class_teacher"
@@ -381,9 +360,6 @@ def test_import_scores_from_a_spreadsheet(setup, assessments, sign_in):
     export = teacher.get(f"{API}/gradebook/export/", _sheet(setup))
     text = export.content.decode("utf-8-sig")
     assert "Test 1 /10" in text and "AB" in text
-
-
-# --- approval -----------------------------------------------------------------------------------
 
 
 def test_approval_send_back_and_approve(admin, setup, assessments, sign_in):
@@ -422,11 +398,8 @@ def test_approval_send_back_and_approve(admin, setup, assessments, sign_in):
     assert told.title == "Results approved · Mathematics · JHS 1A"
 
     reminded = admin.post(f"{API}/approval/remind/").json()
-    assert reminded == {"teachers": 1, "sheets": 1}  # Ms Ofori's English
+    assert reminded == {"teachers": 1, "sheets": 1}
     assert admin.post(f"{API}/approval/remind/").json() == {"teachers": 0, "sheets": 0}
-
-
-# --- report cards -------------------------------------------------------------------------------
 
 
 def _all_approved(admin, setup, assessments, sign_in):
@@ -464,7 +437,6 @@ def test_report_cards_positions_publishing_and_parents(
     assert head_only.status_code == 403
 
     card = admin.get(f"{API}/report-cards/{efua.public_id}/").json()
-    # Efua: (91 + 84) / 2 = 87.5; Nii: (77 + 93) / 2 = 85; Yaw: (60 + 50) / 2 = 55
     assert card["position"] == "1st of 3"
     assert card["average"] == 87.5
     assert [
@@ -524,9 +496,6 @@ def test_assessments_with_scores_cannot_be_deleted(admin, setup, assessments, si
     assert (exam["scored"], exam["students"]) == (3, 3)
 
 
-# --- exam timetable -----------------------------------------------------------------------------
-
-
 def test_exam_timetable_clash_check_and_publishing(
     admin, setup, assessments, year, member, sign_in, school
 ):
@@ -582,7 +551,6 @@ def test_exam_timetable_clash_check_and_publishing(
     teacher = sign_in(setup["accounts"]["Mensah"])
     assert teacher.post(f"{API}/assessments/{exam['id']}/publish-timetable/").status_code == 403
 
-    # Mr Mensah invigilates Maths: he's told what, when and where, and sees it in the app.
     def bells(name):
         return list(
             Notification.objects.filter(
@@ -599,7 +567,6 @@ def test_exam_timetable_clash_check_and_publishing(
     assert [p["subject"]["name"] for p in mine] == ["Mathematics"]
     assert bells("Ofori") == []
 
-    # A change after publishing tells the paper's invigilators (new and old) only.
     admin.patch(
         f"{API}/papers/{clash['paper']['id']}/",
         {"invigilators": [str(setup["staff"]["Ofori"].public_id)]},
@@ -608,15 +575,11 @@ def test_exam_timetable_clash_check_and_publishing(
     assert bells("Ofori")[-1].title == "Your invigilation changed · Exam"
     assert len(bells("Mensah")) == 1
 
-    # The morning of the exam: one reminder each.
     assert papers.remind_today(school, today=term.ends_on) == 2
     assert bells("Mensah")[-1].title == "Invigilating today · 08:00 Mathematics"
     papers.remind_today(school, today=term.ends_on)
     assert len(bells("Mensah")) == 2
     assert papers.remind_today(school, today=term.starts_on) == 0
-
-
-# --- offline sync (P1) ------------------------------------------------------------------------
 
 
 def test_offline_scores_keep_what_someone_else_entered(admin, setup, assessments, sign_in):
@@ -628,13 +591,11 @@ def test_offline_scores_keep_what_someone_else_entered(admin, setup, assessments
         {**_sheet(setup), "scores": [{"student": efua, "assessment": test1, "value": 6}]},
         format="json",
     )
-    # While the phone is offline, the head corrects Efua's score.
     admin.put(
         f"{API}/gradebook/",
         {**_sheet(setup), "scores": [{"student": efua, "assessment": test1, "value": 8}]},
         format="json",
     )
-    # The phone comes back with its changes, each with what it saw before.
     body = teacher.put(
         f"{API}/gradebook/",
         {
@@ -650,15 +611,12 @@ def test_offline_scores_keep_what_someone_else_entered(admin, setup, assessments
         (c["student_name"], c["yours"]["value"], c["theirs"]["value"]) for c in body["conflicts"]
     ] == [("Efua Boateng", 7, 8.0)]
     assert body["conflicts"][0]["by"] == "Ama Owusu"
-    # Nii's score had no conflict and was saved; Efua keeps the head's 8 until the teacher
-    # chooses "Keep mine" (sent without a base).
     again = teacher.put(
         f"{API}/gradebook/",
         {
             **_sheet(setup),
             "scores": [
                 {"student": efua, "assessment": test1, "value": 7},
-                # The same change sent twice is no conflict.
                 {"student": nii, "assessment": test1, "value": 5, "base_value": None},
             ],
         },

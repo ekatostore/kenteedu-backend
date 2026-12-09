@@ -1,10 +1,3 @@
-"""Who a newsletter is from, how it looks, and the public addresses in it.
-
-Two senders share everything else: a school (its newsletters live in its own database) and
-KenteEdu (the platform database, the console). `scope` names the database in the public
-addresses and in Resend's tags: "p" for the platform, "s<pk>" for a school.
-"""
-
 from dataclasses import dataclass
 from email.utils import formataddr, parseaddr
 
@@ -14,7 +7,7 @@ from django.utils.html import mark_safe
 
 from . import blocks as b
 
-UNSUBSCRIBE = "%%unsubscribe_url%%"  # replaced per person
+UNSUBSCRIBE = "%%unsubscribe_url%%"
 
 
 @dataclass(frozen=True)
@@ -26,7 +19,7 @@ class Sender:
     colour: str
     accent: str
     logo_url: str
-    footer: str  # the address and phone line
+    footer: str
 
     @property
     def from_email(self) -> str:
@@ -39,7 +32,6 @@ def api_url(path: str) -> str:
 
 
 def for_school(school) -> Sender:
-    """school: the SchoolRoute of a request or the School of school_scope()."""
     from apps.access.services.common import school_url
     from apps.school.models import SchoolLogo, SchoolProfile
 
@@ -118,8 +110,6 @@ def look(sender: Sender, content: list[dict]) -> b.Look:
 
 @dataclass(frozen=True)
 class Rendered:
-    """One newsletter drawn for one kind of reader, with UNSUBSCRIBE still to fill in."""
-
     subject: str
     html: str
     text: str

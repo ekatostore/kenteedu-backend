@@ -1,6 +1,3 @@
-"""Hostel against the test school database: hostels and rooms, beds and moves, exeats and
-what families hear, the nightly roll call, and the boarding fee by hostel."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -26,9 +23,6 @@ FATHER = "+233244333444"
 
 @pytest.fixture
 def setup(school, classes, year, member):
-    """Hostel on (with Fees). Efua and Ama (girls; Efua's mother has the app) and Kofi (a
-    boy; his father hasn't) in JHS 1A. Mrs Mensah, a teacher, is housemistress of the girls'
-    hostel; Mr Asare teaches but runs no hostel; the admin runs the hostels."""
     school.allowed_modules = [*school.allowed_modules, "hostel"]
     school.save(update_fields=["allowed_modules"])
     cache.clear()
@@ -114,12 +108,10 @@ def test_hostels_rooms_beds_and_moves(setup, sign_in):
     )
     assert _bed(admin, setup, girls, "Ama", room=1, bed="2").status_code == 201
 
-    # A hostel with a girl in it can't become a boys' hostel, nor be deleted.
     changed = admin.patch(f"{API}/hostels/{girls['id']}/", {"gender": "male"}, format="json")
     assert changed.json()["code"] == "has_boarders"
     assert admin.delete(f"{API}/hostels/{girls['id']}/").json()["code"] == "has_boarders"
 
-    # Moving to another hostel ends the old stay (last night) and starts a new one.
     mixed = _hostel(admin, setup, name="Annex", gender="mixed", master=None, fee=None)
     ama = Boarder.objects.get(student=setup["students"]["Ama"])
     Boarder.objects.filter(pk=ama.pk).update(starts_on=timezone.localdate() - timedelta(days=10))
@@ -127,15 +119,12 @@ def test_hostels_rooms_beds_and_moves(setup, sign_in):
     assert moved.json()["hostel"]["name"] == "Annex" and moved.json()["room"] is None
     assert Boarder.objects.filter(student=setup["students"]["Ama"]).count() == 2
 
-    # A room that's removed leaves its boarders in the hostel without a room.
     keep = girls["rooms"][1]
     admin.patch(f"{API}/hostels/{girls['id']}/", {"rooms": [keep]}, format="json")
     detail = admin.get(f"{API}/hostels/{girls['id']}/").json()
     assert [r["name"] for r in detail["rooms"]] == ["Room 2"]
     assert [b["room"] for b in detail["boarder_list"]] == [None]
 
-    # The housemistress sees her hostel only; another teacher sees none; the parent sees
-    # her child's boarding.
     mistress = sign_in(setup["accounts"]["mistress"])
     hostels = mistress.get(f"{API}/").json()["hostels"]
     assert [h["name"] for h in hostels] == ["Yaa Asantewaa House"] and hostels[0]["on_staff"]
@@ -178,7 +167,6 @@ def test_exeats_and_what_families_hear(setup, sign_in, school, sms_outbox):
     assert [t.recipients for t in sms_outbox[before:]] == [[MOTHER]]
     assert mistress.post(f"{API}/exeats/{exeat['id']}/cancel/").status_code == 409
 
-    # Not back on time: the family, the housemistress and the office are told, once.
     Exeat.objects.filter(public_id=exeat["id"]).update(due_back_at=now - timedelta(minutes=5))
     assert services.flag_late(school) == 1
     assert services.flag_late(school) == 0
@@ -213,7 +201,6 @@ def test_the_nightly_roll_call(setup, sign_in, school):
     _bed(admin, setup, girls, "Efua")
     _bed(admin, setup, girls, "Ama", room=1)
     efua, ama = setup["students"]["Efua"], setup["students"]["Ama"]
-    # Efua left on exeat this morning.
     Exeat.objects.create(
         student=efua,
         hostel_id=Boarder.objects.get(student=efua).hostel_id,
@@ -229,7 +216,7 @@ def test_the_nightly_roll_call(setup, sign_in, school):
         ("Ama Boateng", False),
     ]
     teacher = sign_in(setup["accounts"]["teacher"])
-    assert teacher.get(url).status_code == 404  # not a hostel they can see
+    assert teacher.get(url).status_code == 404
 
     half = mistress.put(
         url,
@@ -287,9 +274,9 @@ def test_boarders_pay_their_hostels_fee(setup, sign_in, year, classes):
     bills = {b.student.first_name: b for b in invoices.plan(term, structure, hostel=True)}
     totals = {name: sum(line.amount for line in bill.lines) for name, bill in bills.items()}
     assert totals == {
-        "Efua": Decimal("2200.00"),  # her hostel's fee
-        "Kofi": Decimal("1900.00"),  # the Annex has no fee: the structure's amount
-        "Ama": Decimal("1000.00"),  # a day student
+        "Efua": Decimal("2200.00"),
+        "Kofi": Decimal("1900.00"),
+        "Ama": Decimal("1000.00"),
     }
     off = {b.student.first_name: b for b in invoices.plan(term, structure, hostel=False)}
     assert sum(line.amount for line in off["Efua"].lines) == Decimal("1000.00")

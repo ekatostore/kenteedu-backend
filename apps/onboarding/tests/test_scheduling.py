@@ -20,7 +20,7 @@ def check(**overrides):
 
 def test_a_normal_morning_slot_is_fine():
     check()
-    check(start=time(16, 0), duration_minutes=60)  # ends exactly at 17:00
+    check(start=time(16, 0), duration_minutes=60)
 
 
 @pytest.mark.parametrize(
@@ -29,7 +29,7 @@ def test_a_normal_morning_slot_is_fine():
         ({"duration_minutes": 20}, "duration_minutes"),
         ({"day": date(2026, 11, 25)}, "date"),
         ({"day": date(2027, 6, 1)}, "date"),
-        ({"day": date(2026, 11, 28)}, "date"),  # Saturday
+        ({"day": date(2026, 11, 28)}, "date"),
         ({"start": time(9, 10)}, "start_time"),
         ({"start": time(7, 45)}, "start_time"),
         ({"start": time(16, 30), "duration_minutes": 45}, "start_time"),
@@ -52,5 +52,5 @@ def test_overlaps():
         return Slot(datetime(2026, 11, 30, h1, m1), datetime(2026, 11, 30, h2, m2))
 
     assert overlaps(slot(9, 0, 9, 30), slot(9, 15, 9, 45))
-    assert not overlaps(slot(9, 0, 9, 30), slot(9, 30, 10, 0))  # back to back is fine
+    assert not overlaps(slot(9, 0, 9, 30), slot(9, 30, 10, 0))
     assert overlaps(slot(9, 0, 11, 0), slot(9, 30, 10, 0))

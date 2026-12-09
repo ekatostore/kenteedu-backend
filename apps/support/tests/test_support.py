@@ -1,6 +1,3 @@
-"""Support sign-in end to end, the admin password reset, the Usage card and extending a
-trial or grace period."""
-
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
@@ -45,7 +42,6 @@ def test_ask_approve_look_and_end(school, member, sign_in, billing_console):
     assert session["status"] == "requested"
     note = Notification.objects.get(recipient=admin.user)
     assert note.link == "/settings/support-access"
-    # Asking again returns the same request.
     again = staff.post(f"{_base(school)}/support/", {"reason": "Again please"}, format="json")
     assert again.json()["id"] == session["id"]
     not_yet = staff.post(f"{_base(school)}/support/{session['id']}/open/")
@@ -68,23 +64,20 @@ def test_ask_approve_look_and_end(school, member, sign_in, billing_console):
     assert me["role"]["kind"] == "support"
     assert me["permissions"]["students"] == ["view"]
 
-    # View only.
     assert browser.get("/api/v1/students/").status_code == 200
     refused = browser.post("/api/v1/announcements/", {"title": "x"}, format="json")
     assert refused.status_code == 403 and refused.json()["code"] == "support_view_only"
-    # A link works once.
     used = SchoolClient().post(
         "/api/v1/auth/support/enter/", {"ticket": _ticket(url)}, format="json"
     )
     assert used.json()["code"] == "invalid_support_link"
-    # The school's users don't include support.
     users = office.get("/api/v1/settings/users/").json()["results"]
     assert not any("KenteEdu support" in u["full_name"] for u in users)
 
     ended = office.post(f"/api/v1/settings/support-access/{session['id']}/end/")
     assert ended.json()["status"] == "ended" and ended.json()["ended_by"] == "Ama Owusu"
     assert browser.get("/api/v1/me/").status_code in (401, 403)
-    assert not _support_accounts().exists()  # hidden again
+    assert not _support_accounts().exists()
     with use_platform_database():
         actions = set(AuditEvent.objects.values_list("action", flat=True))
     assert {
@@ -152,11 +145,11 @@ def test_reset_an_admins_password(school, member, sign_in, billing_console, mail
     staff, _ = billing_console("support")
     admins = staff.get(f"{_base(school)}/admins/").json()
     assert [a["full_name"] for a in admins["admins"]] == ["Ama Owusu"]
-    with TestCase.captureOnCommitCallbacks(using=ALIAS, execute=True):  # the school's mail
+    with TestCase.captureOnCommitCallbacks(using=ALIAS, execute=True):
         sent = staff.post(f"{_base(school)}/admins/{admin.public_id}/reset-password/")
     assert sent.json() == {"sent_by": ["email"]}
     admin.refresh_from_db()
-    assert admin.credentials_version == version + 1  # signed out everywhere
+    assert admin.credentials_version == version + 1
     assert PasswordResetLink.objects.filter(user=admin.user, used_at__isnull=True).exists()
     assert any("reset-password?token=" in m.body for m in mailoutbox)
     assert (

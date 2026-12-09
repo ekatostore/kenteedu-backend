@@ -1,6 +1,3 @@
-"""Backup jobs. Nightly backups fan out one job per database, so one slow or failing school
-doesn't hold up the others, and each is retried on its own."""
-
 import logging
 
 from celery import shared_task
@@ -14,8 +11,6 @@ from . import jobs, storage
 from .models import Backup, Restore
 
 logger = logging.getLogger(__name__)
-# Not acks_late: Redis hands an unacknowledged job to another worker after an hour, which
-# would run a long backup twice. A job lost to a crash is marked failed by housekeeping.
 LONG = {"soft_time_limit": 3 * 3600, "time_limit": 3 * 3600 + 300}
 
 
@@ -25,7 +20,6 @@ def _user(pk):
 
 @shared_task
 def nightly() -> int:
-    """Celery beat, 02:00: the platform database, then every school's."""
     if not storage.configured():
         logger.warning("Backups aren't set up (BACKUP_STORAGE / BACKUP_ENCRYPTION_KEY).")
         return 0
@@ -48,7 +42,7 @@ def backup_database(school_pk: int | None, kind: str, user_pk: int | None = None
         return None
     try:
         backup = jobs.start_backup(school=school, kind=kind, by=_user(user_pk))
-    except Exception as error:  # busy, or not set up: nothing to retry
+    except Exception as error:
         logger.warning("Backup of %s skipped: %s", school or "platform", error)
         return None
     return jobs.run_backup(backup).pk
@@ -56,7 +50,6 @@ def backup_database(school_pk: int | None, kind: str, user_pk: int | None = None
 
 @shared_task(**LONG)
 def run_backup(backup_pk: int) -> None:
-    """A backup the console started (its record already exists)."""
     backup = Backup.objects.select_related("school__database_server").get(pk=backup_pk)
     if backup.status == Backup.Status.RUNNING and backup.finished_at is None:
         jobs.run_backup(backup)
@@ -81,7 +74,6 @@ def archive_school(school_pk: int, user_pk: int | None = None) -> None:
 
 @shared_task(**LONG)
 def restore_drill() -> int | None:
-    """Celery beat, Sundays: restore the least recently checked backup, check it, drop it."""
     if not storage.configured():
         return None
     drill = jobs.drill()
@@ -90,7 +82,6 @@ def restore_drill() -> int | None:
 
 @shared_task(soft_time_limit=1800, time_limit=1900)
 def housekeeping() -> dict:
-    """Celery beat, daily: retention, databases left by restores, jobs that died."""
     stale = timezone.now() - jobs.STALE_AFTER
     dead_backups = Backup.objects.filter(status=Backup.Status.RUNNING, started_at__lt=stale)
     dead = dead_backups.update(
@@ -107,7 +98,6 @@ def housekeeping() -> dict:
         restore.save()
         school = restore.school
         if school and school.database_status == statuses.DB_RESTORING:
-            # The switch never happened, so the school's own database is untouched.
             school.database_status = statuses.DB_HEALTHY
             school.save(update_fields=["database_status", "updated_at"])
         jobs._notify_failure("A restore stopped without finishing", restore.error, target=school)
@@ -119,7 +109,6 @@ def housekeeping() -> dict:
 
 @shared_task(soft_time_limit=3600, time_limit=3700)
 def audit_retention() -> int:
-    """Celery beat, monthly: audit events older than 7 years go to storage, then away."""
     from apps.tenancy.scope import school_scope
 
     from .audit_retention import archive_old_events

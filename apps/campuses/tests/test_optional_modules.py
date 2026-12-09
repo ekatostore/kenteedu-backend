@@ -1,7 +1,3 @@
-"""G4: Multi-Campus limits in the optional modules' office views. The catalogue, routes,
-hostels and stock stay the school's; the records about people follow the campuses in force
-(a campus-limited office, or the switcher)."""
-
 from datetime import timedelta
 
 import pytest
@@ -57,7 +53,7 @@ def _records(modules, year):
 
 def test_the_office_sees_its_campus_in_the_optional_modules(modules, sign_in, classes, year):
     admin = sign_in(modules["accounts"]["admin"])
-    _, kasoa = _campuses(admin, classes)  # Efua (JHS 1A) is at Kasoa, Kofi at Main
+    _, kasoa = _campuses(admin, classes)
     _records(modules, year)
 
     def names(path, key="results"):
@@ -65,7 +61,7 @@ def test_the_office_sees_its_campus_in_the_optional_modules(modules, sign_in, cl
         return sorted(r["student"]["full_name"] for r in rows if r.get("student"))
 
     assert names("/api/v1/discipline/") == ["Efua Boateng", "Kofi Boateng"]
-    admin.cookies["campus"] = kasoa["id"]  # the switcher
+    admin.cookies["campus"] = kasoa["id"]
     assert names("/api/v1/discipline/") == ["Efua Boateng"]
     assert names("/api/v1/health/visits/") == ["Efua Boateng"]
     assert len(admin.get("/api/v1/library/loans/").json()["results"]) == 1
@@ -78,7 +74,7 @@ def test_records_about_nobody_stay(modules, classes, sign_in, year):
     admin = sign_in(admin_account)
     _, kasoa = _campuses(admin, classes)
     _records(modules, year)
-    teacher = Staff.objects.get(staff_id="ST-10")  # works school-wide (no campus limit)
+    teacher = Staff.objects.get(staff_id="ST-10")
     book = Book.objects.get()
     Loan.objects.create(
         copy=Copy.objects.create(book=book, accession_number="LIB-00009"),

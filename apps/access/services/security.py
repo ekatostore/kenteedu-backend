@@ -1,5 +1,3 @@
-"""My profile & account security (Settings → My profile, screen 10)."""
-
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -30,7 +28,6 @@ def _check_current(account: SchoolAccount, current_password: str) -> None:
 
 
 def update_profile(request, account: SchoolAccount, data: dict) -> SchoolAccount:
-    """Name and display title freely; email and phone need the current password."""
     user = account.user
     changes = []
     email = data.get("email", user.email)
@@ -66,7 +63,6 @@ def update_profile(request, account: SchoolAccount, data: dict) -> SchoolAccount
             if (phone or None) != (user.phone or None):
                 changes.append("phone")
                 if account.two_step_method == SchoolAccount.TwoStep.SMS:
-                    # A new number has to be confirmed before codes go to it.
                     account.two_step_method = SchoolAccount.TwoStep.OFF
                     account.phone_verified_at = None
             user.email = email or None
@@ -91,7 +87,6 @@ def update_profile(request, account: SchoolAccount, data: dict) -> SchoolAccount
 def change_password(
     request, account: SchoolAccount, *, current_password: str, new_password: str, confirm: str
 ) -> None:
-    """Signs out every other device (this one stays signed in)."""
     _check_current(account, current_password)
     passwords.validate(new_password, confirm=confirm, user=account.user)
     with atomic():
@@ -105,8 +100,6 @@ def change_password(
             request=http(request),
         )
         notify_password_changed(_school(request), account)
-    # Django ties each session to the password hash: keep this one valid (it also gives the
-    # session a new key, so move this device's row with it).
     from django.contrib.auth import update_session_auth_hash
 
     from ..models import DeviceSession
@@ -121,9 +114,6 @@ def change_password(
 
 def _school(request):
     return http(request).school
-
-
-# --- two-step verification --------------------------------------------------------------------
 
 
 def _required_reason(account: SchoolAccount) -> str:
@@ -143,7 +133,6 @@ def two_step_state(account: SchoolAccount) -> dict:
         "method": account.two_step_method or None,
         "required": account.two_step_enforced,
         "required_reason": _required_reason(account),
-        # Signed in without it, but it's required and there's no phone for SMS.
         "setup_required": account.two_step_enforced and not account.two_step_on and not phone,
         "sms_to": mask_ghana_phone(phone) if phone else None,
         "authenticator_ready": account.authenticator_ready,
@@ -184,7 +173,6 @@ def confirm_sms(request, account: SchoolAccount, *, code: str) -> SchoolAccount:
 
 
 def start_authenticator(request, account: SchoolAccount) -> dict:
-    """A new secret to scan. It only takes effect after confirm_authenticator()."""
     secret = totp.new_secret()
     http(request).session[SETUP_SECRET_KEY] = secret
     label = account.user.email or account.user.phone or account.user.full_name

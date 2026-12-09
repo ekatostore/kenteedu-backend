@@ -1,12 +1,3 @@
-"""Headers every API answer carries (security review, 3 Dec 2026).
-
-- Cache-Control: no-store, unless the view chose otherwise (the logo, newsletter pictures and
-  photos do). API answers hold school data: a shared computer's browser, or a proxy on the
-  way, must not keep them.
-- A Content-Security-Policy on JSON that allows nothing: if an answer is ever opened as a
-  page, it can't run, load or be framed.
-"""
-
 API_PREFIX = "/api/"
 LOCKED_DOWN = "default-src 'none'; frame-ancestors 'none'"
 

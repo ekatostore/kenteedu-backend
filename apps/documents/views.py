@@ -1,5 +1,3 @@
-"""Documents API (school addresses; the optional Documents module)."""
-
 from datetime import timedelta
 
 from django.conf import settings
@@ -197,7 +195,6 @@ class DownloadView(SchoolViewMixin, APIView):
         if link:
             return HttpResponseRedirect(link)
         response = HttpResponse(content, content_type=document.content_type)
-        # Only PDFs and pictures open in the browser; anything else is always saved.
         inline = request.query_params.get("view") == "1" and document.content_type in VIEWABLE
         return set_download(response, document.filename, inline=inline)
 

@@ -1,5 +1,3 @@
-"""Rules for booking demos (screen 16). Pure Python."""
-
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -25,7 +23,6 @@ class Slot:
 def check_slot(
     *, day: date, start: time, duration_minutes: int, today: date, now_time: time | None = None
 ) -> None:
-    """Raise SlotError(field, message) if the demo can't be booked at this time."""
     if duration_minutes not in DURATIONS:
         raise SlotError("duration_minutes", "Choose 30 minutes, 45 minutes or 1 hour.")
     if day < today:

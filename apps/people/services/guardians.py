@@ -1,6 +1,3 @@
-"""Parents & guardians (screen 05/06): one record per phone number, shared by siblings,
-linked to students with a relationship, and invited to the parent portal by SMS."""
-
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -16,7 +13,6 @@ GUARDIAN_FIELDS = ("full_name", "phone", "email", "occupation", "address")
 
 
 def find_or_create(values: dict, *, by=None) -> tuple[Guardian, bool]:
-    """Siblings share guardians: the same phone number is the same guardian."""
     existing = Guardian.objects.filter(phone=values["phone"]).first()
     if existing is not None:
         for field in ("email", "occupation", "address"):
@@ -28,8 +24,6 @@ def find_or_create(values: dict, *, by=None) -> tuple[Guardian, bool]:
 
 
 def attach(student, link: dict, *, by=None, request=None) -> StudentGuardian:
-    """link: {guardian (existing) | new: {...}, relationship, is_primary, can_pick_up,
-    receives_invoices, invite_to_portal}."""
     guardian = link.get("guardian")
     if guardian is None:
         guardian, _ = find_or_create(link["new"], by=by)
@@ -129,11 +123,9 @@ def update(guardian: Guardian, data: dict, *, by=None, request=None) -> Guardian
 
 
 def invite(guardian: Guardian, *, school, by=None, request=None) -> SchoolAccount:
-    """A parent-portal account, invited by SMS (and email if they have one)."""
     account = guardian.account
     if account is not None:
         if account.status == SchoolAccount.Status.SUSPENDED:
-            # Back for a child who returned or a new sibling: portal access again.
             SchoolAccount.objects.filter(pk=account.pk).update(
                 status=SchoolAccount.Status.ACTIVE
                 if account.user.has_usable_password()
@@ -146,7 +138,7 @@ def invite(guardian: Guardian, *, school, by=None, request=None) -> SchoolAccoun
             invitations.resend(school, account, by=by, request=request)
         return account
     existing = SchoolAccount.objects.filter(user__phone=guardian.phone).first()
-    if existing is not None:  # e.g. a teacher who is also a parent
+    if existing is not None:
         Guardian.objects.filter(pk=guardian.pk).update(account=existing)
         return existing
     role = Role.objects.get(key="parent")
@@ -175,7 +167,6 @@ def invite_many(guardians, *, school, by=None, request=None) -> dict:
 
 
 def end_portal_access_for_leaver(student, *, by=None) -> None:
-    """Guardians lose the portal when they have no other active child here."""
     from ..models import Student
 
     for link in student.guardian_links.select_related("guardian__account"):

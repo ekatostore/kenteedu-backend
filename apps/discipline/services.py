@@ -1,17 +1,3 @@
-"""Discipline: recording incidents, the action taken, sharing with parents, the incident
-types a school uses, and the term's figures.
-
-Who does what:
-- Anyone whose role can create discipline records (teachers by default) records an incident
-  for students they can see, with a minor action (warning, counselling, detention, work duty).
-- The discipline office (whole-school staff whose role can edit discipline: the head, the
-  discipline master, admins) sees every record, sets any action (parents called in,
-  suspension, exclusion), resolves records, shares them with parents and keeps the types.
-- A class teacher sees the records of their class's students; anyone sees what they reported.
-- Parents see their children's records once shared. A suspension or exclusion is always
-  shared, and the family is told (an SMS to the primary guardian if nobody can sign in).
-"""
-
 import uuid
 from datetime import date
 
@@ -71,11 +57,7 @@ def short(day: date) -> str:
     return f"{day.day} {day:%b %Y}"
 
 
-# --- who -------------------------------------------------------------------------------------
-
-
 def manages(account) -> bool:
-    """The discipline office: whole-school staff whose role can edit discipline records."""
     whole = account.role.data_scope == "all" or account.role.is_system
     return whole and "edit" in account.permission_map().get("discipline", [])
 
@@ -86,7 +68,6 @@ def visible(account):
     )
     scope = account.role.data_scope
     if scope == "all" or account.role.is_system:
-        # Multi-Campus (G4): the campuses in force (a campus-limited office, or the switcher).
         return limit_students(account, queryset, "student")
     if scope == "own_classes":
         return queryset.filter(Q(student__in=students_led_by(account)) | Q(reported_by=account))
@@ -103,9 +84,6 @@ def can_change(account, incident: Incident) -> bool:
         and incident.status == Incident.Status.OPEN
         and "edit" in account.permission_map().get("discipline", [])
     )
-
-
-# --- incident types ---------------------------------------------------------------------------
 
 
 def ensure_types() -> None:
@@ -127,7 +105,7 @@ def types(*, include_off: bool = False):
 def save_type(data: dict, *, kind: IncidentType | None = None, account, request=None):
     if not manages(account):
         raise denied("The discipline office keeps the list of incident types.")
-    ensure_types()  # the defaults first, or a type added first would stop them being made
+    ensure_types()
     name = data.get("name", kind.name if kind else "").strip()
     if not name:
         raise ApiError("Give the type a name.", code="invalid", extra={"name": ["Required."]})
@@ -152,7 +130,6 @@ def save_type(data: dict, *, kind: IncidentType | None = None, account, request=
 
 
 def delete_type(kind: IncidentType, *, account, request=None) -> str:
-    """Delete an unused type; a type already used is switched off instead."""
     if not manages(account):
         raise denied("The discipline office keeps the list of incident types.")
     with atomic():
@@ -171,9 +148,6 @@ def delete_type(kind: IncidentType, *, account, request=None) -> str:
             request=request,
         )
     return outcome
-
-
-# --- recording ----------------------------------------------------------------------------------
 
 
 def _check(account, values: dict, *, incident: Incident | None = None) -> None:
@@ -216,7 +190,6 @@ def _term_for(day: date):
 
 
 def record(account, students, values: dict, *, school=None, request=None) -> list[Incident]:
-    """One record per student (a shared `batch` when there are several)."""
     _check(account, values)
     allowed = set(students_for(account).values_list("pk", flat=True))
     others = [s.full_name for s in students if s.pk not in allowed]
@@ -301,8 +274,6 @@ def delete(account, incident: Incident, *, request=None) -> None:
 
 
 def _tell_family(school, incident: Incident) -> None:
-    """Once, when a record is first shared: the guardians with an account in the app (and
-    an SMS to the primary guardian for a suspension or exclusion)."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import DISCIPLINE_SHARED
 
@@ -337,9 +308,6 @@ def _tell_family(school, incident: Incident) -> None:
     if told:
         Incident.objects.filter(pk=incident.pk).update(parents_told_at=timezone.now())
         incident.parents_told_at = timezone.now()
-
-
-# --- figures ------------------------------------------------------------------------------------
 
 
 def summary(queryset) -> dict:

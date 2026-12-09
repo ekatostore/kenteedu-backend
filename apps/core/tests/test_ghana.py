@@ -55,5 +55,5 @@ def test_dates_without_leading_zeros_on_every_platform():
 
 
 def test_weekends():
-    assert is_weekend(date(2026, 11, 28))  # Saturday
-    assert not is_weekend(date(2026, 11, 30))  # Monday
+    assert is_weekend(date(2026, 11, 28))
+    assert not is_weekend(date(2026, 11, 30))

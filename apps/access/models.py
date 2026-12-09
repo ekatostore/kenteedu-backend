@@ -1,10 +1,3 @@
-"""School accounts: who can sign in to a school, with which role. Lives in each school's
-own database (TENANT_APP_LABELS), next to that school's users and sessions.
-
-A person is a User (apps.accounts, shared) plus a SchoolAccount here: the role, the
-account's status, two-step verification and sign-in safety (lockout, sessions).
-"""
-
 from datetime import timedelta
 
 from django.conf import settings
@@ -21,9 +14,6 @@ LOCKOUT_MINUTES = 15
 
 
 class Role(BaseModel):
-    """A role on Settings → Roles & permissions. The defaults (apps.access.permissions)
-    are created when the school is set up; schools add their own."""
-
     key = models.SlugField(max_length=40, unique=True)
     name = models.CharField(max_length=60)
     description = models.CharField(max_length=200, blank=True)
@@ -31,13 +21,12 @@ class Role(BaseModel):
     data_scope = models.CharField(
         max_length=20, choices=list(catalogue.DATA_SCOPES.items()), default="all"
     )
-    kind = models.CharField(max_length=10, default="staff")  # staff, parent or student
-    module = models.CharField(max_length=20, blank=True)  # badge: the optional module it's for
+    kind = models.CharField(max_length=10, default="staff")
+    module = models.CharField(max_length=20, blank=True)
     is_system = models.BooleanField(default=False)
     is_protected = models.BooleanField(default=False)
     requires_two_step = models.BooleanField(default=False)
     position = models.PositiveSmallIntegerField(default=100)
-    # The modules of permissions.ADDED_LATER this role has been offered (see ensure_defaults).
     offered = models.JSONField(default=list, blank=True)
 
     class Meta:
@@ -55,9 +44,6 @@ class Role(BaseModel):
 
     @classmethod
     def ensure_defaults(cls) -> int:
-        """Create any missing default role, and offer existing ones the modules added since
-        (permissions.ADDED_LATER); never changes anything else. Returns how many roles were
-        created. Run inside use_school_database(...)."""
         created = 0
         for position, default in enumerate(catalogue.DEFAULT_ROLES):
             role, was_created = cls.all_objects.get_or_create(
@@ -82,7 +68,6 @@ class Role(BaseModel):
         return created
 
     def offer_new_modules(self, default) -> bool:
-        """Give a default role the default grant of each module added since it was made."""
         new = [key for key in catalogue.ADDED_LATER if key not in (self.offered or [])]
         if not new:
             return False
@@ -111,16 +96,14 @@ class SchoolAccount(BaseModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_account"
     )
     role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="accounts")
-    # Multi-Campus: limited to these campuses (a campus head, its teachers and office).
-    # Empty: the whole school.
     campuses = models.ManyToManyField("campuses.Campus", blank=True, related_name="accounts")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.INVITED)
-    display_title = models.CharField(max_length=60, blank=True)  # "Madam Owusu"
+    display_title = models.CharField(max_length=60, blank=True)
 
     two_step_method = models.CharField(
         max_length=4, choices=TwoStep.choices, default=TwoStep.OFF, blank=True
     )
-    two_step_required = models.BooleanField(default=False)  # set on the invitation
+    two_step_required = models.BooleanField(default=False)
     phone_verified_at = models.DateTimeField(null=True, blank=True)
     totp_secret = EncryptedTextField(blank=True, default="")
     totp_confirmed_at = models.DateTimeField(null=True, blank=True)
@@ -128,7 +111,6 @@ class SchoolAccount(BaseModel):
 
     failed_sign_ins = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
-    # Copied into the session at sign-in. Bumping it ends every session at once.
     credentials_version = models.PositiveIntegerField(default=1)
 
     password_changed_at = models.DateTimeField(null=True, blank=True)
@@ -137,7 +119,6 @@ class SchoolAccount(BaseModel):
     joined_at = models.DateTimeField(null=True, blank=True)
     suspended_at = models.DateTimeField(null=True, blank=True)
     suspension_reason = models.CharField(max_length=200, blank=True)
-    # Per-person tweaks on top of the role (Add staff → "Role & access" checkboxes).
     extra_permissions = models.JSONField(default=dict, blank=True)
     removed_permissions = models.JSONField(default=dict, blank=True)
     invited_by = models.ForeignKey(
@@ -169,8 +150,6 @@ class SchoolAccount(BaseModel):
 
     @property
     def two_step_enforced(self) -> bool:
-        """Required by the role ("Required for School Admins"), by the invitation, or by
-        KenteEdu for School Admins and Super Admins (G4, apps.access.platform_rules)."""
         from .platform_rules import two_step_forced
 
         return self.two_step_required or self.role.requires_two_step or two_step_forced(self.role)
@@ -186,9 +165,6 @@ class SchoolAccount(BaseModel):
         return self.two_step_method == self.TwoStep.SMS and bool(self.user.phone)
 
     def granted_permissions(self) -> dict:
-        """The role's permissions with this person's tweaks, whatever their status (what an
-        invited person will be able to do once they join)."""
-        # System roles always have everything, including modules added in later releases.
         if self.role.is_system:
             return catalogue.full()
         return catalogue.combine(
@@ -196,15 +172,12 @@ class SchoolAccount(BaseModel):
         )
 
     def permission_map(self) -> dict:
-        """What they may do right now: nothing until they've joined, or while suspended."""
         if self.status != self.Status.ACTIVE:
             return {}
         return self.granted_permissions()
 
 
 class PasswordHistory(TimeStampedModel):
-    """Hashes of recent passwords, for "Not used before"."""
-
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="password_history"
     )
@@ -215,8 +188,6 @@ class PasswordHistory(TimeStampedModel):
 
 
 class OneTimeCode(TimeStampedModel):
-    """A 6-digit code sent by SMS. Only an HMAC of it is stored."""
-
     class Purpose(models.TextChoices):
         SIGN_IN = "sign_in", "Sign in"
         TWO_STEP = "two_step", "Two-step verification"
@@ -237,13 +208,11 @@ class OneTimeCode(TimeStampedModel):
 
 
 class PasswordResetLink(TimeStampedModel):
-    """An emailed reset link, or the step after an SMS reset code. Only the hash is kept."""
-
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
-    requested_by = models.ForeignKey(  # an admin who sent it from Settings → Users
+    requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
 
@@ -252,8 +221,6 @@ class PasswordResetLink(TimeStampedModel):
 
 
 class TrustedDevice(TimeStampedModel):
-    """ "Trust this device for 30 days": skips the two-step code on this browser."""
-
     DAYS = 30
 
     user = models.ForeignKey(
@@ -261,7 +228,7 @@ class TrustedDevice(TimeStampedModel):
     )
     token_hash = models.CharField(max_length=64, unique=True)
     label = models.CharField(max_length=80)
-    credentials_version = models.PositiveIntegerField()  # stops working after a password change
+    credentials_version = models.PositiveIntegerField()
     expires_at = models.DateTimeField()
     last_used_at = models.DateTimeField(null=True, blank=True)
 
@@ -271,15 +238,13 @@ class TrustedDevice(TimeStampedModel):
 
 
 class DeviceSession(TimeStampedModel):
-    """One signed-in browser or app ("Signed-in devices"). Points at a Django session."""
-
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="device_sessions"
     )
     session_key = models.CharField(max_length=40, unique=True)
     label = models.CharField(max_length=80)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
-    method = models.CharField(max_length=20)  # password, sms_code, invitation, reset
+    method = models.CharField(max_length=20)
     last_seen_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
 

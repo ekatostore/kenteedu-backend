@@ -1,6 +1,3 @@
-"""The demo school (seed_demo): a small one built in the test school's database, and the
-guard that keeps its made-up people from getting real SMS and email."""
-
 from datetime import date
 
 import pytest
@@ -25,7 +22,7 @@ def test_a_small_demo_school(school, sms_outbox):
 
     sms_outbox.clear()
     built = demo.build(school, students=40, password="Demo#pass2026", today=date(2026, 11, 20))
-    assert built.counts["classes"] == 28  # Ghana Basic: KG 1 – JHS 3
+    assert built.counts["classes"] == 28
     assert 30 <= built.counts["students"] == Student.objects.count() <= 60
     assert Register.objects.filter(status="submitted").count() == built.counts["registers"] > 0
     assert Timetable.objects.filter(status="published").exists()
@@ -36,19 +33,16 @@ def test_a_small_demo_school(school, sms_outbox):
     head = SchoolAccount.objects.get(user__email=built.admin_email)
     assert head.role.key == "school_admin" and head.status == "active"
     assert head.user.check_password("Demo#pass2026")
-    # No phone on the sign-in: a two-step code texted to a made-up number would never
-    # arrive, and the head could not sign in.
     assert head.user.phone is None
     from apps.access.services.signin import needs_two_step
 
     assert needs_two_step(head) is False
-    # Every phone and address is a made-up one.
     assert all(fake.is_demo_phone(g.phone) for g in Guardian.objects.all())
     assert all(
         fake.is_demo_email(e)
         for e in Guardian.objects.exclude(email="").values_list("email", flat=True)
     )
-    assert not sms_outbox  # nothing was sent while building
+    assert not sms_outbox
     assert built.logins[0][0] == "Head of School (School Admin)"
 
 

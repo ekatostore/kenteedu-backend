@@ -1,5 +1,3 @@
-"""School housekeeping jobs."""
-
 import logging
 
 from celery import shared_task
@@ -11,8 +9,6 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def empty_recycle_bins() -> int:
-    """Celery beat, daily: what has been in a school's recycle bin for 30 days goes for
-    good (Settings → Recycle bin). Anything still in use stays."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -26,6 +22,6 @@ def empty_recycle_bins() -> int:
         try:
             with school_scope(pk):
                 removed += recycle_bin.empty_old()
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Emptying the recycle bin failed for school %s", pk)
     return removed

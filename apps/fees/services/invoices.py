@@ -1,6 +1,3 @@
-"""Invoices (screens 08/01, 08/12): preview a term's bills, generate them (a background job,
-safe to run twice), carry earlier unpaid balances forward, list, cancel and add late fees."""
-
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -39,7 +36,6 @@ def _items(structure: FeeStructure) -> list[rules.Item]:
 
 
 def _open_balances(student_ids, term: Term) -> dict[int, list[Invoice]]:
-    """Earlier terms' issued invoices that still have money owing."""
     found: dict[int, list[Invoice]] = {}
     earlier = Invoice.objects.filter(
         student_id__in=student_ids, state=Invoice.State.ISSUED, term__starts_on__lt=term.starts_on
@@ -59,9 +55,8 @@ def plan(
     transport: bool = False,
     hostel: bool = False,
 ) -> list[Planned]:
-    """Each student's bill under a structure, without saving anything."""
     pairs = common.billable_students(term, structure.levels.all())
-    if structure.campus_id:  # Multi-Campus: only that campus's classes
+    if structure.campus_id:
         pairs = [(s, e) for s, e in pairs if e.school_class.campus_id == structure.campus_id]
     if skip_billed:
         billed = set(
@@ -76,9 +71,7 @@ def plan(
     items = _items(structure)
     names = {i.name.lower(): i.id for i in items}
     opted = common.opt_ins(ids)
-    # With Transport on, the bus fee follows the riders, at their route's fare.
     riders = common.bus_riders(term, ids) if transport else {}
-    # With the Hostel on, the boarding fee follows the beds, at their hostel's fee.
     beds = common.boarders(term, ids) if hostel else {}
     heads = common.family_heads(term)
     staff_kids = common.staff_children()
@@ -122,7 +115,6 @@ def plan(
 
 
 def preview(term: Term, *, transport: bool = False, hostel: bool = False) -> dict:
-    """The "Generate invoices" panel: per active structure, how many students and how much."""
     groups = []
     for structure in FeeStructure.objects.filter(
         term=term, status=FeeStructure.Status.ACTIVE
@@ -201,7 +193,6 @@ def _save(term: Term, structure: FeeStructure, bill: Planned, *, by) -> Invoice:
 
 
 def _module_on(school, key: str) -> bool:
-    """The request's school route has enabled_modules; a background job has the School."""
     modules = getattr(school, "enabled_modules", None)
     if modules is None:
         modules = getattr(school, "allowed_modules", None) or []
@@ -209,8 +200,6 @@ def _module_on(school, key: str) -> bool:
 
 
 def generate(school, term: Term, *, carry: bool = True, send: bool = True, by=None) -> dict:
-    """Make the missing invoices for every active structure. Students already billed this
-    term are skipped, so running it again only fills gaps."""
     made: list[Invoice] = []
     for structure in FeeStructure.objects.filter(
         term=term, status=FeeStructure.Status.ACTIVE
@@ -229,7 +218,7 @@ def generate(school, term: Term, *, carry: bool = True, send: bool = True, by=No
                     ).exists():
                         continue
                     made.append(_save(term, structure, bill, by=by))
-            except IntegrityError:  # another run billed this student a moment ago
+            except IntegrityError:
                 continue
     sent = 0
     if send:
@@ -302,7 +291,6 @@ def cancel(invoice: Invoice, *, reason: str, by=None, request=None) -> Invoice:
     with atomic():
         invoice.state = Invoice.State.CANCELLED
         invoice.save(update_fields=["state", "updated_at"])
-        # Balances it carried forward are owed on their own invoices again.
         Invoice.objects.filter(carried_to=invoice).update(
             state=Invoice.State.ISSUED, carried_to=None
         )
@@ -327,15 +315,12 @@ def status_of(invoice: Invoice, today: date | None = None) -> str:
 
 
 def search(queryset, params, *, today: date | None = None):
-    """Filters on the invoices list: term, status, class, level, search."""
     today = today or timezone.localdate()
     if params.get("term"):
         queryset = queryset.filter(term__public_id=params["term"])
     if params.get("class"):
         queryset = queryset.filter(class_name=params["class"])
     if params.get("q"):
-        # Each word must match somewhere: "Serwaa", "Deborah Mensah", "Mensah JHS 1B"
-        # and "INV-2026-0011" all find Deborah Serwaa Mensah's invoice.
         words = Q()
         for word in params["q"].split()[:5]:
             words &= (
@@ -364,7 +349,6 @@ def search(queryset, params, *, today: date | None = None):
 
 
 def add_late_fees(today: date | None = None) -> int:
-    """Daily: once an invoice is past due with money owing, add its structure's late fee."""
     today = today or timezone.localdate()
     due = Invoice.objects.select_related("structure").filter(
         state=Invoice.State.ISSUED,
@@ -390,7 +374,6 @@ def add_late_fees(today: date | None = None) -> int:
 
 
 def for_guardian(account):
-    """A parent's children's invoices."""
     from apps.people.models import StudentGuardian
 
     children = StudentGuardian.objects.filter(guardian__account=account).values("student_id")

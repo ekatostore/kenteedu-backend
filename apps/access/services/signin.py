@@ -1,14 +1,3 @@
-"""Signing in to a school (screens 02 and 12).
-
-- Password: email or phone number + password, then a two-step code if the account uses
-  one (SMS or authenticator app), unless this browser is trusted for 30 days.
-- One-time SMS code: phone number + 6-digit code. Not for accounts with two-step
-  verification on: they sign in with their password.
-
-Wrong details always get the same answer, so nobody can find out who has an account.
-After 5 failures for the same email or phone number, it's locked for 15 minutes.
-"""
-
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -44,9 +33,7 @@ class InvalidCode(ApiError):
 
 @dataclass
 class Outcome:
-    """What the sign-in form shows next."""
-
-    status: str  # "signed_in" or "two_step_required"
+    status: str
     account: SchoolAccount | None = None
     challenge: dict = field(default_factory=dict)
     trusted_cookie: str | None = None
@@ -112,16 +99,12 @@ def _record_failure(identifier: Identifier, account: SchoolAccount | None, reque
 
 
 def _blocked(account: SchoolAccount) -> None:
-    """Only said once the password was right, so it gives nothing away."""
     if account.status == SchoolAccount.Status.SUSPENDED:
         raise ApiError(
             "Your account is suspended. Contact your school office.",
             code="account_suspended",
             status=403,
         )
-
-
-# --- password ---------------------------------------------------------------------------------
 
 
 def with_password(request, *, identifier: str, password: str, remember: bool) -> Outcome:
@@ -135,7 +118,7 @@ def with_password(request, *, identifier: str, password: str, remember: bool) ->
         raise _locked()
 
     if account is None or not account.user.has_usable_password():
-        make_password(password)  # same work as a real check: no timing difference
+        make_password(password)
         ok = False
     else:
         ok = account.user.check_password(password)
@@ -155,8 +138,6 @@ def with_password(request, *, identifier: str, password: str, remember: bool) ->
 def needs_two_step(account: SchoolAccount) -> bool:
     if account.two_step_on:
         return True
-    # Required but not set up yet: use SMS when there's a phone. Without one, they sign in
-    # and are asked to set up an authenticator app first (me → two_step.setup_required).
     return account.two_step_enforced and bool(account.user.phone)
 
 
@@ -200,7 +181,6 @@ def _send_two_step_code(request, account: SchoolAccount, *, first: bool = False)
     except TooManyAttempts as error:
         wait = error.extra.get("retry_after_seconds", 0)
         if first and wait <= codes.RESEND_SECONDS:
-            # Signed in again within 30 seconds: the code already sent still works.
             return codes.CodeSent(
                 sent_to=codes.masked(account.user.phone).sent_to, resend_after_seconds=wait
             )
@@ -264,7 +244,6 @@ def verify_two_step(request, *, code: str, method: str, trust_device: bool) -> O
 
     session.pop(PENDING_KEY, None)
     if method == "sms" and account.two_step_method == SchoolAccount.TwoStep.OFF:
-        # Required by the role and done by SMS: that's now their method.
         SchoolAccount.objects.filter(pk=account.pk).update(
             two_step_method=SchoolAccount.TwoStep.SMS, phone_verified_at=timezone.now()
         )
@@ -281,11 +260,7 @@ def resend_two_step(request) -> codes.CodeSent:
     return _send_two_step_code(request, account)
 
 
-# --- one-time SMS code ------------------------------------------------------------------------
-
-
 def request_code(request, *, phone: str) -> codes.CodeSent:
-    """Always answers the same way: a code is only sent to an account that can use one."""
     parsed = parse_identifier(phone)
     if parsed is None or parsed.kind != "phone":
         raise ApiError(

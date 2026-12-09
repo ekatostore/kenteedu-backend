@@ -1,6 +1,3 @@
-"""Fee reminders (08/14 "Send reminder" / "Remind all"): an SMS to the primary guardian, at
-most once a day per invoice, logged so the list shows "Last reminder"."""
-
 from django.utils import timezone
 
 from apps.audit.services import record_event

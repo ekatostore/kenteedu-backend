@@ -1,11 +1,3 @@
-"""Make the key pair for phone notifications (Web Push). Run it once, then set
-WEB_PUSH_PRIVATE_KEY on Render (web service and worker) and in your password manager.
-
-    python manage.py generate_push_keys
-
-Never replace the key once people use push: every phone would have to turn it on again.
-"""
-
 from django.conf import settings
 from django.core.management.base import BaseCommand
 

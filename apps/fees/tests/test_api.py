@@ -1,7 +1,3 @@
-"""Fees API against the test school database: fee structures, discounts and scholarships,
-generating invoices (with siblings, opt-ins and carried balances), recording and reversing
-payments, receipts, defaulters, reminders, payment plans, late fees and the parent view."""
-
 from datetime import date, timedelta
 
 import pytest
@@ -35,8 +31,6 @@ def _today():
 
 @pytest.fixture
 def pupils(classes, year):
-    """JHS 1A: Efua (12) and her brother Kofi (10), who share a mother, and Yaw, whose
-    father is his guardian. Primary 5A: Ama (no fee structure for her level)."""
     jhs, p5 = classes["JHS 1A"], classes["Primary 5A"]
     mother = Guardian.objects.create(full_name="Akosua Boateng", phone=MOTHER)
     father = Guardian.objects.create(full_name="Kwesi Darko", phone=FATHER)
@@ -110,8 +104,6 @@ def structure(accountant, term, classes):
 
 @pytest.fixture
 def billed(accountant, admin, structure, pupils, term):
-    """Sibling 10%, Yaw's 50% tuition scholarship (approved), Yaw takes Feeding; then the
-    term's invoices are generated and sent."""
     sibling = accountant.post(
         f"{API}/discounts/",
         {"name": "Sibling discount", "rule": "sibling", "value": "10"},
@@ -154,9 +146,6 @@ def _record(client, invoice, amount, **extra):
     return client.post(f"{API}/payments/", body, format="json")
 
 
-# --- fee structures ---------------------------------------------------------------------------
-
-
 def test_terms_the_fees_office_chooses_from(accountant, term, year):
     response = accountant.get(f"{API}/terms/")
     assert response.status_code == 200, response.json()
@@ -175,7 +164,7 @@ def test_fee_structures(accountant, structure, term, classes, year):
         "opted_in",
         "transport",
     ]
-    assert structure["items"][3]["required"] is False  # optional items are never required
+    assert structure["items"][3]["required"] is False
 
     clash = _structure(accountant, term, classes, name="JHS fees (again)")
     assert clash.status_code == 409 and clash.json()["code"] == "levels_taken"
@@ -207,9 +196,6 @@ def test_fee_structures(accountant, structure, term, classes, year):
     assert {s["name"] for s in listed} == {"JHS fees · Term 1", "JHS draft"}
     gone = accountant.delete(f"{API}/structures/{draft.json()['id']}/")
     assert gone.status_code == 204
-
-
-# --- discounts and invoices -------------------------------------------------------------------
 
 
 def test_scholarships_need_the_head_teachers_approval(accountant, admin, pupils, term):
@@ -246,7 +232,7 @@ def test_every_discount_the_fees_office_adds_waits_for_a_school_admin(
         format="json",
     ).json()
     assert made["awaiting_approval"] is True and made["needs_approval"] is True
-    assert discounts.for_term(term) == []  # applies to nobody yet
+    assert discounts.for_term(term) == []
     listed = accountant.get(f"{API}/discounts/", {"term": str(term.public_id)}).json()
     assert listed["waiting_approval"] == 1
     bell = Notification.objects.filter(recipient=admin_account.user).latest("pk")
@@ -258,13 +244,11 @@ def test_every_discount_the_fees_office_adds_waits_for_a_school_admin(
     assert approved["awaiting_approval"] is False and approved["approved_by"] == "Ama Owusu"
     assert [d.name for d in discounts.for_term(term)] == ["Staff children"]
 
-    # A new name doesn't need approving again; a new value does.
     accountant.patch(f"{API}/discounts/{made['id']}/", {"name": "Staff kids"}, format="json")
     assert admin.get(f"{API}/discounts/{made['id']}/").json()["awaiting_approval"] is False
     accountant.patch(f"{API}/discounts/{made['id']}/", {"value": "50"}, format="json")
     assert admin.get(f"{API}/discounts/{made['id']}/").json()["awaiting_approval"] is True
 
-    # What a School Admin adds applies at once, students included.
     own = admin.post(
         f"{API}/discounts/",
         {"name": "Bursary", "value": "30", "students": [str(pupils["Kofi"].public_id)]},
@@ -297,14 +281,13 @@ def test_preview_then_generate_invoices(accountant, admin, structure, pupils, te
         {"student": str(pupils["Yaw"].public_id), "item_name": "Feeding", "opted_in": True},
         format="json",
     )
-    # Before approval Yaw has no scholarship: 1450 + 1260 (Kofi: no PTA, 10% off) + 1850.
     before = accountant.get(f"{API}/invoices/preview/", {"term": str(term.public_id)}).json()
     assert before["students"] == 3 and before["total"] == "4560.00"
     admin.post(f"{API}/discounts/{scholarship['id']}/approve/")
     preview = accountant.get(f"{API}/invoices/preview/", {"term": str(term.public_id)}).json()
     group = preview["groups"][0]
     assert group["students"] == 3 and group["per_student"] == "1450.00"
-    assert preview["total"] == "3935.00"  # Yaw: 1850 − 625 (half of tuition)
+    assert preview["total"] == "3935.00"
     assert group["discounts"] == "765.00" and group["with_discount"] == 2
 
     sent = len(sms_outbox)
@@ -330,7 +313,6 @@ def test_preview_then_generate_invoices(accountant, admin, structure, pupils, te
     ]
     assert detail["sent_at"] is not None
 
-    # Running it again bills nobody twice.
     accountant.post(f"{API}/invoices/generate/", {"term": str(term.public_id)}, format="json")
     assert Invoice.objects.count() == 3 and len(sms_outbox) == sent + 3
 
@@ -340,9 +322,6 @@ def test_generating_needs_an_active_structure(accountant, term, pupils):
         f"{API}/invoices/generate/", {"term": str(term.public_id)}, format="json"
     )
     assert response.status_code == 400 and response.json()["code"] == "no_structure"
-
-
-# --- payments ---------------------------------------------------------------------------------
 
 
 def test_record_a_payment_and_send_the_receipt(
@@ -365,7 +344,6 @@ def test_record_a_payment_and_send_the_receipt(
     assert [t.recipients for t in receipt] == [[MOTHER]]
     assert "we received GHS 450.00 for Efua" in receipt[0].message
     assert "Balance now GHS 1,000.00" in receipt[0].message
-    # The head teacher sees it in the app.
     assert Notification.objects.filter(
         recipient=admin_account.user, event="fees.payment_received"
     ).exists()
@@ -388,7 +366,6 @@ def test_record_a_payment_and_send_the_receipt(
         f"{API}/payments/{payment_id}/reverse/", {"reason": "Again"}, format="json"
     )
     assert twice.status_code == 409
-    # Once reversed, the same reference can be recorded again (correctly this time).
     assert _record(accountant, efua, "450.00").status_code == 201
 
     exported = accountant.get(f"{API}/payments/export/")
@@ -406,8 +383,8 @@ def test_cash_and_the_early_payment_discount(accountant, admin, billed):
         },
         format="json",
     ).json()
-    admin.post(f"{API}/discounts/{early['id']}/approve/")  # the fees office's discount waits
-    yaw = billed["Yaw"]  # 1225.00; 5% off is 61.25 when the rest is paid in full in time
+    admin.post(f"{API}/discounts/{early['id']}/approve/")
+    yaw = billed["Yaw"]
     response = _record(accountant, yaw, "1163.75", method="cash", network="", reference="")
     assert response.status_code == 201, response.json()
     assert response.json()["invoice"]["status"] == "paid"
@@ -423,21 +400,17 @@ def test_part_payments_can_be_turned_off(accountant, billed, structure):
     )
     part = _record(accountant, billed["Efua"], "100.00")
     assert part.status_code == 400 and "full balance" in part.json()["detail"]
-    # Structures with invoices keep their items.
     changed = accountant.patch(
         f"{API}/structures/{structure['id']}/", {"items": ITEMS[:1]}, format="json"
     )
     assert changed.status_code == 409 and changed.json()["code"] == "has_invoices"
 
 
-# --- defaulters, reminders, plans, late fees ---------------------------------------------------
-
-
 def test_defaulters_reminders_and_plans(accountant, billed, sms_outbox):
     listed = accountant.get(f"{API}/defaulters/").json()
     assert listed["count"] == 3
     assert listed["summary"]["owed"] == "3935.00" and listed["summary"]["over_30_days"] == 3
-    assert listed["results"][0]["student"]["full_name"] == "Efua Boateng"  # owes the most
+    assert listed["results"][0]["student"]["full_name"] == "Efua Boateng"
 
     before = len(sms_outbox)
     efua = billed["Efua"]
@@ -507,7 +480,7 @@ def test_carry_balances_into_the_next_term_and_cancel(accountant, billed, struct
         format="json",
     )
     new = Invoice.objects.get(student=efua.student, term=second)
-    assert new.lines.get(kind="carried").amount == 1000  # 1450 − 450
+    assert new.lines.get(kind="carried").amount == 1000
     assert str(new.total) == "2450.00"
     efua.refresh_from_db()
     assert efua.state == "carried" and efua.carried_to == new and efua.balance == 0
@@ -532,9 +505,6 @@ def test_overview(accountant, billed):
     assert invoice_pdf.status_code == 200 and invoice_pdf.content.startswith(b"%PDF")
 
 
-# --- parents and the module switch --------------------------------------------------------------
-
-
 def test_parents_see_their_childrens_fees(accountant, billed, pupils, member, sign_in, sms_outbox):
     parent = member("parent", phone=MOTHER, email=None)
     Guardian.objects.filter(pk=pupils["mother"].pk).update(account=parent)
@@ -542,7 +512,6 @@ def test_parents_see_their_childrens_fees(accountant, billed, pupils, member, si
 
     before = len(sms_outbox)
     paid = _record(accountant, billed["Kofi"], "260.00").json()
-    # A parent with an account gets the receipt by the channels they chose (SMS by default).
     assert [t.recipients for t in sms_outbox[before:]] == [[MOTHER]]
     assert Notification.objects.filter(recipient=parent.user).exists()
 

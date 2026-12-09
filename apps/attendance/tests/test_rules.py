@@ -1,12 +1,10 @@
-"""Pure rules: no database."""
-
 from datetime import date
 
 from apps.attendance import rules
 
 TERM = rules.TermDates(date(2026, 9, 8), date(2026, 12, 18), date(2026, 10, 26), date(2026, 10, 30))
 WEEKDAYS = [0, 1, 2, 3, 4]
-TODAY = date(2026, 11, 26)  # a Thursday
+TODAY = date(2026, 11, 26)
 
 
 def _problem(day):
@@ -14,7 +12,7 @@ def _problem(day):
 
 
 def test_which_days_take_a_register():
-    assert _problem(date(2026, 11, 23)) is None  # Monday, in term
+    assert _problem(date(2026, 11, 23)) is None
     assert _problem(TODAY) is None
     assert "future" in _problem(date(2026, 11, 27))
     assert "isn’t in a term" in _problem(date(2026, 9, 7))
@@ -45,7 +43,7 @@ def test_days_lost_with_two_registers_a_day():
 
 def test_term_weeks():
     assert rules.week_of(TERM.starts_on, date(2026, 9, 8)) == 1
-    assert rules.week_of(TERM.starts_on, date(2026, 9, 13)) == 1  # same week (Sunday)
+    assert rules.week_of(TERM.starts_on, date(2026, 9, 13)) == 1
     assert rules.week_of(TERM.starts_on, date(2026, 9, 14)) == 2
     assert rules.week_of(TERM.starts_on, date(2026, 11, 23)) == 12
 

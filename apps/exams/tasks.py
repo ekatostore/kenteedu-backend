@@ -1,5 +1,3 @@
-"""Exams background job: the morning reminder for invigilators."""
-
 import logging
 
 from celery import shared_task
@@ -11,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def remind_invigilators() -> int:
-    """Celery beat, every morning: invigilators with papers today (published exams)."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -25,6 +22,6 @@ def remind_invigilators() -> int:
         try:
             with school_scope(pk) as school:
                 told += papers.remind_today(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Invigilator reminders failed for school %s", pk)
     return told

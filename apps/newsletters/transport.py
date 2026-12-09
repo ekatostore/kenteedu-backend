@@ -1,12 +1,3 @@
-"""Handing newsletters to Resend, up to 100 at a time.
-
-Each person's copy differs (their own unsubscribe link and List-Unsubscribe header), which
-Anymail's batch sending can't do for Resend, so this calls Resend's batch API itself:
-POST /emails/batch with up to 100 emails, each with its own html, headers and tags, and an
-Idempotency-Key so a retried chunk is never sent twice. With any other email backend (the
-terminal locally, the test outbox) each copy goes through Django's mail as usual.
-"""
-
 import logging
 import uuid
 from dataclasses import dataclass, field
@@ -30,7 +21,7 @@ class Email:
     from_email: str
     reply_to: str = ""
     headers: dict = field(default_factory=dict)
-    tags: dict = field(default_factory=dict)  # Resend tags: letters, digits, _ and - only
+    tags: dict = field(default_factory=dict)
 
 
 def uses_resend() -> bool:
@@ -42,14 +33,12 @@ def configured() -> bool:
 
 
 def send(emails: list[Email], *, key: str) -> list[str]:
-    """Returns the provider's message id for each email, in order. Raises SendError."""
     if not emails:
         return []
     if len(emails) > BATCH_SIZE:
         raise ValueError(f"At most {BATCH_SIZE} emails per call.")
     from apps.messaging.demo import is_demo_email
 
-    # A demo school's @example.com addresses (apps.messaging.demo) are never sent.
     real = [email for email in emails if not is_demo_email(email.to)]
     ids = iter((_resend(real, key=key) if uses_resend() else _django(real)) if real else [])
     return [

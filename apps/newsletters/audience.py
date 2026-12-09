@@ -1,21 +1,3 @@
-"""Who a newsletter goes to.
-
-A school's (kept on Newsletter.audience):
-    {"parents": true, "staff": false, "levels": [<level id>], "classes": [<class id>],
-     "campus": <campus id> | null}
-Parents are the guardians of active students: all of them, or those in the chosen levels
-and classes (either list narrows; both together add up), and only one campus's with
-Multi-Campus. Staff are the school's staff (one campus's, and those working school-wide).
-
-KenteEdu's (the console):
-    {"statuses": ["trial", "active", "read_only"], "plans": ["term"], "schools": [<id>],
-     "official_email": false}
-Each chosen school's active School Admins and Super Admins (read from its own database),
-plus its official email address when asked.
-
-Only people with an email address count; each address gets one copy.
-"""
-
 import logging
 from dataclasses import dataclass
 
@@ -31,8 +13,8 @@ PLATFORM_STATUSES = ("trial", "active", "read_only", "suspended")
 class Person:
     email: str
     name: str
-    kind: str  # parent, staff, admin
-    label: str = ""  # KenteEdu's: the school
+    kind: str
+    label: str = ""
 
 
 def _add(people: dict, email: str, name: str, kind: str, label: str = "") -> None:
@@ -46,9 +28,6 @@ def _ids(raw, key: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ApiError("Choose from the lists.", code="invalid", extra={key: ["Choose."]})
     return value[:500]
-
-
-# --- a school's ----------------------------------------------------------------------------------
 
 
 def clean_school(raw, account=None, *, sending: bool = False) -> dict:
@@ -140,7 +119,6 @@ def school_people(audience: dict) -> list[Person]:
 
 
 def school_summary(audience: dict) -> list[str]:
-    """Tags for the lists: "Parents · JHS 1, JHS 2A", "Staff", "Kasoa"."""
     from apps.academics.models import GradeLevel, SchoolClass
 
     tags = []
@@ -166,9 +144,6 @@ def school_summary(audience: dict) -> list[str]:
     if campus is not None:
         tags.append(campus.name)
     return tags
-
-
-# --- KenteEdu's ----------------------------------------------------------------------------------
 
 
 def clean_platform(raw, *, sending: bool = False) -> dict:
@@ -212,8 +187,6 @@ def platform_schools(audience: dict):
 
 
 def _admins_of(school) -> list[tuple[str, str]]:
-    """(email, name) of a school's active School Admins and Super Admins. Cached a while,
-    since the console's estimate asks for every school."""
     key = f"newsletters:admins:{school.pk}"
     found = cache.get(key)
     if found is not None:
@@ -230,7 +203,7 @@ def _admins_of(school) -> list[tuple[str, str]]:
                     role__key__in=("school_admin", "super_admin"),
                 )
             ]
-    except Exception:  # one school's database being away mustn't stop the rest
+    except Exception:
         logger.exception("Couldn’t read the admins of school %s", school.pk)
         return []
     cache.set(key, found, 600)

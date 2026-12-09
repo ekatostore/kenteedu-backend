@@ -1,5 +1,3 @@
-"""Bringing school databases up to the current schema (screen 09, and every deploy)."""
-
 import logging
 
 from django.utils import timezone
@@ -11,7 +9,6 @@ from .models import MigrationResult, MigrationRollout, School
 
 logger = logging.getLogger(__name__)
 
-# Schools whose database exists and is kept up to date.
 _MIGRATABLE = {statuses.TRIAL, statuses.ACTIVE, statuses.READ_ONLY, statuses.SUSPENDED}
 
 
@@ -120,7 +117,6 @@ def summary(rollout: MigrationRollout) -> dict:
 
 
 def _touch(school: School) -> None:
-    # Clears the cached lookup, so the middleware sees "migrating" / "failed" straight away.
     School.objects.get(pk=school.pk).save(update_fields=["updated_at"])
 
 

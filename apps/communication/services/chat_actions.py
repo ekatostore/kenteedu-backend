@@ -1,11 +1,3 @@
-"""What you can do to a message or a conversation (C1): edit (15 minutes), delete for everyone
-(24 hours; a group's admins any time), react, pin, forward, report to the office, search,
-mute and archive.
-
-Edits and deletes keep the original in the audit log, for safeguarding: the school can see
-what was said even after it's changed or removed.
-"""
-
 from django.db.models import Q
 from django.utils import timezone
 
@@ -52,9 +44,6 @@ def _changed(school, conversation) -> None:
         chat._live(school, conversation, {"kind": "changed"})
 
 
-# --- edit and delete ----------------------------------------------------------------------------
-
-
 def edit(account, conversation, message: ChatMessage, text: str, *, school=None, request=None):
     text = text.strip()
     if not rules.may_edit(
@@ -98,7 +87,6 @@ def edit(account, conversation, message: ChatMessage, text: str, *, school=None,
 def delete(
     account, conversation, message: ChatMessage, *, school=None, request=None, by_office=False
 ):
-    """Delete for everyone: "This message was deleted" stays in its place."""
     allowed = by_office or rules.may_delete(
         mine=message.sender_id == account.pk,
         group_admin=_is_group_admin(account, conversation),
@@ -166,11 +154,7 @@ def _where(conversation) -> str:
     return "a direct conversation"
 
 
-# --- reactions ----------------------------------------------------------------------------------
-
-
 def react(account, conversation, message: ChatMessage, emoji: str, *, school=None) -> str | None:
-    """Your reaction to a message: the same emoji again takes it off; another changes it."""
     if emoji not in rules.REACTIONS:
         raise ApiError("Choose one of the reactions.", code="invalid")
     if message.deleted_at is not None or message.is_system:
@@ -192,7 +176,6 @@ def react(account, conversation, message: ChatMessage, emoji: str, *, school=Non
 
 
 def reactions_data(message: ChatMessage, me) -> list[dict]:
-    """[{"emoji", "count", "mine", "people"}] in the picker's order."""
     found: dict[str, dict] = {}
     for reaction in message.reactions.all():
         item = found.setdefault(
@@ -206,12 +189,7 @@ def reactions_data(message: ChatMessage, me) -> list[dict]:
     return sorted(found.values(), key=lambda r: order.get(r["emoji"], 99))
 
 
-# --- pin ----------------------------------------------------------------------------------------
-
-
 def pin(account, conversation, message: ChatMessage | None, *, school=None) -> None:
-    """One pinned message per conversation: a group's admins pin, or either person in a direct
-    conversation."""
     if conversation.kind == Conversation.Kind.GROUP and not _is_group_admin(account, conversation):
         raise ApiError(
             "Only the group’s admins can pin messages.", code="permission_denied", status=403
@@ -228,11 +206,7 @@ def pin(account, conversation, message: ChatMessage | None, *, school=None) -> N
         _changed(school, conversation)
 
 
-# --- forward ------------------------------------------------------------------------------------
-
-
 def forward(account, message: ChatMessage, targets: list[Conversation], *, school=None) -> int:
-    """Send a copy of a message (its file too) to up to five of your conversations."""
     if message.deleted_at is not None or message.is_system:
         raise Conflict("That message can’t be forwarded.", code="not_allowed")
     if not targets or len(targets) > rules.FORWARD_MAX:
@@ -259,9 +233,6 @@ def forward(account, message: ChatMessage, targets: list[Conversation], *, schoo
         )
         sent += 1
     return sent
-
-
-# --- reports ------------------------------------------------------------------------------------
 
 
 def report(account, conversation, message: ChatMessage, *, reason: str, note: str, school=None):
@@ -317,7 +288,6 @@ def _tell_the_office(school, account, found: MessageReport) -> None:
 
 
 def context(found: MessageReport, around: int = 5) -> list[ChatMessage]:
-    """The reported message with a few either side, for the person reviewing it."""
     if found.message_id is None or found.conversation_id is None:
         return []
     message = found.message
@@ -338,7 +308,6 @@ def context(found: MessageReport, around: int = 5) -> list[ChatMessage]:
 def review(
     account, found: MessageReport, *, action: str, note: str = "", school=None, request=None
 ):
-    """dismiss (no action needed) or remove (delete the message for everyone)."""
     if found.status != MessageReport.Status.OPEN:
         raise Conflict("That report has already been reviewed.", code="already_reviewed")
     with atomic():
@@ -372,9 +341,6 @@ def review(
     return found
 
 
-# --- search -------------------------------------------------------------------------------------
-
-
 def search_in(conversation, q: str) -> list[ChatMessage]:
     text = q.strip()
     if len(text) < 2:
@@ -392,7 +358,6 @@ def search_in(conversation, q: str) -> list[ChatMessage]:
 
 
 def search_all(account, q: str) -> list[ChatMessage]:
-    """Messages in all your conversations (not requests waiting for you, nor left ones)."""
     text = q.strip()
     if len(text) < 2:
         return []
@@ -410,11 +375,7 @@ def search_all(account, q: str) -> list[ChatMessage]:
     )
 
 
-# --- mute and archive ---------------------------------------------------------------------------
-
-
 def set_mute(participant: Participant, choice: str | None) -> None:
-    """8h, week or always; None unmutes."""
     if choice is None:
         participant.muted_until = None
     elif choice in rules.MUTE_FOR:

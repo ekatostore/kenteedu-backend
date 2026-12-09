@@ -1,6 +1,3 @@
-"""Issuing invoices: a subscription period, a trial (GH₵ 0), or a hand-made one (add-ons,
-data migration). Replacing one with another plan, voiding, and reminders."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -32,12 +29,11 @@ def _applies(addon: AddOn, plan: Plan) -> bool:
     if addon.applies_to == "all":
         return True
     if addon.applies_to == "none":
-        return True  # a one-off, whatever the plan
+        return True
     return addon.applies_to == ("term" if plan.per == "term" else "yearly")
 
 
 def addon_charges(school, plan: Plan, period: rules.Period) -> tuple[list, list]:
-    """(charges for the bill, one-off rows to mark billed)."""
     charges, once = [], []
     rows = (
         SubscriptionAddOn.objects.select_related("addon")
@@ -112,7 +108,6 @@ def period_for(subscription: Subscription, plan: Plan, *, after: date) -> rules.
 def next_period(
     subscription: Subscription, plan: Plan | None = None, *, today: date | None = None
 ) -> rules.Period:
-    """The period after the current one (or a new school's first, from today)."""
     plan = plan or subscription.renewal_plan
     if subscription.renews_on:
         after = subscription.renews_on
@@ -135,7 +130,6 @@ def issue_period(
     credit=rules.ZERO,
     credit_label: str = "",
 ) -> Invoice:
-    """The invoice for `period`. Safe to call twice: an open one is returned as it is."""
     school = subscription.school
     plan = plan or subscription.renewal_plan
     today = today or timezone.localdate()
@@ -156,7 +150,6 @@ def issue_period(
             credit_label=credit_label,
         )
     except IntegrityError:
-        # Issued by another request a moment ago (the unique constraint on open invoices).
         existing = open_period_invoice(school, period.starts_on)
         if existing is None:
             raise
@@ -213,7 +206,6 @@ def _issue(subscription, period, *, plan, students, today, by, send, credit, cre
 
 
 def ensure_trial_invoice(subscription: Subscription) -> Invoice | None:
-    """The GH₵ 0 'Trial' row on Subscriptions & invoices (02/08)."""
     if not subscription.trial_ends_on:
         return None
     school = subscription.school
@@ -248,8 +240,6 @@ def replace(
     by_label: str = "",
     send: bool = True,
 ) -> Invoice:
-    """Re-issue a period invoice on another plan or student count. What was paid on the old
-    one becomes a credit on the new one ("Credit for unused Term plan")."""
     if invoice.kind != Invoice.Kind.PERIOD or invoice.state != Invoice.State.OPEN:
         raise ApiError("Only an open subscription invoice can be changed.", code="invalid")
     period = period_for(subscription, plan, after=invoice.period_starts_on - timedelta(days=1))
@@ -264,7 +254,6 @@ def replace(
         locked.voided_at = timezone.now()
         locked.void_reason = f"Replaced: {plan.label}, {students:,} students"
         locked.save(update_fields=["state", "voided_at", "void_reason", "updated_at"])
-        # One-off add-ons billed on the old invoice move to the new one.
         SubscriptionAddOn.objects.filter(billed_on=locked).update(billed_on=None)
         new = issue_period(
             subscription,
@@ -276,8 +265,6 @@ def replace(
             credit=paid,
             credit_label=f"Credit for unused {locked.plan.label if locked.plan else 'plan'}",
         )
-        # Same period, same deadline: re-issuing mustn't buy a new grace period (a read-only
-        # school switching plan would otherwise get full access back without paying).
         new.due_on = min(new.due_on, locked.due_on)
         new.grace_ends_on = min(new.grace_ends_on, locked.grace_ends_on)
         new.grace_action_on = locked.grace_action_on
@@ -375,7 +362,6 @@ def void(invoice: Invoice, *, reason: str, by, request=None) -> Invoice:
 
 
 def remind(invoice: Invoice, *, by=None, days_before: int | None = None, today=None) -> Invoice:
-    """SMS and email to the billing contact. By hand at most once a day."""
     today = today or timezone.localdate()
     if invoice.state != Invoice.State.OPEN or invoice.balance <= 0:
         raise ApiError("That invoice has nothing to pay.", code="nothing_due")
@@ -385,7 +371,6 @@ def remind(invoice: Invoice, *, by=None, days_before: int | None = None, today=N
             raise Conflict("A reminder already went out today.", code="already_reminded")
         sent = list(locked.reminders_sent or [])
         if days_before is not None:
-            # This one and any earlier ones the job missed.
             sent = sorted(
                 {*sent, *(d for d in rules.REMINDER_DAYS if d >= days_before)}, reverse=True
             )
@@ -401,7 +386,6 @@ def remind(invoice: Invoice, *, by=None, days_before: int | None = None, today=N
 
 
 def unpaid():
-    """Open invoices (not trials) with something left to pay."""
     return (
         Invoice.objects.filter(state=Invoice.State.OPEN)
         .exclude(kind=Invoice.Kind.TRIAL)

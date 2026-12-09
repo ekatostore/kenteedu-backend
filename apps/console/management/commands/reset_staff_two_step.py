@@ -1,5 +1,3 @@
-"""Lost phone and no Super Admin to help: python manage.py reset_staff_two_step <email>"""
-
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.console.models import StaffAccount

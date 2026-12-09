@@ -1,7 +1,3 @@
-"""Background jobs: sending an announcement, and (every minute, from Celery beat) sending the
-scheduled announcements that are due, school by school; phone notifications; and for chat
-(C1) link previews and the nightly clean-up of messages older than the school keeps them."""
-
 import logging
 
 from celery import shared_task
@@ -38,7 +34,6 @@ def send_announcement(self, school_pk: int, announcement_pk: int) -> dict | None
 
 @shared_task
 def send_due_announcements() -> int:
-    """Celery beat runs this every minute. One quick query per school."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -52,7 +47,7 @@ def send_due_announcements() -> int:
         try:
             with school_scope(pk) as school:
                 sent += announcements.send_due(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Scheduled announcements failed for school %s", pk)
     return sent
 
@@ -61,8 +56,6 @@ def send_due_announcements() -> int:
 def send_push(
     school_pk: int, account_ids: list[int], data: dict, key: str, urgency: str = "normal"
 ) -> int:
-    """Phone notifications (P1) to each account's devices. Best effort: no retries (the
-    in-app notification is already there); each account gets each push once."""
     from django.core.cache import cache
 
     from .services import push
@@ -78,8 +71,6 @@ def send_push(
 
 @shared_task(acks_late=True)
 def fetch_link_preview(school_pk: int, message_pk: int) -> bool:
-    """C1: the title and description of the first link in a chat message (services/links.py
-    keeps it to public web pages). Cached for a day per address."""
     import hashlib
 
     from django.core.cache import cache
@@ -102,7 +93,6 @@ def fetch_link_preview(school_pk: int, message_pk: int) -> bool:
             cache.set(key, found, 60 * 60 * 24)
         if not found:
             return False
-        # The text may have been edited meanwhile: only if the link is still the first one.
         updated = ChatMessage.objects.filter(
             pk=message_pk, deleted_at__isnull=True, body=message.body
         ).update(link_preview=found)
@@ -113,7 +103,6 @@ def fetch_link_preview(school_pk: int, message_pk: int) -> bool:
 
 @shared_task
 def purge_old_messages() -> int:
-    """Celery beat runs this each night: chat older than each school keeps it (C1)."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -127,6 +116,6 @@ def purge_old_messages() -> int:
         try:
             with school_scope(pk):
                 removed += retention.purge()["messages"]
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Chat retention failed for school %s", pk)
     return removed

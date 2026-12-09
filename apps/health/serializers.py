@@ -31,7 +31,6 @@ class VisitUpdateSerializer(VisitInputSerializer):
 
 
 def visit_data(visit: ClinicVisit, *, classes: dict, full: bool, can_change: bool) -> dict:
-    """`full`: the nurse and admins also see the treatment, medication and notes."""
     student = visit.student
     school_class = classes.get(student.pk)
     return {

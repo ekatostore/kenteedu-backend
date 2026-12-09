@@ -1,7 +1,3 @@
-"""The daily billing run against the test school: invoice two weeks before renewal,
-reminders, moving to the next period, the grace period and read-only, restoring access, a
-trial becoming active, and switching plan at renewal. Each day is passed in explicitly."""
-
 from datetime import date
 from decimal import Decimal
 
@@ -50,9 +46,9 @@ def test_next_term_is_invoiced_two_weeks_before_renewal(
         date(2027, 4, 9),
     )
     assert invoice.students == 120
-    assert invoice.total == Decimal("3000.00")  # 120 × GH₵ 25
-    assert invoice.due_on == date(2026, 12, 18)  # the renewal date
-    assert invoice.grace_ends_on == date(2027, 1, 1)  # + 14 days
+    assert invoice.total == Decimal("3000.00")
+    assert invoice.due_on == date(2026, 12, 18)
+    assert invoice.grace_ends_on == date(2027, 1, 1)
     assert [e.text for e in invoice.events.all()] == ["Invoice issued and emailed"]
     sent = mail.outbox[-1]
     assert sent.to == ["a.owusu@northbridge.edu.gh"]
@@ -61,12 +57,12 @@ def test_next_term_is_invoiced_two_weeks_before_renewal(
     assert sent.attachments[0][1][:5] == b"%PDF-"
 
     with commits():
-        lifecycle.run(today=date(2026, 12, 4))  # twice: nothing new
+        lifecycle.run(today=date(2026, 12, 4))
     assert _period_invoices(school).count() == 1
 
 
 def test_minimum_charge_per_invoice(term_subscription, students, school):
-    students(30)  # 30 × GH₵ 25 = 750, below the GH₵ 2,500 minimum
+    students(30)
     lifecycle.run(today=date(2026, 12, 4))
     invoice = _period_invoices(school).get()
     assert invoice.total == Decimal("2500.00")
@@ -90,7 +86,6 @@ def test_reminders_then_read_only_then_restored(
     assert texts[1:] == ["Reminder 1 (SMS & email)", "Reminder 2 (SMS & email)"]
     assert "renews tomorrow" in memory.outbox[-1].message
 
-    # The period moves on even though it's unpaid; the grace period runs to 1 Jan.
     assert lifecycle.run(today=date(2026, 12, 19))["renewed"] == 1
     sub = _sub(school)
     assert (sub.period_starts_on, sub.renews_on) == (date(2026, 12, 19), date(2027, 4, 9))
@@ -112,13 +107,11 @@ def test_reminders_then_read_only_then_restored(
         "Your Term plan ended on 18 Dec 2026 and the 14-day grace period is over."
     )
 
-    # Read-only: changes are refused, renewing isn't.
     admin = sign_in(member("school_admin", two_step=""))
     refused = admin.patch("/api/v1/settings/general/", {"name": "X"}, format="json")
     assert refused.status_code == 403 and refused.json()["code"] == "school_read_only"
     assert admin.get("/api/v1/billing/").status_code == 200
 
-    # Paying it all gives full access back.
     with commits():
         payments.record(
             invoice,
@@ -132,7 +125,6 @@ def test_reminders_then_read_only_then_restored(
     assert _sub(school).held == ""
     assert any("full access" in m.subject.lower() for m in mail.outbox)
     assert any("Receipt" in m.subject for m in mail.outbox)
-    # The next run doesn't take it away again.
     lifecycle.run(today=date(2027, 1, 6))
     assert School.objects.get(pk=school.pk).status == statuses.ACTIVE
 
@@ -209,11 +201,11 @@ def test_trial_gets_a_row_then_an_invoice_then_becomes_active(school, calendar, 
     assert trial.total == 0 and trial.period_label == "Trial"
     assert _sub(school).renews_on == date(2026, 10, 1)
 
-    lifecycle.run(today=date(2026, 9, 17))  # 14 days before the trial ends
+    lifecycle.run(today=date(2026, 9, 17))
     first = _period_invoices(school).get()
     assert first.period_label == "Term 1 · 2026/27"
     assert (first.period_starts_on, first.period_ends_on) == (date(2026, 10, 2), date(2026, 12, 18))
-    assert first.total == Decimal("2500.00")  # 40 × 25 = 1,000: the minimum applies
+    assert first.total == Decimal("2500.00")
 
     lifecycle.run(today=date(2026, 10, 2))
     sub = _sub(school)
@@ -231,7 +223,7 @@ def test_switch_at_renewal_bills_the_yearly_plan(term_subscription, students, sc
     assert invoice.plan.code == "yearly"
     assert invoice.period_label == "Term 2 2026/27 – Term 1 2027/28"
     assert invoice.period_ends_on == date(2027, 12, 17)
-    assert invoice.total == Decimal("81120.00")  # 1,248 × GH₵ 65 (09/08)
+    assert invoice.total == Decimal("81120.00")
     lifecycle.run(today=date(2026, 12, 19))
     sub = _sub(school)
     assert sub.plan.code == "yearly" and sub.next_plan is None
@@ -239,7 +231,6 @@ def test_switch_at_renewal_bills_the_yearly_plan(term_subscription, students, sc
 
 
 def test_no_invoice_before_the_terms_are_set_up(school, year, students):
-    """Only Term 1 exists: Term 2's dates are unknown, so the invoice waits for renewal."""
     students(10)
     sub = _sub(school)
     sub.status = Subscription.Status.ACTIVE
@@ -270,7 +261,6 @@ def test_reversing_a_payment(term_subscription, students, school):
     invoice.refresh_from_db()
     assert invoice.amount_paid == 0
     assert Payment.objects.get(pk=payment.pk).state == Payment.State.REVERSED
-    # The reference can be used again once the first is reversed.
     payments.record(
         invoice,
         amount=invoice.total,

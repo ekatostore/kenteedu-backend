@@ -1,5 +1,3 @@
-"""Admin forms for the email-based user model."""
-
 from django.contrib.auth.forms import BaseUserCreationForm
 from django.contrib.auth.forms import UserChangeForm as DjangoUserChangeForm
 

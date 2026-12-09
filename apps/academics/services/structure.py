@@ -1,6 +1,3 @@
-"""Grade levels, classes and departments (wizard step 4, Classes & sections, Academic setup →
-Departments)."""
-
 from django.db.models import Count, Prefetch, Q, Sum
 
 from apps.access.models import SchoolAccount
@@ -22,8 +19,6 @@ def levels_with_classes():
 
 
 def summary(class_ids: list[int] | None = None) -> dict:
-    """ "10 grade levels · 24 classes · room for 820 students". With class_ids (a teacher's
-    own classes), the figures count only those classes and their levels."""
     classes = SchoolClass.objects.filter(level__deleted_at__isnull=True)
     if class_ids is not None:
         classes = classes.filter(pk__in=class_ids)
@@ -45,12 +40,7 @@ def summary(class_ids: list[int] | None = None) -> dict:
     }
 
 
-# --- templates ------------------------------------------------------------------------------
-
-
 def apply_template(key: str, *, by=None, request=None) -> None:
-    """Replace the grade levels and classes with a template's. Only before launch: later,
-    classes hold students, so they're changed one by one."""
     template = templates.CLASS_TEMPLATES.get(key)
     if template is None:
         raise ApiError("That template doesn’t exist.", code="invalid_template")
@@ -69,7 +59,6 @@ def apply_template(key: str, *, by=None, request=None) -> None:
             )
             for section in item.sections:
                 _revive_or_create_class(level, section, capacity=item.capacity)
-        # Levels pick up the scales already chosen for their stage (GES for Primary and JHS...).
         from .grading import apply_to_groups
 
         for scale in GradingScale.objects.exclude(template=""):
@@ -105,9 +94,6 @@ def _revive_or_create_class(level: GradeLevel, section: str, **values) -> School
     found.deleted_by = None
     found.save()
     return found
-
-
-# --- grade levels ---------------------------------------------------------------------------
 
 
 def _unique_level_name(name: str, *, exclude: int | None = None) -> str:
@@ -163,7 +149,6 @@ def update_level(level: GradeLevel, data: dict, *, by=None, request=None) -> Gra
 
 
 def reorder_levels(ordered_ids: list, *, by=None, request=None) -> None:
-    """Drag to reorder: the ids in their new order (every live level, once)."""
     levels = {str(lvl.public_id): lvl for lvl in GradeLevel.objects.all()}
     wanted = [str(i) for i in ordered_ids]
     if sorted(wanted) != sorted(levels):
@@ -205,9 +190,6 @@ def delete_level(level: GradeLevel, *, by=None, request=None) -> None:
         )
 
 
-# --- classes --------------------------------------------------------------------------------
-
-
 def _teacher(account: SchoolAccount | None) -> SchoolAccount | None:
     if account is not None and account.role.kind != "staff":
         raise ApiError(
@@ -241,7 +223,7 @@ def create_class(data: dict, *, by=None, request=None) -> SchoolClass:
         from . import subjects as subject_service
 
         subject_service.sync_new_class(school_class)
-        if data.get("copy_from") is not None:  # "Copy subjects and teachers from JHS 1A"
+        if data.get("copy_from") is not None:
             subject_service.copy_teachers(data["copy_from"], school_class)
         record_event(
             "academics.class_created",
@@ -313,17 +295,13 @@ def search_classes(params):
             | Q(room__icontains=text)
             | Q(class_teacher__user__full_name__icontains=text)
         )
-        if len(text) > 1:  # "JHS 1A" → level "JHS 1", section "A"
+        if len(text) > 1:
             condition |= Q(level__name__iexact=text[:-1].strip(), section__iexact=text[-1])
         queryset = queryset.filter(condition)
     return queryset.order_by("level__position", "section")
 
 
-# --- departments ----------------------------------------------------------------------------
-
-
 def save_departments(names: list[str], *, by=None, request=None) -> None:
-    """Wizard step 4: the department chips, as a whole list."""
     wanted = []
     for name in names:
         clean = " ".join(name.split())

@@ -1,10 +1,3 @@
-"""Attendance, in each school's own database (TENANT_APP_LABELS).
-
-- AttendanceSettings: one row (pk=1): registers a day, the target and follow-up lines.
-- Register: one class, one date, one session (morning / afternoon). Draft until submitted.
-- Mark: one student's status in a register, with a note.
-"""
-
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -20,9 +13,9 @@ class AttendanceSettings(TimeStampedModel):
         BOTH = "morning_afternoon", "Morning and afternoon registers"
 
     sessions = models.CharField(max_length=20, choices=Sessions.choices, default=Sessions.MORNING)
-    target_rate = models.PositiveSmallIntegerField(default=95)  # "Target 95%"
-    follow_up_below = models.PositiveSmallIntegerField(default=90)  # "Students below 90%"
-    sms_absent_default = models.BooleanField(default=True)  # the box on the register
+    target_rate = models.PositiveSmallIntegerField(default=95)
+    follow_up_below = models.PositiveSmallIntegerField(default=90)
+    sms_absent_default = models.BooleanField(default=True)
     change_window_days = models.PositiveSmallIntegerField(default=7)
 
     @classmethod

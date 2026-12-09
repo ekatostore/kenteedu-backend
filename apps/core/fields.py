@@ -1,5 +1,3 @@
-"""Model fields."""
-
 from functools import lru_cache
 
 from django.conf import settings
@@ -23,11 +21,6 @@ setting_changed.connect(_reset_cipher)
 
 
 class EncryptedTextField(models.TextField):
-    """Text that is encrypted before it reaches the database. "" stays "" (not encrypted).
-
-    Can't be searched or indexed: use it for secrets only.
-    """
-
     description = "Encrypted text"
 
     def from_db_value(self, value, expression, connection):

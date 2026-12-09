@@ -1,5 +1,3 @@
-"""Pure rules: no database."""
-
 from datetime import date, time
 
 import pytest
@@ -7,7 +5,6 @@ import pytest
 from apps.exams import rules
 from apps.exams.rules import Band, Counted, Entry, Paper
 
-# The gradebook on screen 06/07: three class assessments out of 10, an exam out of 70.
 GRADEBOOK = [
     Counted(1, "class", 10),
     Counted(2, "class", 10),
@@ -68,12 +65,12 @@ def test_the_totals_on_the_gradebook_screen():
     assert (efua.class_part, efua.exam_part, efua.total) == (27.0, 64.0, 91.0)
     kofi = _total({1: 5, 2: 6, 3: 7, 4: 39})
     assert kofi.total == 57.0
-    yaw = _total({1: 6, 2: 7, 3: 7})  # no exam score yet
+    yaw = _total({1: 6, 2: 7, 3: 7})
     assert yaw.total is None and yaw.missing == [4] and yaw.class_part == 20.0
 
 
 def test_a_score_above_the_maximum_counts_as_the_maximum():
-    nii = _total({1: 7, 2: 7, 3: 12, 4: 55})  # project 12 / 10, flagged separately
+    nii = _total({1: 7, 2: 7, 3: 12, 4: 55})
     assert nii.total == 79.0
 
 
@@ -81,7 +78,7 @@ def test_absent_counts_as_zero_and_exempt_is_left_out():
     absent = _total({1: (None, "absent"), 2: 8, 3: 8, 4: 60})
     assert absent.total == 76.0
     exempt = _total({1: (None, "exempt"), 2: 8, 3: 8, 4: 60})
-    assert exempt.class_part == 24.0 and exempt.total == 84.0  # 8/10 on the other two
+    assert exempt.class_part == 24.0 and exempt.total == 84.0
 
 
 def test_exam_out_of_100_scaled_to_70():
@@ -91,7 +88,7 @@ def test_exam_out_of_100_scaled_to_70():
 
 def test_grades_and_remarks():
     assert rules.band_for(91, GES).grade == "1"
-    assert rules.band_for(79.6, GES).grade == "1"  # rounds to 80
+    assert rules.band_for(79.6, GES).grade == "1"
     assert rules.band_for(57, GES).remark == "Needs support"
     assert rules.band_for(79.6, GES, "down").grade == "2"
 

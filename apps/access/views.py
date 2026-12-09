@@ -1,6 +1,3 @@
-"""The school API: sign-in (screens 02, 09–12), My profile (10), Settings → Users (03) and
-Roles & permissions (04). Only served on a school's address."""
-
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -45,16 +42,12 @@ def _signed_in(request, school, outcome: signin.Outcome) -> Response:
             "status": "signed_in",
             "redirect_to": "/dashboard",
             "account": s.account_summary(outcome.account, school),
-            # The CSRF token changes at sign-in; this is the new one.
             "csrf_token": get_token(request._request),
         }
     )
     if outcome.trusted_cookie:
         sessions.set_trusted_cookie(response, outcome.trusted_cookie)
     return response
-
-
-# --- public: sign-in ----------------------------------------------------------------------------
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -67,8 +60,6 @@ class CsrfView(PublicSchoolView, APIView):
 
 
 class SchoolBrandView(PublicSchoolView, APIView):
-    """The left panel of the sign-in screens: the school's name and address."""
-
     permission_classes = [AllowAny]
 
     @extend_schema(tags=TAGS["auth"], summary="The school behind this address")
@@ -182,17 +173,12 @@ class CodeVerifyView(PublicSchoolView, APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class SignOutView(PublicSchoolView, APIView):
-    """Always succeeds, even if the session has already ended."""
-
     permission_classes = [AllowAny]
 
     @extend_schema(tags=TAGS["auth"], summary="Sign out", request=None, responses={204: None})
     def post(self, request):
         sessions.sign_out(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-# --- public: invitations (screen 09) -------------------------------------------------------------
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -225,13 +211,9 @@ class InvitationAcceptView(PublicSchoolView, APIView):
         data.is_valid(raise_exception=True)
         account = invitations.accept(request, self.school, **data.validated_data)
         body = _signed_in(request, self.school, signin.Outcome("signed_in", account=account)).data
-        # School Admins go on to the setup wizard (Phase 5); everyone else to the dashboard.
         if account.role.key in catalogue.ADMIN_ROLE_KEYS:
             body["redirect_to"] = "/setup"
         return Response(body, status=status.HTTP_201_CREATED)
-
-
-# --- public: password reset (screens 10 and 11) -----------------------------------------------
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -287,8 +269,6 @@ class ResetInspectView(PublicSchoolView, APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class ResetCheckView(PublicSchoolView, APIView):
-    """The live checklist on screen 11, including "Not used before"."""
-
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "school_links"
@@ -325,9 +305,6 @@ class ResetCompleteView(PublicSchoolView, APIView):
             sign_out_other_devices=values["sign_out_other_devices"],
         )
         return Response({"status": "password_changed", "redirect_to": "/sign-in"})
-
-
-# --- my profile & security (screen 10) -------------------------------------------------------
 
 
 class MeView(SchoolViewMixin, APIView):
@@ -468,9 +445,6 @@ class SignOutOthersView(SchoolViewMixin, APIView):
         return Response({"signed_out": count})
 
 
-# --- Settings → Users (screen 03) --------------------------------------------------------------
-
-
 def _target(account_id) -> SchoolAccount:
     account = users.accounts().filter(public_id=account_id).first()
     if account is None:
@@ -541,8 +515,6 @@ class InviteView(SchoolViewMixin, APIView):
 
 
 class BulkInviteView(SchoolViewMixin, APIView):
-    """ "Several (paste a list)": each row is invited separately; bad rows are reported."""
-
     permission_required = ("users", "create")
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "school_invitations"
@@ -697,9 +669,6 @@ class BulkUserActionView(SchoolViewMixin, APIView):
             {"id": str(i), "ok": False, "error": "Not found."} for i in ids if i not in found
         ]
         return Response({"results": results, "done": sum(1 for r in results if r["ok"])})
-
-
-# --- Roles & permissions (screen 04) ---------------------------------------------------------
 
 
 def _role(key) -> Role:

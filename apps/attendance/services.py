@@ -1,6 +1,3 @@
-"""Registers (screen 06/05), what's due today (teacher dashboard), and the figures used by the
-reports (06/13), class detail, the student profile and the Students list."""
-
 from datetime import date, timedelta
 
 from django.db.models import Count, Q
@@ -20,17 +17,11 @@ from .models import AttendanceSettings, Mark, Register
 SUBMITTED = Register.Status.SUBMITTED
 
 
-# --- who and when -------------------------------------------------------------------------------
-
-
-UNCHECKED = object()  # save() without offline-sync checks
-SYNC_TOLERANCE = timedelta(milliseconds=1)  # JSON dates keep milliseconds only
+UNCHECKED = object()
+SYNC_TOLERANCE = timedelta(milliseconds=1)
 
 
 def classes_for(account):
-    """The classes this person may take registers for, and see the attendance of: the
-    classes they're class teacher of. Subject teachers don't take registers. Whole-school
-    staff see every class and can stand in for an absent class teacher."""
     queryset = SchoolClass.objects.select_related("level", "class_teacher__user")
     data_scope = account.role.data_scope
     if data_scope == "all":
@@ -76,7 +67,6 @@ def check_date(day: date, session: str, settings_: AttendanceSettings) -> Term:
 
 
 def roster(school_class: SchoolClass, day: date) -> list[Student]:
-    """The students in the class that day (joined by then, not left before)."""
     return list(
         Student.objects.filter(
             enrollments__school_class=school_class,
@@ -89,15 +79,11 @@ def roster(school_class: SchoolClass, day: date) -> list[Student]:
     )
 
 
-# --- one register -------------------------------------------------------------------------------
-
-
 def find(school_class: SchoolClass, day: date, session: str) -> Register | None:
     return Register.objects.filter(school_class=school_class, date=day, session=session).first()
 
 
 def sheet(school_class: SchoolClass, day: date, session: str) -> dict:
-    """The register screen: every student with their mark (or none yet) and the summary."""
     register = find(school_class, day, session)
     marks = {m.student_id: m for m in register.marks.all()} if register else {}
     students = roster(school_class, day)
@@ -121,7 +107,6 @@ def _summary(rows) -> dict:
 
 
 def same_marks(register: Register, marks: list[dict]) -> bool:
-    """Every mark given is already on the register (status and note)."""
     current = {m.student_id: (m.status, m.note) for m in register.marks.all()}
     return all(
         current.get(m["student"].pk) == (m["status"], m.get("note", "")[:200]) for m in marks
@@ -142,12 +127,6 @@ def save(
     base=UNCHECKED,
     offline: bool = False,
 ) -> dict:
-    """Save draft / Submit register. marks: [{student (Student), status, note}].
-
-    base (offline sync): the register's updated_at the app last saw, or None if it saw none.
-    If the register changed since and the marks differ, nothing is saved (409
-    register_changed); if they're the same (a resend), nothing is done twice. An offline
-    register for another day sends no absence SMS: the news would come too late."""
     settings_ = AttendanceSettings.load()
     term = check_date(day, session, settings_)
     students = {s.pk: s for s in roster(school_class, day)}
@@ -254,7 +233,6 @@ def save(
 
 
 def mark_all_present(school_class: SchoolClass, day: date, session: str, *, account) -> None:
-    """ "Mark all present": students without a mark become Present (a draft)."""
     settings_ = AttendanceSettings.load()
     term = check_date(day, session, settings_)
     with atomic():
@@ -280,7 +258,6 @@ def mark_all_present(school_class: SchoolClass, day: date, session: str, *, acco
 
 
 def primary_guardians(student_ids) -> dict:
-    """student id → their primary guardian's link (else the first linked), with a phone."""
     found = {}
     for link in (
         StudentGuardian.objects.select_related("guardian__account__user", "guardian__account__role")
@@ -293,10 +270,6 @@ def primary_guardians(student_ids) -> dict:
 
 
 def _tell_guardians(school, register: Register, *, send_sms: bool) -> int:
-    """Each absent student's primary guardian hears once per register, whatever happens
-    after (the keys repeat). The words come from the "Student absent" template; a guardian with
-    a portal account gets the channels they chose, others an SMS. The register's "Send SMS"
-    box decides SMS and email; the in-app notice always goes. Returns the SMS queued."""
     from apps.access.tasks import send_school_sms
     from apps.communication.services import notify as notifier
     from apps.communication.services import templates
@@ -348,11 +321,7 @@ def _tell_guardians(school, register: Register, *, send_sms: bool) -> int:
     return texts
 
 
-# --- today (teacher dashboard) -----------------------------------------------------------------
-
-
 def due_today(account, *, today: date | None = None) -> dict:
-    """The registers for today in the person's classes: class teachers' own classes first."""
     today = today or timezone.localdate()
     settings_ = AttendanceSettings.load()
     term = term_on(today)
@@ -387,9 +356,6 @@ def due_today(account, *, today: date | None = None) -> dict:
     return {"date": today, "school_day": True, "registers": rows}
 
 
-# --- figures ------------------------------------------------------------------------------------
-
-
 def submitted_marks(term: Term, *, start: date | None = None, end: date | None = None):
     queryset = Mark.objects.filter(
         register__term=term, register__status=SUBMITTED, register__deleted_at__isnull=True
@@ -402,7 +368,6 @@ def submitted_marks(term: Term, *, start: date | None = None, end: date | None =
 
 
 def rates_by_student(marks) -> dict[int, dict]:
-    """student id → {counts, rate, days absent}."""
     per = {}
     for row in marks.values("student_id", "status").annotate(n=Count("id")):
         per.setdefault(row["student_id"], {s: 0 for s in rules.STATUSES})[row["status"]] = row["n"]
@@ -410,7 +375,6 @@ def rates_by_student(marks) -> dict[int, dict]:
 
 
 def rate_for(students, term: Term | None) -> float | None:
-    """The average for a set of students this term (Students list, class detail)."""
     if term is None:
         return None
     counts = dict(
@@ -480,7 +444,6 @@ def report(
     start=None,
     end=None,
 ) -> dict:
-    """Screen 06/13: the four figures, weekly and weekday charts, and who needs follow-up."""
     settings_ = AttendanceSettings.load()
     start, end = period_dates(period, term, start=start, end=end)
     classes = classes_for(account)
@@ -552,7 +515,6 @@ def report(
 
 
 def class_students(school_class: SchoolClass, term: Term) -> list[dict]:
-    """Class detail → attendance column."""
     rates = rates_by_student(submitted_marks(term).filter(register__school_class=school_class))
     return [
         {"student": str(s.public_id), "rate": rates.get(s.pk, {}).get("rate")}

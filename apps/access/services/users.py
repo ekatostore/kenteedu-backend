@@ -1,11 +1,3 @@
-"""Settings → Users (screen 03): the list, its figures, and what admins can do to an
-account. Guard rails:
-
-- Nobody suspends themselves or changes their own role.
-- Only a Super Admin acts on a Super Admin (or makes someone one).
-- The last active Super Admin or School Admin can't be suspended or demoted.
-"""
-
 from datetime import timedelta
 
 from django.db.models import Count, Q
@@ -27,7 +19,6 @@ class NotAllowed(ApiError):
 
 
 def accounts():
-    # KenteEdu support's view-only account (apps.support) is never one of the school's users.
     return SchoolAccount.objects.select_related("user", "role").exclude(
         role__key=catalogue.SUPPORT_ROLE
     )
@@ -57,7 +48,6 @@ def search(params) -> object:
 
 
 def stats() -> dict:
-    """The four figures at the top of screen 03."""
     week_ago = timezone.now() - timedelta(days=7)
     live = SchoolAccount.objects.exclude(status=SchoolAccount.Status.SUSPENDED).exclude(
         role__key=catalogue.SUPPORT_ROLE
@@ -97,9 +87,6 @@ def stats() -> dict:
     }
 
 
-# --- guards -----------------------------------------------------------------------------------
-
-
 def actor_account(user) -> SchoolAccount | None:
     return accounts().filter(user=user).first()
 
@@ -118,9 +105,6 @@ def _would_leave_no_admin(target: SchoolAccount) -> bool:
     return not others.exists()
 
 
-# --- actions ----------------------------------------------------------------------------------
-
-
 def change_role(target: SchoolAccount, role: Role, *, by: SchoolAccount, request=None) -> None:
     if target.pk == by.pk:
         raise NotAllowed("You can’t change your own role. Ask another admin.")
@@ -134,7 +118,7 @@ def change_role(target: SchoolAccount, role: Role, *, by: SchoolAccount, request
     old = target.role.name
     with atomic():
         SchoolAccount.objects.filter(pk=target.pk).update(role=role)
-        sessions.end_all_sessions(target)  # new permissions apply from their next sign-in
+        sessions.end_all_sessions(target)
         record_event(
             "access.role_changed",
             actor=by.user,
@@ -192,7 +176,6 @@ def reactivate(target: SchoolAccount, *, by: SchoolAccount, request=None) -> Non
 
 
 def reset_two_step(target: SchoolAccount, *, by: SchoolAccount, request=None) -> None:
-    """For a lost phone: their next sign-in uses SMS again (or asks them to set it up)."""
     _guard(by, target, what="reset two-step verification for")
     with atomic():
         SchoolAccount.objects.filter(pk=target.pk).update(
@@ -221,7 +204,6 @@ BULK_ACTIONS = ("suspend", "reactivate", "reset_password", "resend_invitation")
 
 
 def bulk(school, action: str, targets: list[SchoolAccount], *, by: SchoolAccount, request=None):
-    """Each account separately: one that can't be done doesn't stop the others."""
     results = []
     for target in targets:
         try:

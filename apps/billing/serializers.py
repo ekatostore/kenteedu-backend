@@ -1,6 +1,3 @@
-"""Request bodies for the billing APIs, and how invoices, payments and subscriptions are sent
-back. Money goes out as strings ("9600.00")."""
-
 from decimal import Decimal
 
 from rest_framework import serializers
@@ -13,9 +10,6 @@ from .models import Invoice, Payment
 from .services import reporting
 
 MONEY = {"max_digits": 12, "decimal_places": 2, "min_value": Decimal("0")}
-
-
-# --- console: pricing ------------------------------------------------------------------------
 
 
 class PlanFieldsSerializer(serializers.Serializer):
@@ -85,9 +79,6 @@ class AddOnSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(default=True)
 
 
-# --- console: invoices and payments ----------------------------------------------------------
-
-
 class InvoiceItemSerializer(serializers.Serializer):
     description = serializers.CharField(max_length=200)
     quantity = serializers.IntegerField(min_value=1, max_value=100_000)
@@ -150,9 +141,6 @@ class SchoolAddOnSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1, max_value=1000, default=1)
 
 
-# --- school --------------------------------------------------------------------------------
-
-
 class QuoteSerializer(serializers.Serializer):
     plan = serializers.SlugField(max_length=20)
     students = serializers.IntegerField(min_value=1, max_value=rules.MAX_STUDENTS, required=False)
@@ -164,7 +152,6 @@ class CheckoutSerializer(QuoteSerializer):
     network = serializers.ChoiceField(
         list(rules.NETWORKS), required=False, allow_blank=True, default=""
     )
-    # A blank number is allowed (CharField returns "" before the Ghana check runs).
     phone = GhanaPhoneField(required=False, allow_blank=True, default="")
 
 
@@ -180,10 +167,7 @@ class BillingDetailsSerializer(serializers.Serializer):
     tax_id = serializers.CharField(max_length=30, required=False, allow_blank=True)
     method = serializers.ChoiceField(list(rules.CHECKOUT_METHODS), required=False)
     momo_network = serializers.ChoiceField(list(rules.NETWORKS), required=False, allow_blank=True)
-    momo_number = GhanaPhoneField(required=False, allow_blank=True)  # blank clears it
-
-
-# --- out ---------------------------------------------------------------------------------------
+    momo_number = GhanaPhoneField(required=False, allow_blank=True)
 
 
 def money(value) -> str:
@@ -191,7 +175,6 @@ def money(value) -> str:
 
 
 def plain(data):
-    """Money as strings ("9600.00") all the way down, as everywhere else in the API."""
     if isinstance(data, Decimal):
         return money(data)
     if isinstance(data, dict):

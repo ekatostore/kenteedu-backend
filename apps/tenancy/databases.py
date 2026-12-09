@@ -1,9 +1,3 @@
-"""Creating, connecting to and migrating school databases.
-
-Each school database is reached through a Django connection alias (school_<id>) that is
-registered at run time: a copy of its server's settings with the database name swapped.
-"""
-
 import contextlib
 import copy
 import io
@@ -24,12 +18,10 @@ logger = logging.getLogger(__name__)
 
 
 class DatabaseError(Exception):
-    """Something went wrong creating or migrating a school database."""
+    pass
 
 
 def server_settings(server) -> dict:
-    """Django DATABASES settings for a server: the platform's own for "DATABASE_URL",
-    otherwise parsed from the environment variable the server names."""
     base = copy.deepcopy(connections.settings["default"])
     if server.url_env == "DATABASE_URL":
         return base
@@ -43,15 +35,10 @@ def server_settings(server) -> dict:
     return base
 
 
-# Aliases this module registered, with the database each points at. A restore switches a
-# school to a new database: each process notices on its next request (the school's cached
-# details name the new database) and points the alias at it. Aliases set up elsewhere (the
-# test databases) are left alone.
 _registered: dict[str, str] = {}
 
 
 def register(school) -> str:
-    """Make school.alias usable with Django (idempotent). Returns the alias."""
     alias = school.alias
     if alias in connections.settings:
         if _registered.get(alias, school.database_name) == school.database_name:
@@ -62,7 +49,6 @@ def register(school) -> str:
 
 
 def register_alias(alias: str, server, name: str) -> str:
-    """A Django connection alias for any database on a server (restores, drills)."""
     config = server_settings(server)
     config["NAME"] = name
     config["CONN_MAX_AGE"] = settings.TENANT_DB_CONN_MAX_AGE
@@ -80,7 +66,7 @@ def unregister(school) -> None:
 def unregister_alias(alias: str) -> None:
     if alias in connections.settings:
         connections[alias].close()
-        with contextlib.suppress(AttributeError):  # no connection object in this thread
+        with contextlib.suppress(AttributeError):
             del connections[alias]
         del connections.settings[alias]
     settings.DATABASES.pop(alias, None)
@@ -91,8 +77,6 @@ _LIBPQ_OPTIONS = {"sslmode", "sslrootcert", "sslcert", "sslkey", "application_na
 
 
 def connect(server, name: str | None = None, **kwargs) -> psycopg.Connection:
-    """A plain psycopg connection to a database on the server (default: the server's own
-    database: for the primary server, the platform database)."""
     config = server_settings(server)
     options = {k: v for k, v in (config.get("OPTIONS") or {}).items() if k in _LIBPQ_OPTIONS}
     return psycopg.connect(
@@ -108,8 +92,6 @@ def connect(server, name: str | None = None, **kwargs) -> psycopg.Connection:
 
 @contextmanager
 def _server_connection(server):
-    """A plain autocommit connection to the server, for CREATE / DROP DATABASE (which can't
-    run inside a transaction)."""
     connection = connect(server, autocommit=True)
     try:
         yield connection
@@ -124,7 +106,6 @@ def exists_named(server, name: str) -> bool:
 
 
 def create_named(server, name: str) -> bool:
-    """CREATE DATABASE. Returns False if it already existed."""
     if exists_named(server, name):
         return False
     with _server_connection(server) as connection:
@@ -137,7 +118,6 @@ def create_named(server, name: str) -> bool:
 
 
 def drop_named(server, name: str) -> None:
-    """Callers check first that no school uses the database (apps.backups.services)."""
     with _server_connection(server) as connection:
         connection.execute(
             sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
@@ -149,19 +129,16 @@ def database_exists(school) -> bool:
 
 
 def create_database(school) -> bool:
-    """CREATE DATABASE for the school. Returns False if it already existed."""
     return create_named(school.database_server, check_database_name(school.database_name))
 
 
 def drop_database(school) -> None:
-    """For tests and deliberate clean-up only. Never called by the app itself."""
     name = check_database_name(school.database_name)
     unregister(school)
     drop_named(school.database_server, name)
 
 
 def migrate(school, *, log=None) -> str:
-    """Bring the school's database up to date. Returns migrate's output."""
     alias = register(school)
     output = io.StringIO()
     try:
@@ -186,8 +163,6 @@ def migrate(school, *, log=None) -> str:
 
 
 def _update_default_roles(alias: str) -> None:
-    """After a release's migrations: give the default roles any module added since (e.g.
-    Lesson notes for teachers). Never changes what a School Admin set."""
     from apps.access.models import Role
 
     from .context import use_school_database
@@ -201,7 +176,6 @@ def size_bytes(school) -> int | None:
 
 
 def sizes(server, names: list[str]) -> dict[str, int]:
-    """{database: size in bytes} for the ones that exist, in one query."""
     if not names:
         return {}
     try:

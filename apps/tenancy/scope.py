@@ -1,5 +1,3 @@
-"""Work on one school's data outside a web request (background jobs, commands)."""
-
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -10,7 +8,6 @@ from .models import School
 
 @contextmanager
 def school_scope(school_pk: int) -> Iterator[School]:
-    """with school_scope(pk) as school: ... runs against that school's database."""
     from config.monitoring import tag_school
 
     school = School.objects.select_related("database_server").get(pk=school_pk)

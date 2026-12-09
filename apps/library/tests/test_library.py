@@ -1,7 +1,3 @@
-"""The library against the test school database: the catalogue and numbered copies, the
-desk (lend, return, renew, lost), limits, charges on the fees invoice, who sees which
-loans, and overdue reminders."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -25,8 +21,6 @@ MOTHER = "+233244111222"
 
 @pytest.fixture
 def setup(school, classes, year, member):
-    """The Library is on (with Fees). Efua (JHS 1A; her mother has the app) and Kofi;
-    Mr Mensah teaches; Mrs Addo is the librarian."""
     cache.clear()
     accounts = {
         "librarian": member("librarian", name="Esi Addo"),
@@ -133,7 +127,6 @@ def test_lending_returning_limits_and_renewals(setup, sign_in):
     again = librarian.post(f"{API}/loans/return/", {"number": "LIB-00001"}, format="json")
     assert again.json()["code"] == "not_on_loan"
 
-    # An overdue book blocks new loans until it's renewed or back.
     Loan.objects.filter(public_id=loans[1]["id"]).update(due_on=today - timedelta(days=2))
     blocked = librarian.post(
         f"{API}/loans/", {"student": efua, "numbers": ["LIB-00003"]}, format="json"
@@ -152,7 +145,6 @@ def test_lending_returning_limits_and_renewals(setup, sign_in):
         == 201
     )
 
-    # Staff borrow 5 for 30 days.
     staff = librarian.post(
         f"{API}/loans/",
         {"staff": str(setup["mensah"].public_id), "numbers": ["LIB-00001"]},
@@ -232,7 +224,7 @@ def test_who_sees_which_loans_and_overdue_reminders(setup, school, sign_in):
     assert services.remind_overdue(school, today=today) == 3
     bell = Notification.objects.filter(recipient=setup["accounts"]["parent"].user).latest("pk")
     assert bell.title == "Efua’s library book is overdue · Things Fall Apart"
-    assert services.remind_overdue(school, today=today + timedelta(days=1)) == 0  # weekly
+    assert services.remind_overdue(school, today=today + timedelta(days=1)) == 0
     assert services.remind_overdue(school, today=today + timedelta(days=7)) == 3
 
 

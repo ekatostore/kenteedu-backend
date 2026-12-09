@@ -1,7 +1,3 @@
-"""The four dashboards (screens 04/01–05), read from the other apps. Each widget is only
-built when the person's role may see it and its module is on; the response says which
-widgets it has, so the app never shows an empty card it isn't allowed to fill."""
-
 from datetime import date, datetime
 
 from django.db.models import Avg, Count, F
@@ -14,9 +10,6 @@ from apps.core.errors import ApiError
 from . import rules
 
 RECENT = 4
-
-
-# --- shared -----------------------------------------------------------------------------------
 
 
 def _can(account, module: str, action: str, enabled) -> bool:
@@ -91,9 +84,6 @@ def _students(year=None):
     from apps.people.models import Student
 
     return Student.objects.filter(status=Student.Status.ACTIVE)
-
-
-# --- admin (whole-school staff) ----------------------------------------------------------------
 
 
 def _attendance_by_stage(now: datetime, account=None) -> list[dict]:
@@ -222,7 +212,6 @@ def _academic_tasks(term: Term) -> list[dict]:
 
 
 def _optional_modules(enabled) -> list[dict]:
-    """ "Add more when ready": the optional modules, with whether each is on."""
     return [
         {"key": m.optional, "label": m.label, "on": m.optional in enabled}
         for m in catalogue.MODULES
@@ -231,8 +220,6 @@ def _optional_modules(enabled) -> list[dict]:
 
 
 def admin(account, school, now: datetime) -> dict:
-    """Multi-Campus: the figures follow the campuses in force (the switcher, or the
-    person's own campuses)."""
     from apps.campuses import services as campuses
     from apps.people.models import Staff
 
@@ -317,9 +304,6 @@ def admin(account, school, now: datetime) -> dict:
         ],
         "widgets": widgets,
     }
-
-
-# --- teacher ----------------------------------------------------------------------------------
 
 
 def _my_classes(account, staff, term: Term) -> list[dict]:
@@ -459,9 +443,6 @@ def teacher(account, school, now: datetime) -> dict:
     }
 
 
-# --- parents and students ---------------------------------------------------------------------
-
-
 def _current_class(student, term: Term | None):
     from apps.people.models import Enrollment
 
@@ -475,7 +456,6 @@ def _current_class(student, term: Term | None):
 
 
 def _results(account, student) -> dict | None:
-    """The latest published report card (parents and students only see published ones)."""
     from apps.exams.services.reports import card, published_for
 
     record = published_for(account).filter(student=student).first()

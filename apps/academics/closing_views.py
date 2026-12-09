@@ -1,5 +1,3 @@
-"""Close term & start the next (screen 06/12): GET the checks, POST to close, reopen."""
-
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -25,8 +23,6 @@ class TermInput(serializers.Serializer):
 
 
 class NextYearInput(serializers.Serializer):
-    """An existing draft year (id), or a new one (name, dates, terms)."""
-
     id = serializers.UUIDField(required=False)
     name = serializers.CharField(max_length=9, required=False)
     starts_on = serializers.DateField(required=False)
@@ -42,8 +38,8 @@ class NextYearInput(serializers.Serializer):
 
 
 class CloseInput(serializers.Serializer):
-    force = serializers.BooleanField(default=False)  # "Close term anyway"
-    starts_on = serializers.DateField(required=False)  # the next term's dates
+    force = serializers.BooleanField(default=False)
+    starts_on = serializers.DateField(required=False)
     ends_on = serializers.DateField(required=False)
     keep_timetable = serializers.BooleanField(default=True)
     keep_teachers = serializers.BooleanField(default=True)

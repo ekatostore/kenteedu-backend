@@ -1,8 +1,3 @@
-"""CSV exports of the student, staff and guardian lists (the Export buttons).
-
-School exports are built in memory, not streamed: a streamed body would be read after the
-request has left the school's database. 5,000 rows is well under a megabyte."""
-
 from django.http import HttpResponse
 from django.utils import timezone
 

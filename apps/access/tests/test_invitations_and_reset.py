@@ -42,7 +42,7 @@ def test_invite_and_accept(admin_client, sms_outbox):
     assert "invited you to sign in to Northbridge Academy as Teacher" in email.body
     token = _token(email.body, "accept-invitation")
     assert "invited you to sign in as Teacher" in sms_outbox[-1].message
-    assert token not in MessageLog.objects.get(channel="email").body  # never kept
+    assert token not in MessageLog.objects.get(channel="email").body
 
     visitor = SchoolClient()
     opened = visitor.post(
@@ -171,7 +171,6 @@ def test_bulk_invitations_report_each_row(admin_client):
 
 
 def test_the_first_admin_from_provisioning_can_accept(school):
-    """Phase 3 invitations (made while setting the school up) still work."""
     from apps.access.services import invitations
     from apps.core.tokens import hash_token
     from apps.school.models import SchoolInvitation
@@ -199,9 +198,6 @@ def test_the_first_admin_from_provisioning_can_accept(school):
     assert response.status_code == 201, response.json()
     assert response.json()["redirect_to"] == "/setup"
     assert SchoolAccount.objects.get().role.key == "school_admin"
-
-
-# --- password reset ---------------------------------------------------------------------------
 
 
 def test_reset_by_email_link(member):

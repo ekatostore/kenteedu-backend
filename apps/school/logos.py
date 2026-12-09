@@ -1,19 +1,11 @@
-"""Checks for an uploaded school logo (screen 03: "Square PNG or SVG, at least 512 × 512").
-Pure Python: no image library needed for these two formats."""
-
 import re
 import struct
 from dataclasses import dataclass
 
-MAX_BYTES = 1024 * 1024  # 1 MB
+MAX_BYTES = 1024 * 1024
 MIN_SIDE = 512
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-# SVGs are kept only if they can't run anything: no scripts, event handlers, external
-# references, embedded HTML, entity tricks or animations that rewrite a link. The check also
-# runs on the text with character references (&#106;avascript:) decoded, so encoding a
-# forbidden word doesn't get it through. They're also served with a sandboxing CSP, and
-# browsers never run scripts in an SVG shown with <img>.
 _SVG_DANGEROUS = re.compile(
     rb"<\s*script|<\s*foreignObject|<\s*iframe|<\s*embed|<\s*object|<\s*handler|"
     rb"\son[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text/html|"
@@ -31,7 +23,6 @@ def _svg_is_dangerous(data: bytes) -> bool:
     import html
 
     decoded = html.unescape(data.decode("utf-8", errors="ignore"))
-    # Whitespace and control characters inside "java\tscript:" are ignored by browsers.
     squeezed = re.sub(r"[\x00-\x20]+(?=[a-z]*\s*:)", "", decoded, flags=re.IGNORECASE)
     return any(
         _SVG_DANGEROUS.search(text.encode("utf-8", errors="ignore")) for text in (decoded, squeezed)
@@ -41,7 +32,7 @@ def _svg_is_dangerous(data: bytes) -> bool:
 @dataclass(frozen=True)
 class Logo:
     content_type: str
-    width: int | None  # None for SVG (vector)
+    width: int | None
     height: int | None
 
 
@@ -63,7 +54,6 @@ def inspect(data: bytes) -> Logo:
 
 
 def _png(data: bytes) -> Logo:
-    # The IHDR chunk always comes first: length (4) + "IHDR" (4) + width (4) + height (4).
     if len(data) < 24 or data[12:16] != b"IHDR":
         raise LogoError("That PNG file looks damaged.")
     width, height = struct.unpack(">II", data[16:24])

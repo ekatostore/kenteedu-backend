@@ -1,9 +1,3 @@
-"""The onboarding pipeline: which stage can follow which. Pure Python.
-
-new → contacted → demo_booked → approved → school_created (Phase 3, the system only)
-Any open stage can be declined; a declined request can be reopened (→ contacted).
-"""
-
 NEW = "new"
 CONTACTED = "contacted"
 DEMO_BOOKED = "demo_booked"
@@ -23,7 +17,6 @@ CHOICES = list(LABELS.items())
 OPEN = frozenset({NEW, CONTACTED, DEMO_BOOKED, APPROVED})
 IN_PROGRESS = frozenset({CONTACTED, DEMO_BOOKED})
 
-# Moves people can make from the console.
 _MANUAL: dict[str, frozenset[str]] = {
     NEW: frozenset({CONTACTED, DEMO_BOOKED, APPROVED, DECLINED}),
     CONTACTED: frozenset({DEMO_BOOKED, APPROVED, DECLINED}),
@@ -32,7 +25,6 @@ _MANUAL: dict[str, frozenset[str]] = {
     DECLINED: frozenset({CONTACTED}),
     SCHOOL_CREATED: frozenset(),
 }
-# Moves only the system makes (creating the school, Phase 3).
 _SYSTEM: dict[str, frozenset[str]] = {APPROVED: frozenset({SCHOOL_CREATED})}
 
 
@@ -51,7 +43,6 @@ def can_move(current: str, target: str, *, by_system: bool = False) -> bool:
     return target in next_stages(current, by_system=by_system)
 
 
-# The timestamp field set when a request enters each stage.
 TIMESTAMP_FIELDS = {
     CONTACTED: "contacted_at",
     DEMO_BOOKED: "demo_booked_at",

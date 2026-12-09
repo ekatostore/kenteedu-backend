@@ -52,8 +52,6 @@ class SaveRegisterSerializer(SheetQuerySerializer):
         required=False,
         help_text="Text guardians of absent students (default: the school's setting)",
     )
-    # Offline sync (P1). The app sends what it last saw, so a register someone else changed
-    # in the meantime answers 409 register_changed instead of being overwritten.
     base_updated_at = serializers.DateTimeField(
         required=False,
         allow_null=True,
@@ -66,7 +64,6 @@ class SaveRegisterSerializer(SheetQuerySerializer):
 
 
 def _stand_in(register, school_class) -> bool:
-    """Taken by someone other than the class's class teacher (an admin covering)."""
     lead = school_class.class_teacher
     return bool(register.taken_by_id and lead and register.taken_by_id != lead.user_id)
 
@@ -78,7 +75,6 @@ def sheet_data(school_class, day, session, sheet: dict) -> dict:
         "school_class": {
             "id": str(school_class.public_id),
             "name": school_class.name,
-            # Who takes this class's registers; anyone else saving one stands in for them.
             "class_teacher": lead.user.full_name if lead else None,
         },
         "date": day,

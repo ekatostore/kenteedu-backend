@@ -1,6 +1,3 @@
-"""Timetable API against the test school database: the school day, building a class's week
-(placing, clashes, swapping, auto-fill), publishing versions, teacher view and today."""
-
 from datetime import datetime
 
 import pytest
@@ -35,8 +32,6 @@ def teachers(school):
 
 @pytest.fixture
 def subjects(classes, teachers):
-    """JHS 1A: Maths (Mensah, 5 a week), English (Ofori, 4), French (no teacher, 2).
-    Primary 5A: Maths with Mensah too, so the two classes can clash."""
     made = {}
     for code, name, periods in [
         ("MTH", "Mathematics", 5),
@@ -78,9 +73,6 @@ def _place(client, school_class, assignment, day, period, **extra):
     )
 
 
-# --- the school day -------------------------------------------------------------------------
-
-
 def test_the_default_school_day(admin, school):
     body = admin.get(f"{API}/school-day/").json()
     assert [d["name"] for d in body["days"]] == [
@@ -112,9 +104,6 @@ def test_changing_the_school_day_asks_before_removing_lessons(admin, classes, su
     ]
     bad = admin.put(f"{API}/school-day/", {"days": [0], "periods": overlap}, format="json")
     assert bad.status_code == 400 and bad.json()["code"] == "invalid_school_day"
-
-
-# --- building a week ------------------------------------------------------------------------
 
 
 def test_place_lessons_and_the_checks(admin, classes, subjects):
@@ -180,13 +169,12 @@ def test_auto_fill_publish_and_versions(admin, classes, subjects, member, sign_i
     filled = admin.post(f"{API}/classes/{jhs.public_id}/auto-fill/").json()
     assert filled["auto_fill"] == {"placed": 11, "left": 0}
     kinds = {c["kind"] for c in filled["problems"]["conflicts"]}
-    assert kinds == {"no_teacher"}  # French has no teacher: a warning, not a blocker
+    assert kinds == {"no_teacher"}
     assert filled["problems"]["unscheduled"] == []
 
     published = admin.post(f"{API}/classes/{jhs.public_id}/publish/").json()
     assert published["timetable"]["status"] == "published"
 
-    # Teachers see the timetables of the classes they lead or teach in, not others'.
     stranger = sign_in(member("teacher", name="Esi Badu"))
     assert stranger.get(f"{API}/classes/{jhs.public_id}/").status_code == 404
     lead = member("teacher")
@@ -199,7 +187,7 @@ def test_auto_fill_publish_and_versions(admin, classes, subjects, member, sign_i
 
     draft = admin.post(f"{API}/classes/{jhs.public_id}/edit/").json()
     assert draft["timetable"] == {**draft["timetable"], "status": "draft", "version": 2}
-    assert len(draft["lessons"]) == 11  # a copy of the published week
+    assert len(draft["lessons"]) == 11
     admin.post(f"{API}/classes/{jhs.public_id}/clear/")
     assert len(teacher.get(f"{API}/classes/{jhs.public_id}/").json()["lessons"]) == 11
     back = admin.post(f"{API}/classes/{jhs.public_id}/discard/").json()
@@ -214,7 +202,6 @@ def test_publishing_is_blocked_by_a_double_booked_teacher(admin, classes, subjec
     first = _periods()[0]
     _place(admin, jhs, subjects["ENG"], 0, first)
     _place(admin, p5, subjects["P5_MTH"], 0, first)
-    # Later, English in JHS 1A is given to Mr Mensah, who teaches Primary 5A then.
     ClassSubject.objects.filter(pk=subjects["ENG"].pk).update(teacher=teachers["Mensah"])
     blocked = admin.post(f"{API}/classes/{jhs.public_id}/publish/")
     assert blocked.status_code == 409 and blocked.json()["code"] == "has_clashes"
@@ -226,20 +213,20 @@ def test_teacher_view_and_todays_lessons(admin, classes, subjects, teachers):
     _place(admin, jhs, subjects["MTH"], 0, periods[0])
     _place(admin, jhs, subjects["MTH"], 0, periods[2], room="Lab 2")
     mensah = teachers["Mensah"]
-    assert admin.get(f"{API}/teachers/{mensah.public_id}/").json()["lessons"] == []  # draft
+    assert admin.get(f"{API}/teachers/{mensah.public_id}/").json()["lessons"] == []
     current = admin.get(f"{API}/teachers/{mensah.public_id}/?version=current").json()
     assert current["periods_per_week"] == 2
     admin.post(f"{API}/classes/{jhs.public_id}/publish/")
     week = admin.get(f"{API}/teachers/{mensah.public_id}/").json()
     assert [x["school_class"]["name"] for x in week["lessons"]] == ["JHS 1A", "JHS 1A"]
 
-    monday = timezone.make_aware(datetime(2026, 11, 23, 10, 0))  # in term 1
+    monday = timezone.make_aware(datetime(2026, 11, 23, 10, 0))
     today = services.today(mensah, now=monday)["lessons"]
     assert [(x["starts_at"].strftime("%H:%M"), x["state"], x["room"]) for x in today] == [
         ("08:00", "done", ""),
         ("09:50", "now", "Lab 2"),
     ]
-    assert services.today(mensah, now=monday.replace(day=24))["lessons"] == []  # Tuesday
+    assert services.today(mensah, now=monday.replace(day=24))["lessons"] == []
 
 
 def test_parents_only_see_their_childrens_classes(admin, classes, member, sign_in):

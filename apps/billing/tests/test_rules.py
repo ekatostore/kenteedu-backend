@@ -1,6 +1,3 @@
-"""Billing rules with no database, checked against the numbers on the designs (02/07,
-02/08, 02/14, 09/07–09/09)."""
-
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -28,7 +25,7 @@ def test_money_formats():
 
 def test_term_plan_period_runs_from_the_day_after_renewal_to_the_next_term_end():
     period = rules.next_period("term", TERMS, after=date(2026, 12, 18))
-    assert period.starts_on == date(2026, 12, 19)  # "Start of new period 12/19/2026" (09/08)
+    assert period.starts_on == date(2026, 12, 19)
     assert period.ends_on == date(2027, 4, 9)
     assert period.label == "Term 2 · 2026/27"
     assert period.terms == 1 and not period.estimated and not period.includes_year_start
@@ -64,11 +61,10 @@ def test_a_trial_ending_mid_term_pays_for_that_term():
 
 def test_invoice_dates_reminders_and_grace():
     period = rules.next_period("term", TERMS, after=date(2026, 12, 18))
-    assert rules.issue_on(period) == date(2026, 12, 4)  # 14 days before renewal
+    assert rules.issue_on(period) == date(2026, 12, 4)
     due = rules.due_on(period, date(2026, 12, 4))
-    assert due == date(2026, 12, 18)  # the renewal date
+    assert due == date(2026, 12, 18)
     assert rules.grace_ends_on(due, 14) == date(2027, 1, 1)
-    # Issued late (a new school): due the day it's issued.
     assert rules.due_on(period, date(2026, 12, 20)) == date(2026, 12, 20)
 
 
@@ -78,14 +74,13 @@ def test_reminders_14_7_and_1_days_before_renewal():
     def on(day, sent=()):
         return rules.reminder_due(due=due, issued_on=issued, today=day, sent=sent)
 
-    assert on(date(2026, 12, 4)) is None  # the invoice email itself
+    assert on(date(2026, 12, 4)) is None
     assert on(date(2026, 12, 10)) is None
     assert on(date(2026, 12, 11)) == 7
     assert on(date(2026, 12, 12), sent=[7]) is None
     assert on(date(2026, 12, 17), sent=[7]) == 1
-    assert on(date(2026, 12, 17)) == 1  # a missed day: only the latest goes out
-    assert on(date(2026, 12, 19)) is None  # after the due date: grace, not reminders
-    # Issued earlier than 14 days before: the 14-day reminder goes too.
+    assert on(date(2026, 12, 17)) == 1
+    assert on(date(2026, 12, 19)) is None
     assert (
         rules.reminder_due(due=due, issued_on=date(2026, 11, 30), today=date(2026, 12, 4), sent=())
         == 14
@@ -112,8 +107,8 @@ def test_term_and_yearly_bills_match_the_designs():
         minimum=2500,
     )
     assert yearly.total == Decimal("81120.00")
-    assert rules.yearly_saving(25, 65, 1248) == Decimal("12480.00")  # "You save GH₵ 12,480"
-    assert rules.savings_percent(25, 65) == 13  # "saves 13%"
+    assert rules.yearly_saving(25, 65, 1248) == Decimal("12480.00")
+    assert rules.savings_percent(25, 65) == 13
 
 
 def test_minimum_charge_discount_addons_tax_and_credit():
@@ -133,7 +128,6 @@ def test_minimum_charge_discount_addons_tax_and_credit():
     )
     kinds = [line.kind for line in bill.lines]
     assert kinds == ["plan", "discount", "addon", "minimum", "tax", "credit"]
-    # 1,250 - 125 + 120 = 1,245 → topped up to 2,500; VAT 375; less 100 credit.
     assert bill.subtotal == Decimal("2500.00")
     assert bill.tax == Decimal("375.00")
     assert bill.total == Decimal("2775.00")
@@ -155,7 +149,7 @@ def test_add_on_quantities_follow_the_period():
     year = rules.next_period("year", TERMS, after=date(2026, 8, 31))
     assert rules.addon_quantity("term", term, 1) == 1
     assert rules.addon_quantity("term", year, 1) == 3
-    assert rules.addon_quantity("year", term, 1) == 0  # Term 2: not the start of a year
+    assert rules.addon_quantity("year", term, 1) == 0
     assert rules.addon_quantity("year", year, 1) == 1
     assert rules.addon_quantity("once", term, 2) == 2
     assert rules.addon_price(120, "term", is_minimum=False) == "GH₵ 120 / term"
@@ -241,7 +235,7 @@ def test_banner_wording():
     read_only = rules.notice(_facts(school_status="read_only"), date(2027, 1, 5))
     assert read_only["message"] == (
         "Your Term plan ended on 18 Dec 2026 and the 14-day grace period is over."
-    )  # 09/09
+    )
     overdue = rules.notice(_facts(), date(2026, 12, 20))
     assert overdue["kind"] == "overdue" and "Pay by 1 Jan 2027" in overdue["message"]
     soon = rules.notice(_facts(), date(2026, 12, 10))

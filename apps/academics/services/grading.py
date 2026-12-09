@@ -1,5 +1,3 @@
-"""Grading scales (wizard step 2 and Academic setup → Grading scales, screen 15)."""
-
 from apps.audit.services import record_event
 from apps.core.errors import ApiError, Conflict
 from apps.tenancy.context import atomic
@@ -46,7 +44,6 @@ def _check(data: dict) -> None:
 
 
 def save_scale(data: dict, *, scale: GradingScale | None = None, by=None, request=None):
-    """Create or replace a scale, its bands and which grade levels use it."""
     _check(data)
     with atomic():
         clash = GradingScale.objects.filter(name__iexact=data["name"].strip())
@@ -101,7 +98,6 @@ def save_scale(data: dict, *, scale: GradingScale | None = None, by=None, reques
 
 
 def apply_to_groups(scale: GradingScale, groups) -> None:
-    """Point every grade level in these stage groups at the scale (used by presets)."""
     GradeLevel.objects.filter(group__in=list(groups)).update(grading_scale=scale)
 
 

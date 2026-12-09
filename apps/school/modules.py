@@ -1,8 +1,3 @@
-"""What each module is called and does (wizard step 3, Settings → Modules). Pure Python.
-
-The ids match apps.onboarding.options.OPTIONAL_MODULES and apps.access.permissions.
-"""
-
 from dataclasses import dataclass
 
 
@@ -10,10 +5,10 @@ from dataclasses import dataclass
 class OptionalModule:
     id: str
     label: str
-    badge: str  # the two-letter tile
+    badge: str
     description: str
-    adds: str  # "Adds Library menu, Librarian role and overdue widget."
-    roles: tuple[str, ...] = ()  # role keys that only make sense with it
+    adds: str
+    roles: tuple[str, ...] = ()
 
 
 OPTIONAL: tuple[OptionalModule, ...] = (
@@ -118,7 +113,6 @@ CORE: tuple[str, ...] = (
 
 
 def tidy(ids) -> list[str]:
-    """Known ids only, in catalogue order. Raises ValueError for an unknown one."""
     wanted = set(ids)
     unknown = wanted - OPTIONAL_IDS
     if unknown:

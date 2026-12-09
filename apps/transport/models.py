@@ -1,12 +1,3 @@
-"""School transport, in each school's own database (the optional Transport module).
-
-A route has a vehicle, a driver and an attendant (staff), its stops in order with their
-pick-up and drop-off times, and a termly fare (and a one-way fare if the school sets one).
-A rider is a student on a route, at a stop, both ways or one way; the bus fee follows the
-riders (fees invoices bill each rider their route's fare). The driver or attendant takes a
-boarding register on each trip (morning, afternoon); parents with the app are told.
-"""
-
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -17,8 +8,8 @@ MONEY = {"max_digits": 10, "decimal_places": 2}
 
 
 class Vehicle(BaseModel):
-    name = models.CharField(max_length=60)  # "Bus 1"
-    registration = models.CharField(max_length=20, blank=True)  # "GR 1234-21"
+    name = models.CharField(max_length=60)
+    registration = models.CharField(max_length=20, blank=True)
     capacity = models.PositiveSmallIntegerField(default=30)
     notes = models.CharField(max_length=300, blank=True)
     active = models.BooleanField(default=True)
@@ -41,7 +32,7 @@ class Route(BaseModel):
     attendant = models.ForeignKey(
         "people.Staff", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    fare = models.DecimalField(**MONEY, null=True, blank=True)  # per term
+    fare = models.DecimalField(**MONEY, null=True, blank=True)
     one_way_fare = models.DecimalField(**MONEY, null=True, blank=True)
     notes = models.CharField(max_length=300, blank=True)
     active = models.BooleanField(default=True)
@@ -57,8 +48,8 @@ class Stop(BaseModel):
     route = models.ForeignKey(Route, on_delete=models.CASCADE, related_name="stops")
     name = models.CharField(max_length=80)
     position = models.PositiveSmallIntegerField(default=0)
-    pickup_at = models.TimeField(null=True, blank=True)  # morning
-    dropoff_at = models.TimeField(null=True, blank=True)  # afternoon
+    pickup_at = models.TimeField(null=True, blank=True)
+    dropoff_at = models.TimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["position", "pickup_at"]
@@ -80,7 +71,7 @@ class Rider(BaseModel):
     )
     direction = models.CharField(max_length=9, choices=Direction.choices, default=Direction.BOTH)
     starts_on = models.DateField()
-    ends_on = models.DateField(null=True, blank=True)  # the last day on the bus
+    ends_on = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["route__name", "stop__position", "student__last_name"]

@@ -12,8 +12,6 @@ from .services import create_contact_message, decoy_reference
 
 
 class ContactMessageCreateView(APIView):
-    """The website's Contact page form."""
-
     authentication_classes: list = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]

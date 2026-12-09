@@ -1,10 +1,3 @@
-"""Emails printed in the terminal, readable (the local default).
-
-Django's own console backend prints the raw email: long lines are cut with "=" and every
-"=" becomes "=3D", so a link copied from it (an invitation, a password reset) is broken.
-This prints the plain text as it was written, then each link on its own line to copy.
-"""
-
 import re
 from html import unescape
 

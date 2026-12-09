@@ -1,10 +1,3 @@
-"""Inviting people to a school, and accepting an invitation (screen 09, "Invite users").
-
-An invited person has a SchoolAccount with status "invited" and no password. The link
-(email and/or SMS) works once and expires in 72 hours. Sending it again replaces the
-previous link. Accepting sets the password, turns the account on and signs them in.
-"""
-
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
@@ -35,9 +28,9 @@ class InvalidInvitation(ApiError):
 @dataclass(frozen=True)
 class Invitee:
     full_name: str
-    identifier: str  # email or Ghana phone
+    identifier: str
     role: Role
-    phone: str = ""  # an extra phone for an email invitee (for SMS two-step)
+    phone: str = ""
 
 
 def _existing_user(email: str | None, phone: str | None):
@@ -112,7 +105,7 @@ def invite(
 
 def _is_super_admin(user) -> bool:
     if user is None:
-        return True  # the platform (provisioning, support) acts as a Super Admin
+        return True
     account = SchoolAccount.objects.filter(user=user).select_related("role").first()
     return account is not None and account.role.key == "super_admin"
 
@@ -127,7 +120,6 @@ def _channels(account: SchoolAccount, *, send_email: bool, send_sms: bool) -> li
 
 
 def send(school, account: SchoolAccount, *, channels: list[str], by=None) -> SchoolInvitation:
-    """A new link (the previous one stops working), sent after the transaction commits."""
     now = timezone.now()
     SchoolInvitation.objects.filter(
         account=account, accepted_at__isnull=True, revoked_at__isnull=True
@@ -202,11 +194,7 @@ def revoke_all(account: SchoolAccount) -> None:
     ).update(revoked_at=timezone.now())
 
 
-# --- opening and accepting a link (screen 09) --------------------------------------------------
-
-
 def _tell_admins(school, account: SchoolAccount, user) -> None:
-    """The bell on screen 07/03: "New staff joined · Comfort Addo accepted her invitation"."""
     from apps.communication.services import notify as notifier
     from apps.notifications.events import STAFF_JOINED
 
@@ -236,7 +224,6 @@ def find(token: str) -> SchoolInvitation:
 
 
 def _account_for(invitation: SchoolInvitation) -> SchoolAccount:
-    """Invitations made by provisioning (Phase 3) may not have an account yet."""
     if invitation.account is not None:
         return invitation.account
     Role.ensure_defaults()
@@ -257,7 +244,6 @@ def _account_for(invitation: SchoolInvitation) -> SchoolAccount:
 
 
 def summary(school, invitation: SchoolInvitation) -> dict:
-    """The left panel of screen 09: who it's for and the school's plan."""
     from apps.tenancy.models import Subscription
 
     subscription = Subscription.objects.select_related("plan").filter(school_id=school.pk).first()
@@ -323,7 +309,7 @@ def accept(
         if enable_two_step and user.phone and not locked.two_step_on:
             locked.two_step_method = SchoolAccount.TwoStep.SMS
         if enable_two_step and not user.phone:
-            locked.two_step_required = True  # they're asked to set up an authenticator app
+            locked.two_step_required = True
         locked.save()
         SchoolInvitation.objects.filter(pk=invitation.pk).update(accepted_at=now)
         revoke_all(locked)

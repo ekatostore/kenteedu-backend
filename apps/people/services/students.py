@@ -1,6 +1,3 @@
-"""Students: enrollment (screen 05/03), the list's figures (05/01), changes, and leaving
-(05/09). Records are never deleted: leavers keep their history, read-only."""
-
 from datetime import date, timedelta
 
 from django.db.models import Count, Q
@@ -38,7 +35,6 @@ LEAVING_REASONS = {
     "relocation": "Relocation",
     "other": "Other",
 }
-# Set by year-end promotion (05/08), not chosen on the transfer / withdraw form.
 LEFT_LABELS = {
     **LEAVING_REASONS,
     "end_of_year": "Left at the end of the year",
@@ -78,8 +74,6 @@ def _check_space(school_class: SchoolClass, year, *, allow_over: bool) -> None:
 
 
 def enroll(data: dict, *, by=None, request=None, draft: bool = False) -> Student:
-    """New student enrollment. data has the personal fields, school_class, guardians
-    (list) and, with the Health module, health."""
     year = _year()
     school_class = data["school_class"]
     with atomic():
@@ -187,7 +181,6 @@ def current_enrollment(student: Student):
 
 
 def current_classes(student_ids) -> dict:
-    """student id → their class this year (for lists that show "JHS 1A" beside a name)."""
     year = current_year()
     if year is None:
         return {}
@@ -200,8 +193,6 @@ def current_classes(student_ids) -> dict:
 
 
 def leave(student: Student, data: dict, *, by=None, request=None) -> Student:
-    """Transfer or withdraw (screen 05/09). The record is kept, status Transferred or
-    Withdrawn; guardians with no other active child lose portal access on the last day."""
     if student.status not in {Student.Status.ACTIVE, Student.Status.PENDING}:
         raise ApiError("This student has already left.", code="already_left")
     reason = data["reason"]
@@ -258,7 +249,6 @@ def _attendance(students, term) -> float | None:
 
 
 def stats(queryset) -> dict:
-    """The four figures on the Students list (for what this person can see)."""
     year = current_year()
     today = timezone.localdate()
     term = year.terms.filter(starts_on__lte=today, ends_on__gte=today).first() if year else None

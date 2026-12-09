@@ -1,7 +1,3 @@
-"""A school's newsletters against the test school database: writing and previewing, who
-it reaches, sending (copies, unsubscribe headers), unsubscribing, Resend's webhooks and the
-stats, scheduling, tests and pictures."""
-
 import base64
 import hashlib
 import hmac
@@ -145,7 +141,7 @@ def test_writing_previewing_and_who_it_reaches(setup, sign_in):
     every_parent = admin.post(
         f"{API}/estimate/", {"audience": {"parents": True}}, format="json"
     ).json()
-    assert every_parent["people"] == 2 and every_parent["parents"] == 2  # Esi has no email
+    assert every_parent["people"] == 2 and every_parent["parents"] == 2
     jhs = admin.post(
         f"{API}/estimate/",
         {
@@ -157,7 +153,7 @@ def test_writing_previewing_and_who_it_reaches(setup, sign_in):
         },
         format="json",
     ).json()
-    assert jhs["parents"] == 1 and jhs["staff"] == 3  # Ama, Kojo (accounts) and Yaw
+    assert jhs["parents"] == 1 and jhs["staff"] == 3
 
     teacher = sign_in(setup["teacher"])
     assert teacher.get(f"{API}/").status_code == 403
@@ -167,7 +163,7 @@ def test_sending_unsubscribing_and_the_stats(setup, sign_in):
     admin = sign_in(setup["admin"])
     draft = _draft(admin)
     assert admin.post(f"{API}/{draft['id']}/send/").json()["status"] == "sending"
-    sent = admin.get(f"{API}/{draft['id']}/").json()  # the job ran after the request
+    sent = admin.get(f"{API}/{draft['id']}/").json()
     assert sent["status"] == "sent" and sent["recipient_count"] == 2
     assert sent["stats"]["sent"] == 2
     copies = {m.to[0]: m for m in mail.outbox}
@@ -185,12 +181,10 @@ def test_sending_unsubscribing_and_the_stats(setup, sign_in):
         != copy.extra_headers["List-Unsubscribe"]
     )
 
-    # A sent newsletter can't change; a copy can.
     assert admin.put(f"{API}/{draft['id']}/", {"title": "X"}, format="json").status_code == 409
     again = admin.post(f"{API}/{draft['id']}/duplicate/").json()
     assert again["status"] == "draft" and again["title"] == "Copy of December newsletter"
 
-    # Unsubscribing: the page asks first; the button and the mail app's one-click both work.
     path = link.removeprefix("https://api.example.test")
     public = Client(HTTP_HOST="api.example.test")
     page = public.get(path)
@@ -204,7 +198,6 @@ def test_sending_unsubscribing_and_the_stats(setup, sign_in):
     assert public.post(path, {"List-Unsubscribe": "One-Click"}).content == b"Unsubscribed."
     assert public.get(path.replace("unsubscribe/", "unsubscribe/x")).status_code == 404
 
-    # The next newsletter skips her.
     mail.outbox.clear()
     admin.post(f"{API}/{again['id']}/send/")
     assert [m.to[0] for m in mail.outbox] == ["kwame@family.test"]
@@ -213,7 +206,6 @@ def test_sending_unsubscribing_and_the_stats(setup, sign_in):
     )
     assert skipped.status == "skipped"
 
-    # Resend's webhooks fill in the stats.
     kwame = NewsletterRecipient.objects.get(
         newsletter__public_id=draft["id"], email="kwame@family.test"
     )
@@ -229,7 +221,7 @@ def test_sending_unsubscribing_and_the_stats(setup, sign_in):
     replay = Client(HTTP_HOST="api.example.test").post(
         f"{API}/resend/webhook/", body, content_type="application/json", **headers
     )
-    assert replay.json()["result"] == "seen"  # Resend's retry counts once
+    assert replay.json()["result"] == "seen"
     stats = admin.get(f"{API}/{draft['id']}/").json()
     assert stats["stats"]["delivered"] == 1 and stats["stats"]["opened"] == 1
     assert stats["stats"]["clicked"] == 1 and stats["stats"]["unsubscribed"] == 1
@@ -277,7 +269,7 @@ def test_scheduling_tests_and_checks(setup, sign_in, school):
     test = admin.post(f"{API}/{draft['id']}/test/", {"to": ["me@test.example"]}, format="json")
     assert test.json() == {"sent_to": ["me@test.example"]}
     assert mail.outbox[-1].subject == "[Test] Term 1 at Northbridge"
-    assert not NewsletterRecipient.objects.exists()  # tests aren't counted
+    assert not NewsletterRecipient.objects.exists()
     too_many = admin.post(
         f"{API}/{draft['id']}/test/", {"to": [f"{n}@x.test" for n in range(6)]}, format="json"
     )

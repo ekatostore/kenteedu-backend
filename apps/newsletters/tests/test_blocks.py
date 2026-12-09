@@ -1,5 +1,3 @@
-"""The block content: checking, the small text rules and drawing (no database)."""
-
 import pytest
 
 from apps.core.errors import ApiError
@@ -27,7 +25,6 @@ def test_blocks_are_checked_and_tidied():
         b.clean([{"type": "button", "label": "Go", "url": "javascript:alert(1)"}])
     assert "url" in link.value.extra["blocks"][0]
 
-    # A draft may have empty blocks; sending doesn't.
     assert b.clean([{"type": "text", "text": ""}])[0]["text"] == ""
     with pytest.raises(ApiError):
         b.clean([{"type": "text", "text": ""}], sending=True)
@@ -43,7 +40,7 @@ def test_text_rules_escape_everything_else():
     assert "&lt;b&gt;hi&lt;/b&gt;" in html
     assert "<strong>bold</strong>" in html
     assert 'href="https://a.test/x?y=1&amp;z=2"' in html
-    assert 'href="https://b.test"' in html and "</a>." in html  # the full stop isn't the link's
+    assert 'href="https://b.test"' in html and "</a>." in html
     assert b.inline_text("**Hi** [site](https://a.test)") == "Hi site (https://a.test)"
 
     drawn = b.block_html({"type": "text", "text": "- one\n- two\n\nPara\nline"}, b.Look())

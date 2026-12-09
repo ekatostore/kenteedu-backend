@@ -1,8 +1,3 @@
-"""End-to-end: really backs up, restores, drills, archives and drops databases on your
-PostgreSQL (like apps/tenancy/tests/test_provisioning_db.py). Needs a database user that may
-CREATE DATABASE. Skip with: pytest -m "not tenant_db"
-"""
-
 import uuid
 from datetime import timedelta
 
@@ -26,8 +21,6 @@ pytestmark = [pytest.mark.tenant_db, pytest.mark.django_db(transaction=True)]
 
 @pytest.fixture
 def cleanup(transactional_db, monkeypatch, settings, tmp_path):
-    """Lets the test connect to the databases it makes (like test_provisioning_db), keeps
-    backups in tmp_path, and drops every database the test's schools left behind."""
     guarded = BaseDatabaseWrapper.ensure_connection
 
     def ensure_connection(self, *args, **kwargs):
@@ -97,9 +90,8 @@ def test_back_up_restore_and_undo(console, cleanup, tmp_path):
     assert backup.status == Backup.Status.SUCCEEDED, backup.error
     assert backup.summary["tables"]["academics_subject"] == 1 and backup.tables > 20
     stored = (tmp_path / backup.key).read_bytes()
-    assert stored[:4] == b"KEBK" and b"Mathematics" not in stored  # encrypted
+    assert stored[:4] == b"KEBK" and b"Mathematics" not in stored
 
-    # Something goes wrong after the backup.
     _in(school, lambda: Subject.all_objects.all().delete())
     _add(school, "ENG", "English Language")
 
@@ -117,7 +109,7 @@ def test_back_up_restore_and_undo(console, cleanup, tmp_path):
     assert school.database_name == f"{original}_r1"
     assert school.database_status == statuses.DB_HEALTHY
     assert _subjects(school) == ["Mathematics"]
-    _add(school, "SCI", "Science")  # ids carry on after the restored ones
+    _add(school, "SCI", "Science")
 
     detail = client.get(f"{BASE}/restores/{restore.public_id}/").json()
     assert detail["can_undo"] is True and detail["log"]
@@ -131,7 +123,6 @@ def test_back_up_restore_and_undo(console, cleanup, tmp_path):
     assert school.database_name == original
     assert _subjects(school) == ["English Language"]
 
-    # Once the undo window has passed, the database nobody uses any more is dropped.
     assert jobs.clean_replaced(timezone.now() + timedelta(days=8)) == 1
     assert not databases.exists_named(school.database_server, f"{original}_r1")
     assert databases.exists_named(school.database_server, original)
@@ -156,7 +147,7 @@ def test_drill_archive_and_unarchive(console, cleanup):
 
     school.refresh_from_db()
     with pytest.raises(Conflict):
-        jobs.archive_school(school)  # must be suspended first
+        jobs.archive_school(school)
     school.status = statuses.SUSPENDED
     school.save(update_fields=["status"])
     final = jobs.archive_school(school)
@@ -166,23 +157,23 @@ def test_drill_archive_and_unarchive(console, cleanup):
     assert school.database_status == statuses.DB_ARCHIVED
     assert not databases.exists_named(school.database_server, original)
     with pytest.raises(Conflict):
-        jobs.purge(school)  # too soon after archiving
+        jobs.purge(school)
 
     restore = jobs.run_restore(jobs.start_unarchive(school))
     assert restore.status == Restore.Status.SUCCEEDED, restore.log + restore.error
     school.refresh_from_db()
     assert school.status == statuses.SUSPENDED
     assert school.database_status == statuses.DB_HEALTHY
-    assert school.database_name == f"{original}_r1"  # drills don't use up numbers
+    assert school.database_name == f"{original}_r1"
     assert _subjects(school) == ["Mathematics"]
 
 
 def test_platform_backup_and_drill(console, cleanup):
-    console("developer")  # some platform data
+    console("developer")
     backup = jobs.backup_now()
     assert backup.status == Backup.Status.SUCCEEDED, backup.error
     assert backup.school is None and "console_staffaccount" in backup.summary["tables"]
-    assert "people_student" not in backup.summary["tables"]  # school data isn't here
+    assert "people_student" not in backup.summary["tables"]
     drill = jobs.drill(backup)
     assert drill.status == Restore.Status.SUCCEEDED, drill.log + drill.error
     assert not databases.exists_named(DatabaseServer.default(), drill.to_database)

@@ -1,28 +1,3 @@
-"""Paystack (https://paystack.com/docs/api/): schools pay KenteEdu by Mobile Money or card.
-
-We use Paystack's own checkout (redirect or the Inline popup), so card numbers and Mobile
-Money approvals never touch our servers:
-
-  POST /transaction/initialize   {email, amount (pesewas, as a string), currency "GHS",
-                                  reference, callback_url, channels, metadata (JSON string)}
-                                 → data.authorization_url, data.access_code, data.reference
-  GET  /transaction/verify/:ref  → data.status ("success", "failed", "abandoned", ...),
-                                 data.amount (pesewas), currency, paid_at, channel, fees
-  Webhook: POST with header x-paystack-signature = HMAC-SHA512(raw body, secret key).
-
-A payment counts only after GET /transaction/verify says "success" for the amount and
-currency we expect: the webhook (and the browser's return) only tell us to check.
-
-Parents' fee payments (apps.fees.services.online) go through the same account, split to the
-school's own subaccount, so the money settles to the school:
-
-  GET  /bank?country=ghana&type=mobile_money|ghipss   → [{name, code, type, currency}]
-  POST /subaccount  {business_name, settlement_bank (bank code), account_number,
-                     percentage_charge, ...}           → data.subaccount_code, account_name
-  PUT  /subaccount/:code                               (change the account, or active=false)
-  POST /transaction/initialize + {subaccount, bearer: "subaccount"}
-"""
-
 import hashlib
 import hmac
 import json
@@ -54,21 +29,21 @@ class Started:
 @dataclass(frozen=True)
 class Verification:
     reference: str
-    status: str  # success, failed, abandoned, ongoing, pending, reversed...
-    amount: int = 0  # pesewas
+    status: str
+    amount: int = 0
     currency: str = ""
-    paid_at: Any = None  # datetime or None
-    channel: str = ""  # mobile_money, card, ...
-    fees: int | None = None  # pesewas
+    paid_at: Any = None
+    channel: str = ""
+    fees: int | None = None
     gateway_response: str = ""
-    bank: str = ""  # authorization.bank: the Mobile Money network ("MTN") or card issuer
+    bank: str = ""
 
 
 @dataclass(frozen=True)
 class Bank:
     name: str
     code: str
-    kind: str  # mobile_money or ghipss (a bank)
+    kind: str
 
 
 @dataclass(frozen=True)
@@ -193,7 +168,6 @@ class PaystackClient:
         return _verification(reference, self._call("GET", f"/transaction/verify/{reference}"))
 
     def banks(self, kind: str) -> list[Bank]:
-        """Ghana's banks (kind "ghipss") or Mobile Money networks ("mobile_money")."""
         try:
             response = self.session.get(
                 f"{self.url}/bank",
@@ -270,12 +244,6 @@ FAKE_BANKS = [
 
 
 class FakeGateway:
-    """For tests and local development: nothing leaves the machine.
-
-    Tests call FakeGateway.pay(reference, amount) to play the payer. With
-    PAYMENTS_FAKE_AUTOPAY (local development), every checkout succeeds when it's checked.
-    """
-
     started: dict[str, dict] = {}
     results: dict[str, Verification] = {}
     subaccounts: dict[str, dict] = {}
@@ -335,7 +303,6 @@ class FakeGateway:
             "bearer": bearer,
         }
         code = secrets.token_hex(6)
-        # Locally the "checkout" sends the browser straight back.
         return Started(authorization_url=callback_url, access_code=code, reference=reference)
 
     def verify(self, reference: str) -> Verification:
@@ -377,7 +344,6 @@ class FakeGateway:
     def update_subaccount(
         self, code, *, business_name, bank_code="", account_number="", active=True
     ) -> Subaccount:
-        # Forgotten when the server restarts (locally): start the record again.
         found = type(self).subaccounts.setdefault(
             code, {"bank_code": bank_code, "account_number": account_number, "active": True}
         )
@@ -393,7 +359,6 @@ class FakeGateway:
 
 
 def gateway():
-    """The configured gateway, or None when online payments aren't set up."""
     name = getattr(settings, "PAYMENTS_GATEWAY", "")
     if name == "fake":
         return FakeGateway()
@@ -407,7 +372,6 @@ def gateway():
 
 
 def webhook_secret() -> str:
-    """Paystack signs webhooks with the secret key itself."""
     if getattr(settings, "PAYMENTS_GATEWAY", "") == "fake":
         return settings.PAYSTACK_SECRET_KEY or "fake-paystack-secret"
     return settings.PAYSTACK_SECRET_KEY

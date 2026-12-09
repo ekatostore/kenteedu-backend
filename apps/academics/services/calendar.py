@@ -1,6 +1,3 @@
-"""The school calendar: events staff add, plus term dates and published exam timetables, so
-"Coming up" (admin dashboard) and "School calendar" (parent dashboard) need no double entry."""
-
 from datetime import date, timedelta
 
 from django.db.models import Min, Q

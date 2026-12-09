@@ -1,10 +1,3 @@
-"""Fee rules with no database: money, building a student's invoice lines (items, discounts,
-balance brought forward), families for the sibling discount, invoice status, payment checks
-and payment plans. Pure Python, tested in tests/test_rules.py.
-
-Money is Decimal, rounded to the pesewa (2 places, halves up). Never float.
-"""
-
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -48,11 +41,7 @@ def money(value) -> Decimal:
 
 
 def cedis(value) -> str:
-    """'GH₵ 1,450.00'"""
     return f"GH₵ {money(value):,.2f}"
-
-
-# --- one student's bill -------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -69,16 +58,16 @@ class Item:
 class Reduction:
     id: int
     name: str
-    kind: str  # "percent" or "fixed"
+    kind: str
     value: Decimal
-    applies_to: str = "all"  # or "tuition"
+    applies_to: str = "all"
 
 
 @dataclass(frozen=True)
 class Line:
     description: str
     amount: Decimal
-    kind: str  # item, discount, carried, late_fee, adjustment
+    kind: str
     item_id: int | None = None
     discount_id: int | None = None
 
@@ -91,9 +80,6 @@ def billed_items(
     first_in_family: bool,
     boards: bool = False,
 ) -> list[Item]:
-    """Which items a student pays: required items for everyone; "one per family" items only
-    for the eldest; optional items if they opted in (bus fees if they ride, boarding fees if
-    they have a bed)."""
     chosen = []
     for item in items:
         if item.who_pays == "family" and not first_in_family:
@@ -131,8 +117,6 @@ def bill(
     reductions: list[Reduction] = (),
     carried: Decimal = ZERO,
 ) -> list[Line]:
-    """The invoice lines. Discounts are each worked out on the fees (not on each other) and
-    together never take the bill below zero."""
     chosen = billed_items(
         items,
         opted=set(opted),
@@ -160,12 +144,7 @@ def total(lines) -> Decimal:
     return money(sum((line.amount for line in lines), ZERO))
 
 
-# --- families (sibling discount, one-per-family items) ------------------------------------------
-
-
 def families(links: list[tuple[int, int]]) -> dict[int, int]:
-    """(student, guardian) links → student → family id. Children who share any guardian are
-    one family, and so are their siblings' other guardians' children (joined up)."""
     parent: dict[tuple, tuple] = {}
 
     def find(node):
@@ -188,8 +167,6 @@ def families(links: list[tuple[int, int]]) -> dict[int, int]:
 
 
 def eldest(students: list[tuple[int, date | None]], family: dict[int, int]) -> set[int]:
-    """The child in each family who pays in full: the eldest (by date of birth, then by
-    id). Children with no family on record are each their own family."""
     best: dict[object, tuple] = {}
     for student, born in students:
         key = family.get(student, ("alone", student))
@@ -197,9 +174,6 @@ def eldest(students: list[tuple[int, date | None]], family: dict[int, int]) -> s
         if key not in best or rank < best[key][0]:
             best[key] = (rank, student)
     return {student for _, student in best.values()}
-
-
-# --- invoices and payments ----------------------------------------------------------------------
 
 
 def status(
@@ -234,7 +208,6 @@ def payment_problem(amount: Decimal, *, balance: Decimal, allow_part: bool) -> s
 def early_discount(
     balance: Decimal, *, rate: Decimal, until: date | None, paid_on: date
 ) -> Decimal:
-    """ "5% before 15 Jan": off the balance when the rest is paid in full by then."""
     if until is None or paid_on > until:
         return ZERO
     return money(balance * rate / 100)
@@ -267,5 +240,4 @@ def plan_problems(
 
 
 def ghs(value) -> str:
-    """'GHS 1,450.00': how amounts appear in SMS (the cedi sign isn't a plain SMS character)."""
     return f"GHS {money(value):,.2f}"

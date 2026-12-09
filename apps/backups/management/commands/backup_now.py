@@ -1,6 +1,3 @@
-"""Back up now, without the console: python manage.py backup_now --school northbridge
-(or --platform, or --all). Runs here, in this window, and waits."""
-
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.backups import jobs

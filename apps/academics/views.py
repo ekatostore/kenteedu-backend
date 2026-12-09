@@ -1,6 +1,3 @@
-"""Academic structure API (school addresses only): years & terms, grading scales, grade
-levels & classes, departments (screens 06/01, 06/02, 06/10, 06/15 and wizard steps 2 and 4)."""
-
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
@@ -27,9 +24,6 @@ def _get(model, public_id, message: str, queryset=None):
     if found is None:
         raise NotFoundError(message)
     return found
-
-
-# --- years and terms ---------------------------------------------------------------------------
 
 
 class YearListView(SchoolViewMixin, APIView):
@@ -98,9 +92,6 @@ class CalendarView(SchoolViewMixin, APIView):
     @extend_schema(tags=TAG, summary="Current year, term and week (the header)")
     def get(self, request):
         return Response(years.calendar())
-
-
-# --- grading scales ----------------------------------------------------------------------------
 
 
 class PresetListView(SchoolViewMixin, APIView):
@@ -180,9 +171,6 @@ class ScaleDetailView(SchoolViewMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# --- grade levels and classes ------------------------------------------------------------------
-
-
 class LevelListView(SchoolViewMixin, APIView):
     permission_required = {"GET": ("classes", "view"), "POST": ("classes", "create")}
 
@@ -194,7 +182,7 @@ class LevelListView(SchoolViewMixin, APIView):
     def get(self, request):
         levels = s.LevelSerializer(structure.levels_with_classes(), many=True).data
         own = _own_ids(self)
-        if own is not None:  # a teacher: only the levels and classes they lead or teach in
+        if own is not None:
             mine = {
                 str(p)
                 for p in SchoolClass.objects.filter(pk__in=own).values_list("public_id", flat=True)
@@ -305,8 +293,6 @@ def _classes():
 
 
 def _own_ids(view) -> list[int] | None:
-    """A teacher's classes (class teacher of, or teaching a subject in); None for everyone
-    else, who sees every class."""
     from apps.people.services import scope
 
     if view.account.role.data_scope == "own_classes":
@@ -315,8 +301,6 @@ def _own_ids(view) -> list[int] | None:
 
 
 def _mine(view, queryset):
-    """Teachers see only the classes they're class teacher of or teach a subject in; staff
-    limited to campuses (or the campus switcher), only those campuses' classes."""
     from apps.campuses.services import limit_classes
 
     ids = _own_ids(view)
@@ -325,7 +309,6 @@ def _mine(view, queryset):
 
 
 def _roles(view) -> dict[int, dict]:
-    """A teacher's part in each of their classes: class teacher, and the subjects taught."""
     from apps.academics.models import ClassSubject
 
     roles: dict[int, dict] = {}
@@ -341,7 +324,6 @@ def _roles(view) -> dict[int, dict]:
 
 
 def _access(view, school_class) -> dict:
-    """What this person may do in the class (the class page's tabs follow it)."""
     from apps.academics.models import ClassSubject
 
     whole = view.account.role.data_scope == "all"
@@ -354,14 +336,12 @@ def _access(view, school_class) -> dict:
     return {
         "class_teacher": leads,
         "subjects_taught": sorted(taught),
-        "attendance": whole or leads,  # registers and attendance: the class teacher's
-        "results": whole or leads,  # all subjects' results and report cards
+        "attendance": whole or leads,
+        "results": whole or leads,
     }
 
 
 def _with_campus(view, values: dict, *, new: bool) -> dict:
-    """Multi-Campus: a limited person's classes are on their campus; a new class takes the
-    campus on the switcher when none is given."""
     from apps.campuses import services as campuses
     from apps.campuses.models import Campus
 
@@ -398,7 +378,7 @@ class ClassListView(SchoolViewMixin, APIView):
             in_campus = class_ids(campus_limit)
             counted = in_campus if own is None else [i for i in own if i in in_campus]
         rows = s.ClassSerializer(classes, many=True).data
-        if own is not None:  # "My classes": what the teacher does in each
+        if own is not None:
             roles = _roles(self)
             empty = {"class_teacher": False, "subjects": []}
             rows = [
@@ -467,8 +447,6 @@ class ClassDetailView(SchoolViewMixin, APIView):
 
 
 class StaffOptionsView(SchoolViewMixin, APIView):
-    """For "Class teacher" and "Head of department" pickers."""
-
     permission_required = ("classes", "view")
 
     @extend_schema(tags=TAG, summary="Staff who can be class teachers or heads")
@@ -482,9 +460,6 @@ class StaffOptionsView(SchoolViewMixin, APIView):
         return Response(
             [{**s.person(a), "role": a.role.name, "status": a.status} for a in accounts]
         )
-
-
-# --- departments ----------------------------------------------------------------------------------
 
 
 def _departments():

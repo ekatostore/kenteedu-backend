@@ -1,6 +1,3 @@
-"""Multi-Campus against the test school database: Settings → Campuses, campus-limited
-staff and the campus switcher, fee structures for one campus, and campus announcements."""
-
 from datetime import date
 from decimal import Decimal
 
@@ -21,8 +18,6 @@ API = "/api/v1/campuses"
 
 @pytest.fixture
 def setup(school, classes, year, member):
-    """Multi-Campus on (with Fees). Efua in JHS 1A (moving to Kasoa), Kofi in Primary 5A
-    (Main); each has a parent. The admin runs the school; Mr Asante keeps the fees."""
     school.allowed_modules = [*school.allowed_modules, "multi-campus"]
     school.save(update_fields=["allowed_modules"])
     cache.clear()
@@ -69,7 +64,6 @@ def _campuses(admin, classes):
 def test_campuses_and_their_classes(setup, sign_in, classes):
     admin = sign_in(setup["accounts"]["admin"])
     _, kasoa = _campuses(admin, classes)
-    # The first campus took every class; JHS 1A then moved to Kasoa.
     listed = {c["name"]: c for c in admin.get(f"{API}/").json()["results"]}
     assert listed["Main campus"]["classes"] == 2 and listed["Kasoa campus"]["classes"] == 1
     assert listed["Kasoa campus"]["students"] == 1
@@ -103,11 +97,9 @@ def test_limited_staff_and_the_switcher(setup, sign_in, classes):
     me = limited.get("/api/v1/me/").json()["campuses"]
     assert me["limited"] is True and [c["name"] for c in me["choices"]] == ["Kasoa campus"]
     assert limited.post(f"{API}/", {"name": "Annex"}, format="json").status_code == 403
-    # Choosing a campus that isn't theirs changes nothing.
     limited.cookies["campus"] = main["id"]
     assert limited.get("/api/v1/students/").json()["count"] == 1
 
-    # The admin sees everything, until the switcher picks a campus.
     assert admin.get("/api/v1/students/").json()["count"] == 2
     admin.cookies["campus"] = main["id"]
     names = [s["full_name"] for s in admin.get("/api/v1/students/").json()["results"]]
@@ -150,7 +142,6 @@ def test_fee_structures_for_one_campus(setup, sign_in, classes, year):
             totals[bill.student.first_name] = sum(line.amount for line in bill.lines)
     assert totals == {"Kofi": Decimal("1000.00"), "Efua": Decimal("800.00")}
 
-    # Kasoa's fees officer sees Kasoa's structure only, and can't make term invoices.
     admin.put(
         f"{API}/access/{setup['accounts']['kasoa'].public_id}/",
         {"campuses": [kasoa["id"]]},

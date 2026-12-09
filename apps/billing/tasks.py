@@ -1,9 +1,3 @@
-"""Billing jobs: the daily run, checking Paystack, and the messages to schools and staff.
-
-Every job works on the platform database (use_platform_database), so billing emails and
-SMS appear in the console's message log, never a school's.
-"""
-
 import logging
 
 from celery import shared_task
@@ -25,7 +19,6 @@ def _retry_or_log(task, error: SendError, what: str) -> None:
 
 @shared_task(soft_time_limit=1800, time_limit=1900)
 def run_billing() -> dict:
-    """Celery beat, every morning at 06:05."""
     from .services import lifecycle
 
     with use_platform_database():
@@ -36,14 +29,11 @@ def run_billing() -> dict:
 
 @shared_task(soft_time_limit=600, time_limit=660)
 def reconcile_checkouts() -> int:
-    """Celery beat, every 15 minutes: Paystack checkouts nobody came back from."""
     from .services import checkout
 
     with use_platform_database():
         return checkout.reconcile()
 
-
-# --- messages to schools --------------------------------------------------------------------
 
 SUBJECT_KIND = {
     "issued": "billing_invoice",
@@ -80,11 +70,6 @@ def invoice_context(invoice) -> dict:
 def send_invoice_message(
     self, invoice_pk: int, kind: str, days: int | None = None, stamp: str = ""
 ) -> None:
-    """issued (PDF attached), reminder (PDF attached), overdue, read_only.
-
-    days: for a reminder, how many days are left (0 = due today). stamp: tells one reminder
-    from another, so each is sent once.
-    """
     from apps.messaging.services import send_email, send_sms
 
     from . import rules
@@ -97,7 +82,7 @@ def send_invoice_message(
         if invoice is None or invoice.state != Invoice.State.OPEN:
             return
         if kind != "issued" and invoice.balance <= 0:
-            return  # paid in the meantime
+            return
         who = common.contact(invoice.school)
         context = invoice_context(invoice)
         key = f"billing:{invoice.number}:{kind}:{stamp if kind == 'reminder' else ''}"
@@ -195,7 +180,6 @@ def send_receipt(self, payment_pk: int) -> None:
 
 @shared_task(bind=True, max_retries=MAX_RETRIES)
 def send_school_message(self, school_pk: int, kind: str) -> None:
-    """restored: full access is back."""
     from apps.messaging.services import send_email
     from apps.tenancy.models import School
 
@@ -222,9 +206,6 @@ def send_school_message(self, school_pk: int, kind: str) -> None:
             )
         except SendError as error:
             _retry_or_log(self, error, f"Billing {kind} for {school.slug}")
-
-
-# --- console notifications --------------------------------------------------------------------
 
 
 def staff_alert_context(invoice_pk: int) -> dict | None:

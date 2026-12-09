@@ -1,12 +1,9 @@
-"""Reading and changing platform settings (screen 18)."""
-
 from django.db import transaction
 
 from apps.audit.services import record_event
 
 from ..models import PlatformSettings, StaffAccount
 
-# Field → how it reads in the audit log.
 LABELS = {
     "company_name": "Company name",
     "company_tin": "TIN",
@@ -58,5 +55,4 @@ def update(changes: dict, *, by: StaffAccount, request=None) -> PlatformSettings
 
 
 def alert_emails() -> list[str]:
-    """The shared inboxes for new join requests (screen 13's "Also email")."""
     return list(PlatformSettings.load().onboarding_alert_emails)

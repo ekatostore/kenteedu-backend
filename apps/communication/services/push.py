@@ -1,18 +1,3 @@
-"""Phone notifications (Web Push, P1) for the school app.
-
-A browser that turns push on sends its subscription (an endpoint at its push service plus
-two keys); notify() then sends each notification there as well, when the person's settings
-say "Push" for that event. Sending is a background job (communication.tasks.send_push).
-
-- The VAPID key pair: WEB_PUSH_PRIVATE_KEY (base64url DER, from `generate_push_keys`); the
-  public key the browser needs is worked out from it.
-- Endpoints are only accepted at the known push services (Google, Mozilla, Apple,
-  Microsoft), over https, so the API never posts to an address a browser made up.
-- A subscription belongs to the device's sign-in, so it goes when that device signs out.
-- Gone subscriptions (404/410 from the push service) are deleted; others after 5 failures
-  in a row.
-"""
-
 import base64
 import json
 import logging
@@ -27,15 +12,15 @@ from apps.core.errors import ApiError
 logger = logging.getLogger(__name__)
 
 PUSH_SERVICE_HOSTS = (
-    "fcm.googleapis.com",  # Chrome, Edge on Android, Samsung Internet, Opera, Brave
+    "fcm.googleapis.com",
     "android.googleapis.com",
-    "push.services.mozilla.com",  # Firefox (updates.push.services.mozilla.com)
-    "push.apple.com",  # Safari on iPhone, iPad and Mac (web.push.apple.com)
-    "notify.windows.com",  # Edge on Windows (*.notify.windows.com)
+    "push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
 )
 MAX_FAILURES = 5
-MAX_PER_ACCOUNT = 10  # devices; the oldest goes when an 11th turns push on
-PAYLOAD_LIMIT = 3000  # bytes of JSON; push services take about 4 KB after encryption
+MAX_PER_ACCOUNT = 10
+PAYLOAD_LIMIT = 3000
 
 
 def _b64url(data: bytes) -> str:
@@ -49,7 +34,6 @@ def _unb64url(text: str) -> bytes:
 
 @lru_cache(maxsize=4)
 def _keys(private_key: str):
-    """(cryptography private key, public key for the browser) or (None, "")."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -101,9 +85,6 @@ def allowed_endpoint(endpoint: str) -> bool:
     return any(host == known or host.endswith("." + known) for known in PUSH_SERVICE_HOSTS)
 
 
-# --- subscriptions --------------------------------------------------------------------------------
-
-
 def subscribe(account, device_id: int | None, *, endpoint: str, p256dh: str, auth: str):
     from apps.access.models import DeviceSession
 
@@ -127,7 +108,6 @@ def subscribe(account, device_id: int | None, *, endpoint: str, p256dh: str, aut
         raise ApiError(
             "Sign in again on this device, then try again.", code="push_device", status=409
         )
-    # One endpoint is one browser: if someone else used this phone before, it's theirs no more.
     subscription, _ = PushSubscription.objects.update_or_create(
         endpoint=endpoint,
         defaults={
@@ -169,12 +149,7 @@ def status(account, endpoint: str = "") -> dict:
 
 
 def in_app_link(link: str) -> bool:
-    """A path inside the school app ("/fees"), never another address ("//evil.example",
-    "/\\evil.example", "https://…"): the phone opens whatever a notification names."""
     return link.startswith("/") and not link.startswith(("//", "/\\")) and "\n" not in link
-
-
-# --- sending ------------------------------------------------------------------------------------
 
 
 def payload(
@@ -194,11 +169,10 @@ def payload(
 
 
 class Gone(Exception):
-    """The push service says this subscription no longer exists (404 or 410)."""
+    pass
 
 
 def _webpush(subscription, data: dict, *, urgency: str) -> None:
-    """One push. Raises Gone, or another exception for a failure worth counting."""
     from py_vapid import Vapid
     from pywebpush import WebPushException, webpush
 
@@ -224,7 +198,6 @@ def _webpush(subscription, data: dict, *, urgency: str) -> None:
 
 
 def deliver(account_id: int, data: dict, *, urgency: str = "normal") -> int:
-    """Send to every device this account has push on. Returns how many took it."""
     from ..models import PushSubscription
 
     if not available():
@@ -239,7 +212,7 @@ def deliver(account_id: int, data: dict, *, urgency: str = "normal") -> int:
         except Gone:
             subscription.delete()
             continue
-        except Exception as error:  # one phone's problem mustn't stop the others
+        except Exception as error:
             subscription.failures += 1
             if subscription.failures >= MAX_FAILURES:
                 subscription.delete()

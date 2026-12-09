@@ -1,5 +1,3 @@
-"""Read-only queries about staff, shared by other apps."""
-
 import uuid
 
 from django.db.models import QuerySet
@@ -9,7 +7,6 @@ from .models import StaffAccount
 
 
 def staff_with_permission(permission: str) -> QuerySet[StaffAccount]:
-    """Active staff (who can sign in) whose role includes the permission."""
     return (
         StaffAccount.objects.select_related("user")
         .filter(

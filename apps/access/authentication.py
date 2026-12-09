@@ -1,16 +1,3 @@
-"""Who is calling a school's API, and may they? Every school view uses SchoolViewMixin.
-
-- SchoolSessionAuthentication: a Django session in the school's database (CSRF on unsafe
-  requests) for an active account whose credentials haven't changed since sign-in.
-- SchoolPermission: the view declares what it needs, per HTTP method:
-
-      permission_required = ("students", "view")
-      permission_required = {"GET": ("users", "view"), "POST": ("users", "create")}
-
-  An optional module that's turned off answers 403 `module_off` (screen 15); anything else
-  the role doesn't allow answers 403 `permission_denied` (screen 14).
-"""
-
 from django.contrib.auth import logout
 from rest_framework import exceptions
 from rest_framework.authentication import SessionAuthentication
@@ -31,7 +18,7 @@ class SchoolSessionAuthentication(SessionAuthentication):
     def authenticate(self, request):
         if getattr(request._request, "school", None) is None:
             return None
-        result = super().authenticate(request)  # also enforces CSRF for signed-in calls
+        result = super().authenticate(request)
         if result is None:
             return None
         user, _ = result
@@ -78,7 +65,7 @@ class SchoolPermission(BasePermission):
                 code="support_view_only",
             )
         if required is None:
-            return True  # anyone signed in
+            return True
         module, action = required
         enabled = request._request.school.enabled_modules
         if not catalogue.module_enabled(module, enabled):
@@ -93,8 +80,6 @@ class SchoolPermission(BasePermission):
 
 
 class SchoolViewMixin:
-    """Session auth + an active account + the view's permission. School addresses only."""
-
     authentication_classes = [SchoolSessionAuthentication]
     permission_classes = [SchoolPermission]
     permission_required: tuple[str, str] | dict | None = None
@@ -112,8 +97,6 @@ class SchoolViewMixin:
             raise exceptions.NotFound()
         from apps.campuses import services as campuses
 
-        # The campus switcher (Multi-Campus): a cookie the school app sets. Reset in
-        # finalize_response, so it never outlives this request.
         self._campus_token = campuses.choose(request.COOKIES.get(campuses.COOKIE, ""))
         super().initial(request, *args, **kwargs)
 
@@ -128,8 +111,6 @@ class SchoolViewMixin:
 
 
 class PublicSchoolView:
-    """Sign-in, invitation and reset endpoints: no session needed, school addresses only."""
-
     authentication_classes: list = []
 
     @property

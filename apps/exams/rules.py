@@ -1,18 +1,3 @@
-"""Results rules with no database: how assessments add up to a subject total, grades,
-positions, the gradebook's warnings and the exam timetable's clash check. Pure Python,
-tested directly (tests/test_rules.py).
-
-How a total is made (Ghana's "class score 30% + exam 70%", or the scale's own weights):
-- Each counted assessment gets a share of the 100 marks. Assessments that count toward the
-  class score share its weight (30); those that count toward the exam share the exam's (70).
-- An assessment with its own weight ("Class test 3 · 10%") keeps it; the rest of the
-  component is split equally between the assessments without one. If the given weights don't
-  fill the component (or overflow it), they're scaled to fit.
-- A student's contribution from an assessment is score ÷ maximum × share.
-- "Absent" counts as 0. "Exempt" is left out, and the other assessments of that component
-  share its weight. A missing score makes the total incomplete (no grade).
-"""
-
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, time
@@ -33,16 +18,13 @@ MARKS = {ABSENT: "Absent (counts as 0)", EXEMPT: "Exempt (left out)"}
 
 @dataclass(frozen=True)
 class Counted:
-    """An assessment as the total sees it."""
-
     id: int
     component: str
     max_score: float
-    weight: float | None = None  # percent of the total, or None for an equal share
+    weight: float | None = None
 
 
 def shares(assessments: list[Counted], *, class_weight: int, exam_weight: int) -> dict:
-    """assessment id → share of the 100 marks (0 for "doesn't count")."""
     result = {a.id: 0.0 for a in assessments}
     for component, total in ((CLASS, class_weight), (EXAM, exam_weight)):
         group = [a for a in assessments if a.component == component]
@@ -56,7 +38,7 @@ def shares(assessments: list[Counted], *, class_weight: int, exam_weight: int) -
                 result[a.id] = float(a.weight)
             for a in equal:
                 result[a.id] = (total - given) / len(equal)
-        elif weighted:  # only weighted ones, or they already fill the component: scale them
+        elif weighted:
             for a in weighted:
                 result[a.id] = a.weight * total / given
         else:
@@ -68,7 +50,7 @@ def shares(assessments: list[Counted], *, class_weight: int, exam_weight: int) -
 @dataclass
 class Entry:
     value: float | None = None
-    mark: str = ""  # "", "absent" or "exempt"
+    mark: str = ""
 
 
 @dataclass
@@ -76,13 +58,12 @@ class Total:
     class_part: float | None
     exam_part: float | None
     total: float | None
-    missing: list[int] = field(default_factory=list)  # assessment ids without a score
+    missing: list[int] = field(default_factory=list)
 
 
 def subject_total(
     assessments: list[Counted], entries: dict[int, Entry], *, class_weight: int, exam_weight: int
 ) -> Total:
-    """A student's total for one subject (0–100), with its two parts."""
     counted = [a for a in assessments if a.component in (CLASS, EXAM)]
     present = [a for a in counted if entries.get(a.id, Entry()).mark != EXEMPT]
     missing = [
@@ -103,9 +84,6 @@ def subject_total(
     exam_part = round(parts[EXAM], 2) if has[EXAM] else None
     total = None if missing or not present else round(parts[CLASS] + parts[EXAM], 2)
     return Total(class_part, exam_part, total, missing)
-
-
-# --- grades and positions -----------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -131,7 +109,6 @@ def ordinal(n: int) -> str:
 
 
 def positions(values: dict) -> dict:
-    """key → position text ("1st", "3rd=" when tied). Keys with None aren't ranked."""
     ranked = sorted((v for v in values.values() if v is not None), reverse=True)
     first: dict[float, int] = {}
     for place, value in enumerate(ranked, start=1):
@@ -150,12 +127,9 @@ def rounded(value: float | None, rounding: str) -> float | None:
     return None if value is None else round_score(value, rounding)
 
 
-# --- the gradebook's warnings -------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Problem:
-    kind: str  # "over_max" or "missing"
+    kind: str
     student: str
     assessment: str
     value: float | None = None
@@ -163,7 +137,6 @@ class Problem:
 
 
 def sheet_problems(rows: list[tuple[str, str, float | None, str, float]]) -> list[Problem]:
-    """rows: (student name, assessment name, value, mark, max score) for counted cells."""
     found = []
     for student, assessment, value, mark, max_score in rows:
         if value is not None and value > max_score:
@@ -174,7 +147,6 @@ def sheet_problems(rows: list[tuple[str, str, float | None, str, float]]) -> lis
 
 
 def problems_sentence(problems: list[Problem]) -> str:
-    """ "1 score is above the maximum (Nii Lartey · Project 12 / 10) and 1 score is missing."""
     over = [p for p in problems if p.kind == "over_max"]
     missing = [p for p in problems if p.kind == "missing"]
     parts = []
@@ -189,9 +161,6 @@ def problems_sentence(problems: list[Problem]) -> str:
     return (" and ".join(parts) + ".") if parts else ""
 
 
-# --- exam timetable -----------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Paper:
     id: int
@@ -199,12 +168,11 @@ class Paper:
     day: date
     starts_at: time
     ends_at: time
-    groups: frozenset  # the levels (or classes) sitting it
+    groups: frozenset
     invigilators: frozenset = frozenset()
 
 
 def clashes(papers: list[Paper]) -> list[str]:
-    """Sentences for any level or invigilator with two papers at the same time."""
     found = []
     for i, a in enumerate(papers):
         for b in papers[i + 1 :]:

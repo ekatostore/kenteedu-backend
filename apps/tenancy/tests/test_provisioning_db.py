@@ -1,7 +1,3 @@
-"""End-to-end: really creates, migrates and drops school databases on your PostgreSQL.
-Needs a database user that may CREATE DATABASE (README §2). Skip with: pytest -m "not tenant_db"
-"""
-
 import uuid
 from unittest.mock import patch
 
@@ -23,12 +19,6 @@ pytestmark = [pytest.mark.tenant_db, pytest.mark.django_db(transaction=True)]
 
 @pytest.fixture
 def cleanup(transactional_db, monkeypatch):
-    """Lets the test connect to school databases, and drops the ones it created.
-
-    Django's test cases (and pytest-django) refuse connections to any database a test
-    didn't declare up front, and a school's school_<id> connection only appears while the
-    test runs. For those aliases this connects the way Django itself does.
-    """
     guarded = BaseDatabaseWrapper.ensure_connection
 
     def ensure_connection(self, *args, **kwargs):
@@ -47,7 +37,6 @@ def cleanup(transactional_db, monkeypatch):
 
 
 def _create(client, **overrides):
-    """With real transactions, the provisioning job runs (eagerly) as the request commits."""
     slug = f"t{uuid.uuid4().hex[:10]}"
     response = client.post(
         f"{BASE}/schools/", school_body(slug=slug, draft=False, **overrides), format="json"
@@ -107,8 +96,8 @@ def test_a_failed_step_is_retried_from_where_it_stopped(console, cleanup):
     assert response.status_code == 202
     retry = ProvisioningRun.objects.filter(school=school).first()
     assert retry.status == "succeeded", retry.log + retry.error
-    assert "create database" not in retry.log  # the database step wasn't repeated
-    assert retry.steps[-1]["status"] == "skipped"  # no invitation requested
+    assert "create database" not in retry.log
+    assert retry.steps[-1]["status"] == "skipped"
 
 
 def test_migrate_schools_command(console, cleanup):
@@ -117,7 +106,7 @@ def test_migrate_schools_command(console, cleanup):
     cleanup.append(school)
 
     call_command("migrate_schools")
-    assert rollouts.summary(MigrationRollout.objects.first())["skipped"] == 1  # up to date
+    assert rollouts.summary(MigrationRollout.objects.first())["skipped"] == 1
 
     School.objects.filter(pk=school.pk).update(schema_fingerprint="old")
     call_command("migrate_schools")

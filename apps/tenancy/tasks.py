@@ -1,5 +1,3 @@
-"""Background jobs: provisioning, admin invitations, migrations, suspension emails."""
-
 import logging
 
 from celery import shared_task
@@ -37,7 +35,6 @@ def send_admin_invitation(self, school_pk: int, invitation_pk: int, url: str) ->
         invitation = SchoolInvitation.objects.filter(pk=invitation_pk).first()
     if invitation is None or not invitation.is_usable():
         return
-    # Sent from the platform: the message log entry lives in the platform database.
     key = f"school:{school.pk}:invitation:{invitation.token_hash}"
     try:
         send_email(

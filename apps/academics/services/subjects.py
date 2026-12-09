@@ -1,5 +1,3 @@
-"""Subjects and teaching assignments (screen 06/03 and the class–subject–teacher table)."""
-
 from django.db.models import Count, Prefetch, Q
 
 from apps.audit.services import record_event
@@ -99,8 +97,6 @@ def delete(subject: Subject, *, by=None, request=None) -> None:
 
 
 def _sync_classes(subject: Subject) -> None:
-    """Every class of the subject's levels gets a row (teacher still to choose); classes of
-    levels no longer offered lose theirs."""
     classes = SchoolClass.objects.filter(level__in=subject.levels.all())
     ClassSubject.objects.filter(subject=subject).exclude(school_class__in=classes).delete()
     have = set(
@@ -116,7 +112,6 @@ def _sync_classes(subject: Subject) -> None:
 
 
 def sync_new_class(school_class: SchoolClass) -> None:
-    """A class added later gets its level's subjects."""
     for subject in Subject.objects.filter(levels=school_class.level_id):
         ClassSubject.objects.get_or_create(
             school_class=school_class,
@@ -135,7 +130,6 @@ def copy_teachers(source: SchoolClass, target: SchoolClass) -> None:
 
 
 def apply_template(key: str, *, by=None, request=None) -> int:
-    """Adds the template's subjects that aren't there yet (by code). Never deletes."""
     template = templates.SUBJECT_TEMPLATES.get(key)
     if template is None:
         raise ApiError("That subject list doesn’t exist.", code="invalid_template")
@@ -171,9 +165,6 @@ def apply_template(key: str, *, by=None, request=None) -> int:
     return added
 
 
-# --- assignments ----------------------------------------------------------------------------
-
-
 def assignments(*, school_class=None, teacher=None):
     queryset = ClassSubject.objects.select_related(
         "school_class__level", "subject", "teacher"
@@ -188,7 +179,6 @@ def assignments(*, school_class=None, teacher=None):
 
 
 def save_assignments(rows: list[dict], *, by=None, request=None) -> int:
-    """rows: [{assignment, teacher (Staff|None), periods_per_week?}]"""
     with atomic():
         for row in rows:
             assignment = row["assignment"]
@@ -210,7 +200,6 @@ def save_assignments(rows: list[dict], *, by=None, request=None) -> int:
 
 
 def attention(queryset=None) -> list[dict]:
-    """ "Needs attention" on the assignment table: no teacher, or a teacher who's away."""
     queryset = queryset if queryset is not None else assignments()
     items = []
     for row in queryset:

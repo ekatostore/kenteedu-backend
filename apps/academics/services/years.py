@@ -1,5 +1,3 @@
-"""Academic years and terms (wizard step 2, Academic setup → Years & terms)."""
-
 from datetime import date
 
 from django.utils import timezone
@@ -37,8 +35,6 @@ def _check(name: str, starts_on: date, ends_on: date, terms: list[dict]) -> None
 
 
 def save_year(data: dict, *, year: AcademicYear | None = None, by=None, request=None):
-    """Create or replace a year with its terms. Terms are given in order; their numbers
-    follow that order. Returns the year."""
     if year is not None and not year.is_editable:
         raise ApiError(
             "This year is closed. Past years stay read-only.", code="year_closed", status=403
@@ -62,8 +58,6 @@ def save_year(data: dict, *, year: AcademicYear | None = None, by=None, request=
         year.starts_on = data["starts_on"]
         year.ends_on = data["ends_on"]
         year.save()
-        # Replace the terms: later phases attach attendance and results to terms, so this is
-        # done by number (Term 1 stays Term 1) rather than by deleting everything.
         keep = []
         for number, values in enumerate(terms, start=1):
             term = Term.all_objects.filter(year=year, number=number).first() or Term(
@@ -96,7 +90,6 @@ def save_year(data: dict, *, year: AcademicYear | None = None, by=None, request=
 
 
 def make_current(year: AcademicYear) -> None:
-    """The one year everything defaults to. The previous current year is closed."""
     with atomic():
         AcademicYear.objects.filter(status=AcademicYear.Status.CURRENT).exclude(pk=year.pk).update(
             status=AcademicYear.Status.CLOSED
@@ -110,7 +103,6 @@ def current_year() -> AcademicYear | None:
 
 
 def calendar(today: date | None = None) -> dict | None:
-    """The header's "2026/27 · Term 1 · Week 12" (None before the first year is set)."""
     year = current_year()
     if year is None:
         return None

@@ -1,5 +1,3 @@
-"""Documents background job: expiry reminders."""
-
 import logging
 
 from celery import shared_task
@@ -11,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def remind_expiring_documents() -> int:
-    """Celery beat, every morning, for schools with Documents on."""
     from apps.tenancy import statuses
     from apps.tenancy.models import School
 
@@ -27,6 +24,6 @@ def remind_expiring_documents() -> int:
         try:
             with school_scope(pk) as school:
                 told += services.remind_expiring(school)
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             logger.exception("Document reminders failed for school %s", pk)
     return told

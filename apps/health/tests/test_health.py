@@ -1,5 +1,3 @@
-"""Sick-bay visits and health alerts against the test school database."""
-
 from datetime import date, timedelta
 
 import pytest
@@ -28,8 +26,6 @@ def on(school):
 
 @pytest.fixture
 def setup(on, classes, year, member):
-    """JHS 1A (class teacher Mr Mensah): Efua (allergic to penicillin; her mother has the
-    app) and Kofi (his father has no account). Primary 5A: Ama."""
     jhs, p5 = classes["JHS 1A"], classes["Primary 5A"]
     accounts = {
         "nurse": member("school_nurse", name="Comfort Addo"),
@@ -84,7 +80,6 @@ def test_the_nurse_records_visits_and_families_hear_when_sent_home(setup, sign_i
     future = (timezone.now() + timedelta(hours=2)).isoformat()
     assert _visit(nurse, setup, "Efua", visited_at=future).status_code == 400
 
-    # Kofi is sent home: his father has no account, so he gets an SMS.
     before = len(sms_outbox)
     home = _visit(nurse, setup, "Kofi", outcome="sent_home").json()
     assert home["shared_with_parents"] is True and home["parents_told_at"]
@@ -92,14 +87,12 @@ def test_the_nurse_records_visits_and_families_hear_when_sent_home(setup, sign_i
     assert [t.recipients for t in texts] == [[FATHER]]
     assert "sent home" in texts[0].message
 
-    # The class teacher sees both, without the treatment; teachers can't record.
     mensah = sign_in(setup["accounts"]["Mensah"])
     seen = mensah.get(f"{API}/visits/").json()
     assert seen["count"] == 2 and seen["can_record"] is False
     assert all(r["treatment"] is None for r in seen["results"])
     assert _visit(mensah, setup, "Efua").status_code == 403
 
-    # The parent sees Efua's visit only once the nurse shares it.
     parent = sign_in(setup["accounts"]["parent"])
     assert parent.get(f"{API}/visits/").json()["count"] == 0
     shared = nurse.patch(

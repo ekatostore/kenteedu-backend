@@ -68,7 +68,7 @@ def test_create_a_draft_school(console):
     assert body["status"] == "draft" and body["provisioning"] is None
     assert body["tenant_id"].startswith("tn_")
     assert body["database"]["name"] == "tenant_temaintl2"
-    assert body["allowed_modules"] == ["fees", "transport"]  # deduplicated, in module order
+    assert body["allowed_modules"] == ["fees", "transport"]
     assert body["subscription"]["first_invoice"]["total"] == 16_250
     assert body["subscription"]["trial_ends_on"]
     school = School.objects.get()
@@ -125,7 +125,7 @@ def test_suspend_and_reactivate(console, django_capture_on_commit_callbacks):
     from django.core import mail
 
     client, _ = console("developer")
-    school = make_school(db_status=statuses.DB_PENDING)  # no database, so no sessions to end
+    school = make_school(db_status=statuses.DB_PENDING)
     url = f"{BASE}/schools/{school.public_id}"
 
     wrong = client.post(
@@ -168,9 +168,6 @@ def test_school_draft_from_a_join_request(console, api_client, join_payload):
     assert draft["subscription"]["estimated_students"] == 350
 
 
-# --- public lookup --------------------------------------------------------------------------
-
-
 def test_lookup_by_address_and_by_name(api_client):
     make_school(slug="northbridge")
     make_school(slug="kumasiroyal", name="Kumasi Royal College", city="Kumasi", region="Ashanti")
@@ -195,9 +192,6 @@ def test_lookup_by_address_and_by_name(api_client):
     )
     assert api_client.get("/api/v1/schools/lookup/", {"q": "hidden"}).json()["results"] == []
     assert api_client.get("/api/v1/schools/lookup/", {"q": "a"}).status_code == 400
-
-
-# --- the middleware -------------------------------------------------------------------------
 
 
 def _get(host, path="/api/health/", method="get"):
@@ -234,7 +228,7 @@ def test_suspension_message_is_shown():
 
 def test_read_only_schools_refuse_changes():
     make_school(status=statuses.READ_ONLY)
-    assert _get("northbridge.example.test").status_code == 200  # reading works
+    assert _get("northbridge.example.test").status_code == 200
     response = _get("northbridge.example.test", "/api/v1/contact/messages/", method="post")
     assert response.status_code == 403
     assert json.loads(response.content)["code"] == "school_read_only"

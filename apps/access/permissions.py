@@ -1,13 +1,3 @@
-"""What a role can do in a school (Settings → Roles & permissions, screen 04). Pure Python.
-
-A role's permissions are a map of module → actions, e.g. {"students": ["view", "export"]}.
-Optional modules (fees, library, transport...) only count while the school has them
-turned on; their permissions are kept while a module is off and work again when it's back.
-
-Later phases check permissions with apps.access.authentication.SchoolPermission
-(`permission_required = ("students", "view")`).
-"""
-
 from dataclasses import dataclass
 
 VIEW, CREATE, EDIT, DELETE, EXPORT = "view", "create", "edit", "delete", "export"
@@ -20,7 +10,7 @@ class Module:
     key: str
     label: str
     group: str
-    optional: str | None = None  # the optional module id (apps.onboarding.options) or None
+    optional: str | None = None
     actions: tuple[str, ...] = ACTIONS
 
 
@@ -54,13 +44,9 @@ MODULES: tuple[Module, ...] = (
 )
 BY_KEY = {module.key: module for module in MODULES}
 
-# Modules added after schools were already running. Each school's default roles are offered
-# them once (Role.ensure_defaults, run by migrate_schools): a role that doesn't have the
-# module yet gets the default grant; a School Admin who later takes it away keeps it away.
 ADDED_LATER = ("lesson_notes", "discipline", "hostel", "inventory", "documents", "newsletters")
 ADMIN_MODULES = frozenset({"users", "roles", "settings", "audit_log"})
 
-# Which records a role sees in each module (enforced by later phases' queries).
 DATA_SCOPES = {
     "all": "Whole school",
     "own_classes": "Own classes and subjects only",
@@ -68,12 +54,11 @@ DATA_SCOPES = {
     "self": "Own record only",
 }
 
-# "staff" counts towards the 2-step figure on Settings → Users; parents and students don't.
 KINDS = ("staff", "parent", "student")
 
 
 class InvalidPermissions(ValueError):
-    """Permissions that don't fit the catalogue (unknown module or action)."""
+    pass
 
 
 def full() -> dict[str, list[str]]:
@@ -81,8 +66,6 @@ def full() -> dict[str, list[str]]:
 
 
 def normalise(raw: dict | None) -> dict[str, list[str]]:
-    """Check and tidy a permission map: known modules and actions only, actions in order,
-    modules with no actions dropped. Raises InvalidPermissions with a sentence."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
@@ -100,7 +83,7 @@ def normalise(raw: dict | None) -> dict[str, list[str]]:
             raise InvalidPermissions(f"{module.label} allows only: {allowed}.")
         chosen = [a for a in module.actions if a in set(actions)]
         if chosen and VIEW not in chosen:
-            chosen.insert(0, VIEW)  # you can't edit or export what you can't see
+            chosen.insert(0, VIEW)
         if chosen:
             clean[key] = chosen
     return clean
@@ -112,7 +95,6 @@ def module_enabled(key: str, enabled_optional: frozenset[str] | set[str]) -> boo
 
 
 def effective(permissions: dict, enabled_optional: frozenset[str] | set[str]) -> dict:
-    """The permissions that apply now: those of turned-off modules are left out."""
     return {
         key: list(actions)
         for key, actions in permissions.items()
@@ -127,8 +109,6 @@ def allows(
 
 
 def combine(base: dict, extra: dict | None, removed: dict | None) -> dict:
-    """A role's permissions plus a person's extras, minus what was taken away. View goes
-    with the last other action of a module only if it was removed explicitly."""
     result = {key: list(actions) for key, actions in base.items()}
     for key, actions in (extra or {}).items():
         module = BY_KEY.get(key)
@@ -145,7 +125,6 @@ def combine(base: dict, extra: dict | None, removed: dict | None) -> dict:
 
 
 def _grant(**modules: str) -> dict[str, list[str]]:
-    """_grant(students="view export") → {"students": ["view", "export"]}"""
     return normalise({key: actions.split() for key, actions in modules.items()})
 
 
@@ -157,9 +136,9 @@ class DefaultRole:
     permissions: dict
     data_scope: str = "all"
     kind: str = "staff"
-    module: str | None = None  # shown as a badge (screen 04): the optional module it's for
-    is_system: bool = False  # can't be edited or deleted
-    is_protected: bool = False  # can't be deleted; keeps the Administration permissions
+    module: str | None = None
+    is_system: bool = False
+    is_protected: bool = False
     requires_two_step: bool = False
 
 
@@ -198,8 +177,8 @@ DEFAULT_ROLES: tuple[DefaultRole, ...] = (
             library="view",
             discipline="view create edit",
             health="view",
-            hostel="view",  # housemasters are teachers: their hostel is set on the hostel
-            inventory="view create",  # ask the store for items
+            hostel="view",
+            inventory="view create",
             documents="view",
             messages="view create",
         ),
@@ -331,5 +310,4 @@ DEFAULT_ROLES: tuple[DefaultRole, ...] = (
 )
 DEFAULT_ROLE_KEYS = frozenset(role.key for role in DEFAULT_ROLES)
 ADMIN_ROLE_KEYS = frozenset({"super_admin", "school_admin"})
-# KenteEdu's support staff while a School Admin allows it (apps.support): view only, hidden.
 SUPPORT_ROLE = "kenteedu_support"

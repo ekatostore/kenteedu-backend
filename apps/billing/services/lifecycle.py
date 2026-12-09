@@ -1,16 +1,3 @@
-"""The daily billing run (Celery beat, 06:05): for every school, in this order —
-
-1. a trial gets its GH₵ 0 row and its period; staff hear a week before it ends;
-2. the next period's invoice is issued 14 days before renewal (or at once if that's past);
-3. when the period is over, the subscription moves on to the invoiced one (switching plan
-   if the school chose to) and a trial school becomes active;
-4. reminders 14, 7 and 1 days before renewal;
-5. after the grace period, the policy (read-only, lock, or a reminder);
-6. anything paid or voided elsewhere gives full access back.
-
-Each step is safe to repeat, so a missed or doubled run does no harm.
-"""
-
 import logging
 from datetime import date
 
@@ -26,7 +13,7 @@ from . import access, invoicing
 
 logger = logging.getLogger(__name__)
 
-MAX_CATCH_UP = 4  # periods moved on in one run (a school the job hasn't seen for a while)
+MAX_CATCH_UP = 4
 TRIAL_WARNING_DAYS = 7
 
 
@@ -54,14 +41,13 @@ def run(today: date | None = None) -> dict:
     }
     for subscription in subscriptions().iterator():
         school = subscription.school
-        # A school suspended by staff (not by billing) is left alone.
         if school.status == statuses.SUSPENDED and subscription.held != "lock":
             continue
         totals["schools"] += 1
         try:
             for key, value in process(subscription, today).items():
                 totals[key] += value
-        except Exception:  # one school's problem mustn't stop the others
+        except Exception:
             totals["failed"] += 1
             logger.exception("Billing run failed for school %s", school.pk)
     return totals
@@ -71,8 +57,6 @@ def process(subscription: Subscription, today: date) -> dict:
     done = {"issued": 0, "renewed": 0, "reminders": 0, "held": 0, "released": 0}
     _trial(subscription, today)
 
-    # 2. The next period's invoice. If the school hasn't set up those terms yet, it waits
-    # for the renewal date (step 3) rather than guessing the dates two weeks early.
     upcoming = invoicing.next_period(subscription, today=today)
     if (
         today >= rules.issue_on(upcoming)
@@ -82,7 +66,6 @@ def process(subscription: Subscription, today: date) -> dict:
         invoicing.issue_period(subscription, upcoming, today=today)
         done["issued"] += 1
 
-    # 3. Moving on to the next period.
     for _ in range(MAX_CATCH_UP):
         ends = subscription.renews_on
         if ends is not None and today <= ends:
@@ -93,7 +76,6 @@ def process(subscription: Subscription, today: date) -> dict:
 
     policy = BillingPolicy.current()
     unpaid = list(invoicing.unpaid().filter(school=subscription.school, kind=Invoice.Kind.PERIOD))
-    # 4. Reminders before renewal.
     if policy.send_reminders:
         for invoice in unpaid:
             days = rules.reminder_due(
@@ -105,12 +87,10 @@ def process(subscription: Subscription, today: date) -> dict:
             if days is not None:
                 invoicing.remind(invoice, days_before=days, today=today)
                 done["reminders"] += 1
-    # 5. After the grace period.
     for invoice in unpaid:
         late = today > invoice.grace_ends_on and invoice.grace_action_on is None
         if late and access.apply_grace_policy(invoice, today=today) in {"read_only", "lock"}:
             done["held"] += 1
-    # 6. Paid or voided elsewhere.
     if access.release_if_settled(subscription.school, by_label="Billing", today=today):
         done["released"] += 1
     return done
@@ -134,7 +114,6 @@ def _trial(subscription: Subscription, today: date) -> None:
 
 
 def _roll_over(subscription: Subscription, today: date) -> bool:
-    """The current period is over (or a new school has none): move on to the next one."""
     period = invoicing.next_period(subscription, today=today)
     if period.starts_on > today:
         return False
@@ -146,7 +125,7 @@ def _roll_over(subscription: Subscription, today: date) -> bool:
             .get(pk=subscription.pk)
         )
         if locked.renews_on and locked.renews_on >= invoice.period_starts_on:
-            return False  # another run got here first
+            return False
         locked.period_starts_on = invoice.period_starts_on
         locked.renews_on = invoice.period_ends_on
         locked.students_billed = invoice.students

@@ -76,7 +76,6 @@ def note_data(note: LessonNote, account, *, full: bool = False, settings=None) -
         "term": ref(note.term, note.term.name),
         "week": week_data(note.term, note.week_starting),
         "due_on": due_on,
-        # Not submitted and past its due day (a submitted one shows submitted_late instead).
         "overdue": editable and timezone.localdate() > due_on,
         "subject": ref(note.subject, note.subject.name),
         "classes": [ref(c, c.name) for c in classes],

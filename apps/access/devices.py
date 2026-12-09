@@ -1,12 +1,7 @@
-"""'Chrome on Windows' from a User-Agent header, for "Signed-in devices". Pure Python.
-
-Rough on purpose: it only labels a device so people can recognise it.
-"""
-
 import re
 
 _APP = re.compile(r"KenteEdu/[\d.]+ \((Android|iOS)", re.I)
-_BROWSERS = (  # order matters: Edge and Opera also say "Chrome", Chrome also says "Safari"
+_BROWSERS = (
     ("Edge", re.compile(r"Edg(e|A|iOS)?/")),
     ("Opera", re.compile(r"OPR/|Opera")),
     ("Samsung Internet", re.compile(r"SamsungBrowser/")),

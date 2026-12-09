@@ -1,14 +1,3 @@
-"""The live connection: wss://<api>/ws/live/?ticket=… (tickets.py). The server sends
-{"kind": "message", "conversation": id} or {"kind": "notification"}, and the browser
-refetches through /api, so every rule about who sees what stays in the HTTP views.
-
-The browser may send:
-- {"type": "ping"} every 25 s: keeps the line open and the person "online" (C1);
-- {"type": "typing", "conversation": id} while writing (C1): the others in that conversation
-  get {"kind": "typing", "conversation": id, "person": {"id", "name"}}. Only to people in it,
-  at most one every two seconds per conversation.
-"""
-
 import time
 from urllib.parse import parse_qs
 
@@ -17,8 +6,8 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from . import chat, push, tickets
 
-TYPING_EVERY = 2.0  # seconds, per conversation
-MEMBERS_FOR = 60.0  # seconds a membership check is trusted
+TYPING_EVERY = 2.0
+MEMBERS_FOR = 60.0
 SEEN_EVERY = 20.0
 
 
@@ -64,7 +53,7 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
         if now - self.typing_sent.get(conversation, 0.0) < TYPING_EVERY:
             return
         self.typing_sent[conversation] = now
-        if len(self.typing_sent) > 200:  # forget old ones
+        if len(self.typing_sent) > 200:
             self.typing_sent = {conversation: now}
         checked, others = self.members.get(conversation, (0.0, None))
         if now - checked > MEMBERS_FOR:

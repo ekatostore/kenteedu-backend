@@ -1,7 +1,3 @@
-"""What billing reads from a school's own database: its terms, how many students are
-enrolled, and how many SMS it has sent. Works inside the school's request (already on its
-database) or from the platform (a job, the console)."""
-
 from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, time
 
@@ -14,7 +10,6 @@ from . import rules
 
 @contextmanager
 def _on(school):
-    """Run against `school`'s database, entering it if needed."""
     from apps.tenancy.naming import connection_alias
 
     if current_school_database() == connection_alias(school.pk):
@@ -28,7 +23,6 @@ def _on(school):
 
 
 def terms(school) -> list[rules.TermDates]:
-    """Every term of the current and later academic years, oldest first."""
     from apps.academics.models import AcademicYear, Term
 
     with _on(school):
@@ -57,7 +51,6 @@ def active_students(school) -> int:
 
 
 def sms_used(school, *, since: date, until: date) -> int:
-    """SMS messages (parts × numbers) the school sent in [since, until]."""
     from apps.messaging.models import MessageLog
 
     start = timezone.make_aware(datetime.combine(since, time.min))

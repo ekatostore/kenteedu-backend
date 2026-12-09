@@ -1,5 +1,3 @@
-"""Signing staff in and out of the console."""
-
 import math
 from datetime import timedelta
 
@@ -31,7 +29,6 @@ class AccountLocked(ApiError):
 
 
 def _http(request):
-    """The Django HttpRequest behind a DRF Request (login() and logout() need it)."""
     return getattr(request, "_request", request)
 
 
@@ -88,15 +85,12 @@ def start_session(request, account: StaffAccount) -> None:
 
 
 def sign_in(request, *, email: str, password: str, code: str) -> StaffAccount:
-    """Password and authenticator code together (screen 01). Raises InvalidCredentials or
-    AccountLocked; never says which part was wrong."""
     now = timezone.now()
     email = email.strip().lower()
     account = StaffAccount.objects.select_related("user").filter(user__email__iexact=email).first()
     if account is not None and account.is_locked(now):
         raise _locked_error(account, now)
 
-    # authenticate() runs the password hasher even for unknown emails (no timing leak).
     user = authenticate(_http(request), email=email, password=password)
     step = None
     if (
@@ -111,8 +105,6 @@ def sign_in(request, *, email: str, password: str, code: str) -> StaffAccount:
         _record_failure(account, email, request, now)
         raise InvalidCredentials()
 
-    # A code is accepted once: store its step atomically, so two parallel sign-ins with the
-    # same code can't both succeed.
     updated = (
         StaffAccount.objects.filter(pk=account.pk)
         .exclude(totp_last_step__gte=step)
@@ -141,7 +133,6 @@ def sign_out(request, account: StaffAccount | None) -> None:
 
 
 def end_all_sessions(account: StaffAccount) -> None:
-    """Every session for this person stops working on its next request."""
     StaffAccount.objects.filter(pk=account.pk).update(
         credentials_version=F("credentials_version") + 1
     )

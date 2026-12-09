@@ -1,11 +1,3 @@
-"""Bring every school database up to date. Runs on every deploy (after `migrate`):
-
-    python manage.py migrate && python manage.py migrate_schools
-
-Carries on past a failing school (it's marked "migration failed" and isn't served until
-Retry succeeds in the console). --strict makes the command fail if any school failed.
-"""
-
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.tenancy import rollouts

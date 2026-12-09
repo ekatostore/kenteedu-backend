@@ -1,8 +1,3 @@
-"""Security review (3 Dec 2026): a view that lists permissions per HTTP method must never
-serve a method it doesn't list. Before, an unlisted method fell through to "anyone signed
-in", which opened handlers a view inherited (PATCH on students/<id>/guardians/ edited the
-student without students.edit)."""
-
 import pytest
 from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework import exceptions
@@ -45,15 +40,11 @@ def _views(patterns):
 
 
 def test_every_view_lists_the_methods_it_serves():
-    """Keeps the declarations honest: nothing is served by accident, and nothing that should
-    work answers 405."""
     undeclared = []
     for route, view in _views(get_resolver().url_patterns):
         required = getattr(view, "permission_required", None)
         if not isinstance(required, dict) or "*" in required:
             continue
-        # Handlers a view only inherits are refused with 405 (that's the point); the ones it
-        # defines itself must be listed.
         defined_here = {name for name in HTTP if name in vars(view)}
         missing = {name.upper() for name in defined_here} - set(required)
         if missing:

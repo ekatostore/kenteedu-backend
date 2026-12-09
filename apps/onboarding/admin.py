@@ -1,5 +1,3 @@
-"""Until the platform console exists (Phase 2), the team reads join requests here."""
-
 from django.contrib import admin
 
 from .models import Demo, OnboardingNote, OnboardingRequest

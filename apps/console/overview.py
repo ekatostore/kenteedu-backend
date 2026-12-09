@@ -1,6 +1,3 @@
-"""Platform overview (screen 02): onboarding, schools, billing (Phase 14), activity, the job
-queue and infrastructure."""
-
 import logging
 
 from django.conf import settings
@@ -23,7 +20,6 @@ logger = logging.getLogger(__name__)
 
 
 def queued_jobs() -> int | None:
-    """Jobs waiting in the Celery queue (None when there's no Redis, e.g. locally)."""
     if not settings.REDIS_URL:
         return None
     try:
@@ -51,7 +47,6 @@ def _school_counts() -> dict:
 
 
 def _last_backup_at():
-    """When the last nightly backup finished (None before the first one)."""
     from apps.backups.models import Backup
 
     return (
@@ -63,7 +58,6 @@ def _last_backup_at():
 
 
 def billing_overview() -> dict:
-    """Revenue this term, renewals in 30 days, upcoming renewals and the plan mix (02/02)."""
     from apps.billing.serializers import plain
     from apps.billing.services.reporting import overview
 
@@ -76,7 +70,7 @@ class OverviewView(ConsoleViewMixin, APIView):
     @extend_schema(tags=["Console · overview"], summary="Platform overview")
     def get(self, request):
         events = []
-        if self.staff.has_permission(roles.AUDIT_VIEW):  # activity can name people and emails
+        if self.staff.has_permission(roles.AUDIT_VIEW):
             events = AuditEvent.objects.select_related("actor").order_by("-occurred_at", "-id")[:8]
         return Response(
             {
@@ -92,7 +86,6 @@ class OverviewView(ConsoleViewMixin, APIView):
                     {
                         "occurred_at": event.occurred_at,
                         "action": event.action,
-                        # schools, payments, databases...: picks the icon in the console.
                         "category": describe(event.action).category,
                         "action_label": describe(event.action).label,
                         "title": event.target_label or describe(event.action).label,

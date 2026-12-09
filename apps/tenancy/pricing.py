@@ -1,8 +1,3 @@
-"""Plans, discounts and the first-invoice estimate on screen 04. Pure Python.
-
-Invoices, billing periods and payments are in apps.billing (Phase 14).
-"""
-
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -19,8 +14,8 @@ TRIAL_DAYS = (0, 14, 30)
 class PlanTerms:
     code: str
     label: str
-    price_per_student: int | Decimal  # GH₵
-    per: str  # "term" or "year"
+    price_per_student: int | Decimal
+    per: str
     grace_days: int
 
 
@@ -28,7 +23,6 @@ DEFAULT_PLANS = (
     PlanTerms("term", "Term plan", 25, "term", 14),
     PlanTerms("yearly", "Yearly plan", 65, "year", 30),
 )
-# Screen 02/07's other fields, for a new installation.
 DEFAULT_PLAN_EXTRAS = {
     "term": {"minimum_charge": 2500, "free_sms_credits": 10_000},
     "yearly": {"minimum_charge": 2500, "free_sms_credits": 30_000},
@@ -36,7 +30,6 @@ DEFAULT_PLAN_EXTRAS = {
 
 
 def _amount(value) -> str:
-    """16250 → '16,250'; 25.50 → '25.50'."""
     number = Decimal(str(value))
     if number == number.to_integral_value():
         return f"{int(number):,}"
@@ -49,7 +42,6 @@ def discounted(amount: int, discount: str) -> int:
 
 
 def first_invoice(plan: PlanTerms, *, students: int, discount: str, issued_on: date) -> dict:
-    """'650 students × GH₵ 25 = GH₵ 16,250 for Term 1, issued on 14 Dec 2026.'"""
     gross = students * plan.price_per_student
     total = discounted(gross, discount)
     period = "Term 1" if plan.per == "term" else "the year"

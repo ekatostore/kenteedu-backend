@@ -1,6 +1,3 @@
-"""Phone notifications (Web Push, P1): turning push on for a device, the fourth channel in
-the notification settings, sending through notify(), and cleaning up."""
-
 import base64
 
 import pytest
@@ -21,7 +18,6 @@ ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123"
 
 
 def _browser_keys():
-    """A real-looking p256dh (65 bytes) and auth (16 bytes), as the browser sends them."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -43,7 +39,6 @@ def push_on(settings):
 
 @pytest.fixture
 def sent(monkeypatch):
-    """Every push handed to the push service: (endpoint, data, urgency)."""
     calls = []
 
     def fake(subscription, data, *, urgency):
@@ -104,7 +99,7 @@ def test_push_is_a_fourth_channel_in_my_settings(school, member, sign_in, push_o
     rows = {
         p["event"]: p for p in client.get("/api/v1/notifications/preferences/").json()["results"]
     }
-    assert rows[events.STAFF_JOINED]["push"] is True  # follows in-app by default
+    assert rows[events.STAFF_JOINED]["push"] is True
 
     saved = client.put(
         "/api/v1/notifications/preferences/",
@@ -126,7 +121,6 @@ def test_push_is_a_fourth_channel_in_my_settings(school, member, sign_in, push_o
         delivery = notify.notify(school, events.STAFF_JOINED, accounts=[teacher], title="Hi")
     assert delivery.in_app == 1 and delivery.push == 0 and sent == []
 
-    # An older app that doesn't send "push" keeps the saved choice.
     client.put(
         "/api/v1/notifications/preferences/",
         {
@@ -142,7 +136,7 @@ def test_push_is_a_fourth_channel_in_my_settings(school, member, sign_in, push_o
 def test_only_real_push_services_are_accepted(school, member, sign_in, push_on):
     client = sign_in(member("teacher", name="Kojo Mensah"))
     for bad in (
-        "http://fcm.googleapis.com/fcm/send/x",  # not https
+        "http://fcm.googleapis.com/fcm/send/x",
         "https://evil.example.com/fcm.googleapis.com",
         "https://fcm.googleapis.com.evil.example/x",
         "https://169.254.169.254/latest/meta-data",
@@ -161,7 +155,6 @@ def test_signing_out_stops_push_to_that_phone(school, member, sign_in, push_on, 
     client.post("/api/v1/auth/sign-out/")
     assert PushSubscription.objects.count() == 0
 
-    # The next person on the same phone takes the subscription over.
     other = member("teacher", name="Abena Owusu")
     second = sign_in(other)
     assert _subscribe(second).status_code == 201
@@ -226,7 +219,7 @@ def test_turning_push_off_on_this_device(school, member, sign_in, push_on):
 def test_payloads_stay_small(school):
     data = push.payload(school, title="T" * 500, body="B" * 5000, link="https://evil.example")
     assert len(data["title"]) == 120 and len(data["body"]) <= 300
-    assert data["link"] == ""  # only paths inside the app
+    assert data["link"] == ""
     for elsewhere in ("//evil.example/x", "/\\evil.example", "javascript:alert(1)"):
         assert push.payload(school, title="T", link=elsewhere)["link"] == ""
     assert push.payload(school, title="T", link="/fees?tab=1")["link"] == "/fees?tab=1"

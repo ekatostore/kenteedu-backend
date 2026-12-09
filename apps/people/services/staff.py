@@ -1,6 +1,3 @@
-"""Teachers & staff (screens 05/04, 05/05, 05/10). Saving a staff member with a role sends
-them an invitation (Phase 4), with any per-person permission tweaks."""
-
 from django.utils import timezone
 
 from apps.access import permissions as catalogue
@@ -90,7 +87,6 @@ def create(school, data: dict, *, by=None, request=None) -> Staff:
 
 
 def _assign(staff: Staff, data: dict) -> None:
-    """ "Class teacher of" and the teaching assignment (subject × classes)."""
     from apps.academics.models import ClassSubject, SchoolClass
 
     if "class_teacher_of" in data:
@@ -129,8 +125,6 @@ def update(staff: Staff, data: dict, *, by=None, request=None) -> Staff:
                 SchoolAccount.objects.filter(pk=account.pk).update(
                     extra_permissions=extra, removed_permissions=removed
                 )
-                # Permissions are read on every request, so they apply from the next page;
-                # no need to sign the person out (G4).
                 changed.append("permissions")
         _assign(staff, data)
         if changed:
@@ -145,7 +139,6 @@ def update(staff: Staff, data: dict, *, by=None, request=None) -> Staff:
 
 
 def set_status(staff: Staff, status: str, *, by=None, request=None) -> Staff:
-    """Active / On leave / Former staff. Former staff are signed out and suspended."""
     if status not in Staff.Status.values:
         raise ApiError("Unknown status.", code="invalid_status")
     with atomic():

@@ -1,13 +1,3 @@
-"""Support sign-in: asking, approving, opening the school, checking and ending.
-
-The support person works in the school's own database as a hidden account (role
-`kenteedu_support`: view on every module, no create/edit/delete/export, kind "support" so
-no list of staff, announcement or notification picks it up). The account is only alive
-during a session: it's soft-deleted when the session ends, so nothing in the school lists it
-and it can't be signed in to. Every request checks the session is still open
-(access.authentication), and anything but reading is refused (`support_view_only`).
-"""
-
 import logging
 import secrets
 from datetime import timedelta
@@ -22,8 +12,8 @@ from apps.core.errors import ApiError, Conflict, NotFoundError
 from .models import SupportSession
 
 logger = logging.getLogger(__name__)
-REQUEST_MINUTES = 120  # a request the school doesn't answer lapses
-WINDOW_MINUTES = 60  # an approval is good for an hour
+REQUEST_MINUTES = 120
+WINDOW_MINUTES = 60
 TICKET_SALT = "support.enter"
 TICKET_SECONDS = 120
 SESSION_KEY = "kenteedu_support_session"
@@ -66,19 +56,13 @@ def _platform_audit(action: str, session: SupportSession, *, summary: str, actor
 
 
 def _staff_name(session: SupportSession) -> str:
-    """KenteEdu's staff and their users are in the platform database, also when the school
-    approves a request inside its own request."""
     from apps.tenancy.context import use_platform_database
 
     with use_platform_database():
         return session.staff.user.full_name
 
 
-# --- tidying ------------------------------------------------------------------------------------
-
-
 def tidy(sessions=None, *, now=None) -> int:
-    """Lapse unanswered requests and finished windows. Returns how many changed."""
     now = now or timezone.now()
     queryset = sessions if sessions is not None else SupportSession.objects.all()
     lapsed = queryset.filter(status=S.REQUESTED, request_expires_at__lte=now).update(
@@ -90,9 +74,6 @@ def tidy(sessions=None, *, now=None) -> int:
         session.save(update_fields=["status", "ended_at", "updated_at"])
         close_account(session)
     return lapsed + len(done)
-
-
-# --- the console asks ---------------------------------------------------------------------------
 
 
 def request_access(school, staff, reason: str, *, request=None) -> SupportSession:
@@ -187,11 +168,8 @@ def _ask_school(session: SupportSession) -> None:
                         "until a School Admin approves.",
                     ),
                 )
-    except Exception:  # the request stands; the school can still find it in Settings
+    except Exception:
         logger.exception("Couldn’t tell school %s about support request", session.school_id)
-
-
-# --- the school answers (in the school's request) --------------------------------------------
 
 
 def for_school(school_pk: int):
@@ -255,7 +233,6 @@ def decline(session: SupportSession, *, account, note: str = "", request=None) -
 
 
 def end(session: SupportSession, *, by_name: str, actor=None, request=None) -> SupportSession:
-    """Ends an approved or open session (the school, the console, or signing out)."""
     if session.status not in (S.APPROVED, S.ACTIVE, S.REQUESTED):
         return session
     session.status, session.ended_at, session.ended_by_name = S.ENDED, timezone.now(), by_name
@@ -269,7 +246,6 @@ def end(session: SupportSession, *, by_name: str, actor=None, request=None) -> S
 
 
 def close_account(session: SupportSession) -> None:
-    """Sign the support account out of the school and hide it again."""
     if not session.school_account_id:
         return
     from apps.access.models import SchoolAccount
@@ -298,9 +274,6 @@ def close_account(session: SupportSession) -> None:
         logger.exception("Couldn’t close support account for session %s", session.pk)
 
 
-# --- opening the school ----------------------------------------------------------------------
-
-
 def open_url(session: SupportSession, staff) -> str:
     from apps.access.services.common import school_url
 
@@ -323,8 +296,6 @@ def open_url(session: SupportSession, staff) -> str:
 
 
 def _support_role():
-    """The hidden role: view on every module. Soft-deleted, so Roles & permissions, the
-    recycle bin and every role list leave it out; accounts still point at it."""
     from apps.access import permissions as catalogue
     from apps.access.models import Role
 
@@ -378,7 +349,6 @@ def _support_account(session: SupportSession):
 
 
 def enter(request, school, ticket: str):
-    """The school app's /support/enter page hands the ticket here. Signs the browser in."""
     from apps.access.services import sessions
     from apps.communication.services import notify as notifier
     from apps.notifications.events import SUPPORT_VISIT
@@ -453,15 +423,11 @@ def enter(request, school, ticket: str):
     return account
 
 
-# --- every request -----------------------------------------------------------------------------
-
-
 def _check_key(pk) -> str:
     return f"support:check:{pk}"
 
 
 def still_open(django_request) -> bool:
-    """For a support account's request: is its session still open?"""
     pk = django_request.session.get(SESSION_KEY)
     if not pk:
         return False
@@ -483,14 +449,12 @@ def current(django_request) -> SupportSession | None:
 
 
 def left(pk) -> None:
-    """The support person signed out of the school."""
     session = SupportSession.objects.select_related("staff__user", "school").filter(pk=pk).first()
     if session is not None and session.status == S.ACTIVE:
         end(session, by_name=_staff_name(session))
 
 
 def info(django_request) -> dict | None:
-    """What /me says to a support account: the banner across the top."""
     session = current(django_request)
     if session is None:
         return None
@@ -499,9 +463,6 @@ def info(django_request) -> dict | None:
         "reason": session.reason,
         "expires_at": session.expires_at.isoformat() if session.expires_at else None,
     }
-
-
-# --- lists ---------------------------------------------------------------------------------------
 
 
 def session_data(session: SupportSession) -> dict:

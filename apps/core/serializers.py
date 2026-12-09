@@ -1,13 +1,9 @@
-"""Serializer fields shared by the API's apps. Messages match the frontend's forms."""
-
 from rest_framework import serializers
 
 from .ghana import to_e164_ghana_phone
 
 
 class TrimmedTextField(serializers.CharField):
-    """Required text with one clear message for empty, too short and too long."""
-
     def __init__(self, *, empty_message: str, max_length: int, min_length: int = 2, **kwargs):
         self.empty_message = empty_message
         self.min_text_length = min_length
@@ -29,8 +25,6 @@ class TrimmedTextField(serializers.CharField):
 
 
 class OptionalTextField(serializers.CharField):
-    """Optional text: missing, null and "" all become "" (stored as an empty string)."""
-
     def __init__(self, *, max_length: int, too_long_message: str | None = None, **kwargs):
         self.max_text_length = max_length
         self.too_long_message = too_long_message or f"Use {max_length:,} characters or fewer."
@@ -53,8 +47,6 @@ class OptionalTextField(serializers.CharField):
 
 
 class GhanaPhoneField(serializers.CharField):
-    """A Ghana phone number in any common format, stored as E.164 (+233...)."""
-
     default_error_messages = {
         "invalid_phone": "Enter a Ghana phone number, like 024 813 5520.",
     }
@@ -75,8 +67,6 @@ class GhanaPhoneField(serializers.CharField):
 
 
 class ChoiceWithMessageField(serializers.ChoiceField):
-    """A choice field whose every failure (missing, blank, unknown) shows one message."""
-
     def __init__(self, choices, *, message: str, **kwargs):
         kwargs.setdefault("error_messages", {})
         for key in ("required", "null", "invalid_choice"):
@@ -90,7 +80,5 @@ class ChoiceWithMessageField(serializers.ChoiceField):
 
 
 class MetaSerializer(serializers.Serializer):
-    """Optional bot-check values sent by the website (see apps.core.antispam)."""
-
     honeypot = serializers.CharField(required=False, allow_blank=True, max_length=500)
     elapsed_ms = serializers.IntegerField(required=False, min_value=0)

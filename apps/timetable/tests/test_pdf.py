@@ -1,5 +1,3 @@
-"""Printable timetables: one class, one teacher, and every class (whole-school staff)."""
-
 import pytest
 
 from apps.people.models import Staff

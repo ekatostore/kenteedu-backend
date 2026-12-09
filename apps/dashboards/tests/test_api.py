@@ -1,7 +1,3 @@
-"""Dashboards (04/01–05), the school calendar and Reports & analytics (04/06) against the
-test school database. The dashboards are read at a fixed moment: Monday 23 November 2026,
-09:35, in Term 1."""
-
 import zoneinfo
 from datetime import date, datetime, time
 
@@ -33,8 +29,6 @@ def route(school):
 
 @pytest.fixture
 def world(classes, year, member):
-    """JHS 1A: Efua and Yaw (taught by Mr. Mensah, its class teacher) · Primary 5A: Kofi
-    (Efua's brother) and Ama. Monday's JHS 1A register: Efua present, Yaw absent."""
     term = year.terms.get(number=1)
     scale = GradingScale.objects.create(
         name="GES Basic", class_score_weight=30, exam_weight=70, is_default=True
@@ -116,23 +110,20 @@ def _admin(member):
     return account
 
 
-# --- dashboards -------------------------------------------------------------------------------
-
-
 def test_admin_dashboard(world, member, route):
     data = services.for_account(_admin(member), route, now=NOW)
     assert data["kind"] == "admin" and data["greeting"] == "Akwaaba, Madam Owusu."
     assert data["summary"] == "1 of 4 students are in school today."
     w = data["widgets"]
-    assert w["students"] == {"count": 4, "new_this_term": 0}  # admitted before 8 Sep
+    assert w["students"] == {"count": 4, "new_this_term": 0}
     assert w["present_today"]["rate"] == 50.0 and w["present_today"]["absent"] == 1
     stages = {s["stage"]: s["rate"] for s in w["attendance_by_stage"]}
     assert 50.0 in stages.values()
     assert set(w["fees"]) >= {"collected", "expected", "paid_in_full", "part_paid", "not_paid"}
     assert len(w["recent_admissions"]) == 4
-    assert w["recent_admissions"][0]["full_name"] == "Ama Darko"  # newest first
+    assert w["recent_admissions"][0]["full_name"] == "Ama Darko"
     titles = [i["title"] for i in w["coming_up"]]
-    assert "Staff meeting" in titles and "PTA general meeting" not in titles  # parents only
+    assert "Staff meeting" in titles and "PTA general meeting" not in titles
     assert data["core_modules_only"] is False and "academic_tasks" not in w
     assert "take_attendance" in data["actions"]
 
@@ -140,7 +131,7 @@ def test_admin_dashboard(world, member, route):
 def test_teacher_dashboard(world, route):
     data = services.for_account(world["teacher"], route, now=NOW)
     assert data["kind"] == "teacher" and data["greeting"] == "Good morning, Mr. Mensah."
-    assert data["summary"] == "You have 2 lessons today."  # the register is in
+    assert data["summary"] == "You have 2 lessons today."
     states = [lesson["state"] for lesson in data["widgets"]["todays_lessons"]]
     assert states == ["attendance_taken", "upcoming"]
     [jhs] = data["widgets"]["my_classes"]
@@ -162,7 +153,7 @@ def test_parent_dashboard(world, member, route):
     assert [c["full_name"] for c in data["children"]] == ["Efua Boateng", "Kofi Boateng"]
     assert data["children"][0]["selected"] is True
     assert data["widgets"]["attendance"]["rate"] == 100.0
-    assert data["widgets"]["results"] is None  # nothing published yet
+    assert data["widgets"]["results"] is None
     titles = [i["title"] for i in data["widgets"]["calendar"]]
     assert "PTA general meeting" in titles and "Staff meeting" not in titles
     kofi = services.for_account(parent, route, now=NOW, child_id=world["pupils"]["Kofi"].public_id)
@@ -183,9 +174,6 @@ def test_student_dashboard(world, member, route):
 def test_dashboard_endpoint(world, member, sign_in):
     response = sign_in(_admin(member)).get(f"{API}/dashboard/")
     assert response.status_code == 200 and response.json()["kind"] == "admin"
-
-
-# --- calendar ---------------------------------------------------------------------------------
 
 
 def test_calendar_events(world, member, sign_in):
@@ -224,9 +212,6 @@ def test_calendar_events(world, member, sign_in):
     assert removed.status_code == 204
 
 
-# --- reports ----------------------------------------------------------------------------------
-
-
 def _csv(response) -> list[list[str]]:
     import csv
     import io
@@ -248,7 +233,7 @@ def test_reports_catalogue_and_downloads(world, member, sign_in):
     absent = _csv(admin.get(f"{API}/reports/chronic_absence/"))
     assert [row[1] for row in absent[1:]] == ["Yaw Darko"]
     summary = _csv(admin.get(f"{API}/reports/attendance_summary/"))
-    assert len(summary) == 3  # header, Efua, Yaw (Primary 5A had no register)
+    assert len(summary) == 3
     no_class = admin.get(f"{API}/reports/broadsheet/")
     assert no_class.status_code == 400
     assert admin.get(f"{API}/reports/nothing/").status_code == 404
@@ -264,9 +249,9 @@ def test_reports_catalogue_and_downloads(world, member, sign_in):
 
     teacher = sign_in(world["teacher"])
     keys = {s["key"] for s in teacher.get(f"{API}/reports/").json()["sections"]}
-    assert "finance" not in keys  # school-wide money figures
+    assert "finance" not in keys
     lists = _csv(teacher.get(f"{API}/reports/class_lists/", {"output": "csv"}))
-    assert {row[0] for row in lists[1:]} == {"JHS 1A"}  # only their class
+    assert {row[0] for row in lists[1:]} == {"JHS 1A"}
     assert teacher.get(f"{API}/reports/cash_book/").status_code == 403
 
 
@@ -300,14 +285,14 @@ def test_scheduled_reports(world, member, sign_in, route):
     [(name, content, mimetype)] = email.attachments
     assert name.startswith("enrolment-") and mimetype == "text/csv"
     text = content.decode("utf-8") if isinstance(content, bytes) else content
-    assert text.startswith("\ufeff") and not text.startswith("\ufeff\ufeff")  # one BOM
+    assert text.startswith("\ufeff") and not text.startswith("\ufeff\ufeff")
     assert "All classes" in text
 
     schedule = ScheduledReport.objects.get(public_id=made.json()["id"])
     ScheduledReport.objects.filter(pk=schedule.pk).update(last_sent_on=None)
-    assert send_due(route, today=date(2026, 11, 30)) == 1  # a Monday
-    assert send_due(route, today=date(2026, 11, 30)) == 0  # once a day
-    assert send_due(route, today=date(2026, 12, 1)) == 0  # not its day
+    assert send_due(route, today=date(2026, 11, 30)) == 1
+    assert send_due(route, today=date(2026, 11, 30)) == 0
+    assert send_due(route, today=date(2026, 12, 1)) == 0
 
     teacher = sign_in(world["teacher"])
     refused = teacher.post(
@@ -321,4 +306,4 @@ def test_scheduled_reports(world, member, sign_in, route):
         format="json",
     )
     assert refused.status_code == 403
-    assert teacher.get(f"{API}/reports/scheduled/").json() == []  # not theirs
+    assert teacher.get(f"{API}/reports/scheduled/").json() == []
